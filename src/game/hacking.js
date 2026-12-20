@@ -294,6 +294,7 @@ export class HackDeck {
     this.render(true);
     this.s = null;
     h.flash = 1;
+    this.game.screenFx?.event('traced', { pos: h.pos });
     h.damage(12, 'Hack feedback', { part: 'head' });
     this.game.enemies?.alert?.(s.e, h.pos.clone(), 90);
     s.e.aggro = true;

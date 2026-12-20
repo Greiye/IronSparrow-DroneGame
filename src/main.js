@@ -633,7 +633,7 @@ const game = {
   },
   applyLocalEmp(w, secs) {
     if (w === 'b' && game.bot) { const k = game.upg.has('hardened') ? 0.5 : 1; if (game.upg.has('coldbird')) { game.bot.throttleT = secs * k; game.bot.empT = secs * k * 0.25; } else game.bot.empT = secs * k; hud.toast('EMP — Sparrow systems down', 1500); }
-    if (w === 'h' && game.human) { game.human.flash = 1; hud.toast('EMP blast', 900); }
+    if (w === 'h' && game.human) { game.human.flash = 1; game.screenFx?.event('emp', { secs }); hud.toast('EMP blast', 900); }
   },
   damageOwner(o, d, cause, opts = {}) {
     if (!opts.merc && game.alliedOwner(o)) return; // machines don't hurt their own
@@ -1180,7 +1180,8 @@ function frame(now) {
     goggleFx(dt);
     hud.update(game);
     if (game.fieldHud && game.controlMode !== 'drone' && game.human?.alive && !game.paused) fieldHud.update(game); else fieldHud.hide();
-    screenFx.update(game, dt, settings.wear !== false && !!game.fieldHud && game.running && game.controlMode !== 'drone' && !!game.human?.alive && !game.paused);
+    { const live = settings.wear !== false && game.running && !!game.human?.alive && !game.paused;
+      screenFx.update(game, dt, live && !!game.fieldHud && game.controlMode !== 'drone', live); }
     actionWheel.update(game.running && game.controlMode !== 'drone' && !!game.human?.alive && !game.paused && !game.human?.machine);
     if (now - (game.birdAt || 0) > 150) { game.birdAt = now; birdOrders(); } // wall clock, not frames: slow devices update too
     // Telemetry feed: ~30 Hz is plenty for a terminal.
@@ -3339,6 +3340,7 @@ document.addEventListener('pointerover', (e) => {
 
 // ---------- loadout ----------
 game.loadout = normalizeLoadout(settings.loadout);
+game.screenFx = screenFx; // the deck (traced) and EMPs push events into it
 game.upg = new Set(); game.bb = { seen: 0, traced: 0, intrusions: 0, hijacks: 0, lost: 0, drops: 0, trace: 0 };
 const LO_PART_NAMES = { head: 'Head', torso: 'Torso', arms: 'Arms', legs: 'Legs' };
 function loadoutSummary() {

@@ -29,6 +29,7 @@ The tests need Playwright with Chromium installed. To install it: `npm i -D play
 | `13-bird-orders` | On foot with a Sparrow parked, the orders box names it and its orders; it hides while flying; O and a click toggle Sentry (armed builds). `MOBILE=1` for the phone profile, `SHOT=path` for a screenshot |
 | `14-acro` | Acro on a stubbed Mode 2 gamepad: 25° camera uptilt, full right stick rolls at over 300°/s, centred sticks stop the rotation and keep the tilt |
 | `15-forgeworks` | Every forge has its four shops; each fallen shop weakens that forge's machines already in the field (hp, sight and aim, plate, shot); new machines get the same; a slain hall leaves nowhere to rearm; the Margrave is never weakened |
+| `17-screen-fx` | Screen interference: an EMP drops the field HUD and snows the edges, then reboots; a low deck cell dims the glass (critical under 8%); witch-static shows NO CARRIER and edge snow; a traced hack and a hijack take the screen over; an intrusion opens the intruder chat with its uplink bar; a frequency hop kills the session. `SHOT=dir` saves stills |
 
 Each test starts from a clean `localStorage`. The first-time hints are marked as seen, so the hint cards stay out of the way.
 
