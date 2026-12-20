@@ -721,8 +721,8 @@ export class Human {
       }
       if (headshot) g.hud.toast('HEADSHOT', 500);
       const muzzle = this.vms[this.weapon].userData.muzzle.getWorldPosition(new THREE.Vector3());
-      if (W.xbow) sfx.bolt(this.weapon !== 'pistol'); // a crossbow looses: no flash, a string and a lock
-      else if (!W.bolt) { g.combat.muzzleFlash(muzzle, true); sfx.shot(false); }
+      if (W.xbow) sfx.weapon(this.weapon); // a crossbow looses: no flash; each has its own voice (audio.js WEAPON_VOICES)
+      else if (!W.bolt) { g.combat.muzzleFlash(muzzle, true); sfx.weapon(this.weapon); }
       const kick = [1, 1.35, 1.7][this.armsHurt] * stanceK * (this.cyber.has('grip-hands') ? 0.6 : 1);
       if (this.freeAim) { // recoil throws the gun; the view only takes a little of it
         const F = this.fa, rk = W.recoil * DEG * kick * (this.ads > 0.5 ? 0.55 : 1);

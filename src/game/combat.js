@@ -187,7 +187,7 @@ export class Combat {
       else if (o.type === 'vine') { this.game.world.removeVine?.(o.ref); this.game.net?.send({ t: 'cut', p: hit.point.toArray(), r: 1 }); this.leaves(hit.point); }
       else if (o.type === 'prop' || o.type === 'debris') hit.collider.parent()?.applyImpulseAtPoint(dir.clone().multiplyScalar(damage * 0.03), hit.point, true);
     }
-    this.game.net?.fx({ t: 'shot', a: origin.toArray().map((v) => +v.toFixed(2)), b: end.toArray().map((v) => +v.toFixed(2)), ...(bolt ? { x: 1 } : {}) });
+    this.game.net?.fx({ t: 'shot', a: origin.toArray().map((v) => +v.toFixed(2)), b: end.toArray().map((v) => +v.toFixed(2)), ...(bolt ? { x: 1 } : {}), ...(typeof shooter?.weapon === 'string' ? { w: shooter.weapon } : {}) });
     return { hit, headshot };
   }
 

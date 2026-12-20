@@ -203,8 +203,8 @@ class Merc {
     }
     // A magazine crossbow: a pale bolt streak and the clack of the lock (loud enough for machines, unlike the silent kit).
     g.combat.tracer(this.eye, end, BOLT_TRACER);
-    g.net?.fx({ t: 'shot', a: this.eye.toArray().map((v) => +v.toFixed(2)), b: end.toArray().map((v) => +v.toFixed(2)), x: 1 });
-    if (Math.random() < 0.5) sfx.bolt(false, this.eye);
+    g.net?.fx({ t: 'shot', a: this.eye.toArray().map((v) => +v.toFixed(2)), b: end.toArray().map((v) => +v.toFixed(2)), x: 1, w: this.role });
+    if (Math.random() < 0.5) sfx.weapon(this.role, this.eye);
     if (hit?.owner?.type === 'enemy') g.enemies.damage(hit.owner.ref, K.dmgE, dir, hit.point, 'merc');
   }
 
