@@ -36,6 +36,10 @@
 .ms-chip { padding: 6px 12px; border: 1px solid var(--line); background: rgba(0,0,0,.35); font-size: .8rem; letter-spacing: .06em; }
 .ms-chip:hover, .ms-chip:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
 .ms-hints .k-pad { display: none; }
+/* Version + credit, pinned bottom right of the menu overlay, title screen only. */
+#menu:not([data-screen="title"]) .ms-credit { display: none; }
+.ms-credit { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); margin: 0; z-index: 1;
+  font-size: .72rem; letter-spacing: .04em; color: var(--muted); opacity: .8; pointer-events: none; white-space: nowrap; }
 body[data-device="pad"] .ms-hints .k-kb { display: none; }
 body[data-device="pad"] .ms-hints .k-pad { display: inline; }
 body[data-device="touch"] .ms-hints { display: none; }

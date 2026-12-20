@@ -93,6 +93,8 @@ import { modStats } from './game/gunsmith.js';
 import { initMenuBg } from './ui/menuBg.js';
 
 const $ = (s) => document.querySelector(s);
+// Build version from package.json (vite define); bump package.json "version" to change it.
+$('#ms-version').textContent = `v${typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'}`;
 const FIXED = 1 / 60;
 const DEG = Math.PI / 180;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
