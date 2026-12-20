@@ -5,6 +5,7 @@
 //   Prepare  Falconer · Sparrow · Mission · World · Machines · Co-op, then Deploy
 //   Options  Game · Graphics · Controls
 //   Codex    Codex · Scrying-slate (and the Prologue)
+//   About    Versions · Credits (title only)
 // Tab ids are the data-pane names of the existing panes in index.html, so every control keeps its id.
 
 export const SCREENS = {
@@ -35,6 +36,14 @@ export const SCREENS = {
       { id: 'slate', label: 'Scrying-slate' },
     ],
   },
+  // Versions (changelog per update) and Credits, from src/ui/changelog.js. Title only, not the pause menu.
+  about: {
+    title: 'Versions & credits',
+    tabs: [
+      { id: 'versions', label: 'Versions' },
+      { id: 'credits', label: 'Credits' },
+    ],
+  },
 };
 
 /** The screen a pane lives on, or null. */
@@ -63,7 +72,9 @@ export function titleItems({ running = false, hasRun = false, hub = false, intro
   if (hasRun) items.push({ id: 'continue', label: 'Continue', primary: true });
   items.push({ id: 'new', label: 'New run', primary: !hasRun });
   items.push({ id: 'options', label: 'Options' }, { id: 'codex', label: 'Codex' });
+  items.push({ id: 'versions', label: 'Versions' });
   if (hub) items.push({ id: 'hub', label: 'Back to Artheria' });
+  items.push({ id: 'credits', label: 'Credits' }); // Mike: credits are the bottom-most entry
   return items;
 }
 
