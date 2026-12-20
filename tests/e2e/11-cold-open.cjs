@@ -36,9 +36,15 @@ module.exports = async (t) => {
     const { page, errors } = await t.open({ storage: { 'skydrone.coldopen': '' } });
     t.check(await page.evaluate(() => document.querySelector('#opt-intro').checked), 'Options shows the intro as on for a first run');
     await t.startGame(page, { before: fast });
-    await waitStage(page, 'flight', 60000);
+    await waitStage(page, 'launch', 60000);
     let p = await panel(page);
-    t.check(p.shown && p.title === 'Fly the Sparrow', 'the intro opens on the flight step', p);
+    t.check(p.shown && p.title === 'Launch the Sparrow', 'the intro opens on the launch step', p);
+    await page.waitForTimeout(1500);
+    t.check(await page.evaluate(() => !window.__game.bot && window.__game.controlMode !== 'drone'), 'the Sparrow is not sent out until the player launches it', await state(page));
+    await page.evaluate(() => window.__launch());
+    await waitStage(page, 'flight', 60000);
+    p = await panel(page);
+    t.check(p.shown && p.title === 'Fly the Sparrow', 'launching moves the intro on to the flight step', p);
     t.check(await page.evaluate(() => window.__game.controlMode === 'drone' && !!window.__game.bot), 'the Sparrow is launched and on the feed');
     await shot(page, 'flight');
     await page.evaluate(() => { window.__coldOpen.CO.flightMax = 0.3; });
@@ -101,7 +107,7 @@ module.exports = async (t) => {
   {
     const { page, errors } = await t.open({ storage: { 'skydrone.coldopen': '' } });
     await t.startGame(page);
-    await waitStage(page, 'flight', 60000);
+    await waitStage(page, 'launch', 60000);
     await tap(page, 'Escape');
     await page.waitForFunction(() => !document.querySelector('#menu').hidden, null, { timeout: 30000 });
     await page.evaluate(() => document.querySelector('#btn-skip-intro').click());

@@ -116,7 +116,8 @@ export class Human {
     this.hurt = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 }; // camera jolt spring
     this.wobble = 0; this.headBob = 0;
 
-    this.model = buildHumanoid(this.machine ? 'terminator' : 'kori');
+    // Free Folk wear the player's character from the maker (Prepare -> Falconer), or Kori without one.
+    this.model = buildHumanoid(this.machine ? 'terminator' : 'kori', { character: game.profile?.character });
     this.worldGuns = {}; // the gun in the body's hand, one per carried kind (shown in 3rd person and to the drone)
     if (!this.machine) addGear(this.model); // spare Sparrow cradle + whip antenna (bodyFeel.js)
     game.scene.add(this.model.root);
@@ -639,6 +640,10 @@ export class Human {
     this.anim.pilot = g.controlMode === 'drone' && g.gogglesOn;
     this.anim.crouch = this.stance === 'crouch';
     this.anim.aim = 1;
+    // Working something with both hands (prying a cage lock): set each frame by interactions().
+    this.workT = Math.max(0, (this.workT || 0) - dt);
+    this.anim.work = Math.max(0, Math.min(1, (this.anim.work || 0) + (this.workT > 0 ? 6 : -6) * dt));
+    this.anim.workPh = (this.anim.workPh || 0) + dt * 11;
     // Procedural feel on top of the pose: lean, bank, knees giving, gear sway (bodyFeel.js).
     const fk = this.stance === 'prone' ? 0 : (this.crouch ? FEEL.CROUCH_K : 1) * (1 - this.ads * (1 - FEEL.ADS_K));
     feelTick(this.feel, dt, this._mvx, this._mvz, this.yaw, this.gait, fk);

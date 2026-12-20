@@ -14,6 +14,7 @@
    Everything a worker sends back is a plain object of typed arrays (see transferables()). */
 import { groundChunks, structureBoxes, propBoxes, navLines, MAT_COL } from '../gridward.js';
 import { rng } from '../grid/rng.js';
+import { turnBoxes } from '../grid/angled.js';
 
 // Bump when bakeGrid's output changes, so stale IndexedDB entries are ignored.
 export const BAKE_VERSION = 3; // 2: the city fills the whole ward (no park); 3: blockades
@@ -29,6 +30,7 @@ const now = () => (typeof performance !== 'undefined' ? performance.now() : Date
 /* A short fingerprint of a ward's layout. The arena regenerates the ward itself (it needs the
    ward's functions), so a bake made elsewhere is used only when the two fingerprints agree. */
 export function wardSig(w) {
+  if (w.subs) return `angled${w.subs.length}:` + w.subs.map((u) => `${u.k}.${Math.round(u.frame.yaw * 100)}.${wardSig(u.ward)}`).join('|');
   let h = 2166136261 >>> 0;
   const mix = (v) => { h ^= v & 0xff; h = Math.imul(h, 16777619) >>> 0; h ^= (v >>> 8) & 0xff; h = Math.imul(h, 16777619) >>> 0; };
   mix(w.nx); mix(w.nz); mix(Math.round(w.gx0)); mix(Math.round(w.gz0));
@@ -38,8 +40,8 @@ export function wardSig(w) {
   return `${w.nx}x${w.nz}:${h.toString(36)}`;
 }
 
-export function bakeKey({ seed, size = 'medium', span = 0, lite = false, park = false, pool = '' }) {
-  return `grid:v${BAKE_VERSION}:${size}${span ? '@' + span : ''}:${seed}:${lite ? 'lite' : 'full'}${park ? ':park' : ''}:${pool}`;
+export function bakeKey({ seed, size = 'medium', span = 0, lite = false, park = false, pool = '', layout = 'grid' }) {
+  return `${layout === 'angled' ? 'angled' : 'grid'}:v${BAKE_VERSION}:${size}${span ? '@' + span : ''}:${seed}:${lite ? 'lite' : 'full'}${park ? ':park' : ''}:${pool}`;
 }
 
 // sRGB hex to linear floats, as THREE.Color(hex) gives with colour management on.
@@ -140,16 +142,26 @@ const flatLines = (lines) => Float32Array.from(lines.flat());
 export function bakeGrid(w, { seed = 0, lite = false } = {}) {
   const ms = {}, t0 = now();
   let t = now();
-  const ground = groundChunks(w).map((c) => {
+  // An angled ward (src/world/grid/angled.js) bakes each district in its own frame, then turns the
+  // results into the world: chunk vertices, boxes, colliders and nav lines.
+  const parts = w.subs ? w.subs.map((u, si) => ({ ward: u.ward, F: u.frame, si })) : [{ ward: w, F: null, si: 0 }];
+  const ground = parts.flatMap(({ ward, F, si }) => groundChunks(ward).map((c) => {
     // Lightmap hook: uv1 runs 0..1 across the chunk's ground rectangle (walls get their foot's uv).
     const uv1 = new Float32Array((c.pos.length / 3) * 2), sx = c.x1 - c.x0 || 1, sz = c.z1 - c.z0 || 1;
     for (let v = 0; v < uv1.length / 2; v++) { uv1[v * 2] = (c.pos[v * 3] - c.x0) / sx; uv1[v * 2 + 1] = (c.pos[v * 3 + 2] - c.z0) / sz; }
-    return { ...c, uv1 };
-  });
+    if (!F) return { ...c, uv1 };
+    const pos = c.pos;
+    for (let v = 0; v < pos.length; v += 3) { const [x, z] = F.toWorld(pos[v], pos[v + 2]); pos[v] = x; pos[v + 2] = z; }
+    return { ...c, ci: si * 1000 + c.ci, uv1 };
+  }));
   ms.ground = now() - t; t = now();
 
-  const SB = structureBoxes(w, { lite });
-  const visual = [...SB.visual], colliders = SB.colliders.map((b) => ({ ...b, type: b.stairs ? 'stairs' : 'static' }));
+  const visual = [], colliders = [];
+  for (const { ward, F } of parts) {
+    const SB = structureBoxes(ward, { lite });
+    visual.push(...(F ? turnBoxes(F, SB.visual) : SB.visual));
+    colliders.push(...(F ? turnBoxes(F, SB.colliders) : SB.colliders).map((b) => ({ ...b, type: b.stairs ? 'stairs' : 'static' })));
+  }
   ms.structures = now() - t; t = now();
 
   // Props, in ward order with the same stream as before (rng(seed + 61)), so a prop looks the same baked or not.
@@ -172,7 +184,11 @@ export function bakeGrid(w, { seed = 0, lite = false } = {}) {
 
   const boxes = boxRows(visual);
   ms.rows = now() - t; t = now();
-  const L = navLines(w);
+  const L = { block: [], open: [] };
+  for (const { ward, F } of parts) {
+    const l = navLines(ward), turn = (q) => (F ? [...F.toWorld(q[0], q[1]), ...F.toWorld(q[2], q[3])] : q);
+    L.block.push(...l.block.map(turn)); L.open.push(...l.open.map(turn));
+  }
   const nav = { block: flatLines(L.block), open: flatLines(L.open) };
   ms.nav = now() - t;
   ms.total = now() - t0;

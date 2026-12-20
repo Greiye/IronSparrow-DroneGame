@@ -11,7 +11,8 @@ export const PIECE = 2;           // Valheim piece span
 export const SNAP_RADIUS = 1;     // BuildWorld.snapRadius default
 
 // Tile kinds.
-export const T = { LOT: 0, WALK: 1, STREET: 2, MAIN: 3, ALLEY: 4, PLAZA: 5, VERGE: 6 };
+// VOID: outside a framed (angled) district's own ground: another district or a seam road owns it.
+export const T = { LOT: 0, WALK: 1, STREET: 2, MAIN: 3, ALLEY: 4, PLAZA: 5, VERGE: 6, VOID: 7 };
 export const ROAD_KINDS = new Set([T.STREET, T.MAIN, T.ALLEY]);
 export const isRoad = (k) => k === T.STREET || k === T.MAIN || k === T.ALLEY;
 

@@ -8,14 +8,14 @@ import { idbCache } from './cache.js';
 const cache = idbCache();
 
 self.onmessage = async (e) => {
-  const { id, seed, size, span, lite, park, key, useCache } = e.data;
+  const { id, seed, size, span, lite, park, layout, key, useCache } = e.data;
   try {
     const t0 = performance.now();
     let bake = useCache ? await cache.get(key) : null, source = 'cache';
     let genMs = 0;
     if (!bake || bake.version === undefined) {
       const t = performance.now();
-      const w = wardFor(seed, size, { prefabs: BUILDING_POOL, park: !!park, span });
+      const w = wardFor(seed, size, { prefabs: BUILDING_POOL, park: !!park, span, layout });
       genMs = performance.now() - t;
       bake = bakeGrid(w, { seed, lite });
       source = 'worker';

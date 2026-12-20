@@ -120,6 +120,8 @@ if (!settings.goldenDefault) {
   settings.goldenDefault = 1;
   try { store.set('skydrone.settings', JSON.stringify(settings)); } catch { /* private mode */ }
 }
+// Angled city (districts turned in 15 degree steps) by default, once: players on the square grid move over.
+if (!settings.angledDefault) { if (!settings.cityLayout || settings.cityLayout === 'grid') settings.cityLayout = 'angled'; settings.angledDefault = 1; try { store.set('skydrone.settings', JSON.stringify(settings)); } catch { /* private mode */ } }
 if (settings.flatLight) patchFlatLight(); // before any shader compiles
 // Distance blur off by default, once (Settings can turn it back on).
 if (!settings.blurDefault) { settings.blur = false; settings.blurDefault = 1; try { store.set('skydrone.settings', JSON.stringify(settings)); } catch { /* private mode */ } }
@@ -220,6 +222,9 @@ function applySize() {
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', applySize);
+// The HUD layout follows body classes (touch, pad, field…): a class change can move a camera window
+// (the top-right Sparrow-cam on phones) without a resize, so its cached rect must go too.
+new MutationObserver(() => rectCache.clear()).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 // Dynamic resolution: drop the render scale when the frame rate sags (e.g. zoomed in on a busy
 // city block while aiming down sights) and restore it when there is headroom again.
 const dynRes = { t: 0, pr: BASE_PR, low: 0, high: 0, cool: 0 };
@@ -538,6 +543,7 @@ const game = {
     if (game.role === 'sapper') { r *= ROLE_K.sapper.empR; secs *= ROLE_K.sapper.empSecs; }
     if (!game.net || game.net.isHost) game.enemies.emp(pos, r, secs, game.selfId);
     else game.net.send({ t: 'empm', p: pos.toArray(), r, s: secs });
+    game.mission?.empLocks?.(pos, r); // a lock box shorts open (clients forward it as a hit)
   },
   // Lance hand-off: marks called over the radio. Local marks are set here; the lance gets them by id.
   callMarks(list, secs, quiet) {
@@ -1579,6 +1585,7 @@ function interactions(dt, hin) {
   const bench = game.benches?.near(h.pos);
   const door = w.npcDoors?.find((d) => Math.hypot(d.pos.x - h.pos.x, d.pos.z - h.pos.z) < 1.8);
   const loot = game.loot?.nearest(h.pos);
+  const cage = h.machine ? null : game.mission?.cageNear?.(h.pos);
   const mine = [game.bot, ...game.strays].filter(Boolean).find((b) => b.alive && b.pos.distanceTo(h.center) < 3.5 && b.preVel.length() < 3);
   const hg = game.hangar;
   const car = h.vehicle ? null : game.vehicles?.near(h.pos);
@@ -1594,6 +1601,14 @@ function interactions(dt, hin) {
     if (hin.interactPressed) {
       if (game.money >= SUPPLY_COST) { game.money -= SUPPLY_COST; game.runlog.spend(SUPPLY_COST); callSupply(phone.pos); }
       else hud.toast('Not enough silver — slay sellswords or finish missions', 1800);
+    }
+  } else if (cage) {
+    const why = cage.gate().why;
+    if (why === 'lockbox') prompt = 'Locked from above: the lock box is up the mast. Send a Sparrow to smash it';
+    else if (why === 'seal') prompt = 'Warded: break the ward-seal on the roof with a Sparrow first';
+    else {
+      if (hold) { const k = game.mission.pryCage(cage, dt); h.workT = 0.2; prompt = `Hold ${key} pry the lock · ${Math.round(k * 100)}%`; }
+      else { if (!held) cage.pry = 0; prompt = `Hold ${key} pry the lock and free them`; }
     }
   } else if (loot) {
     prompt = `${key} ${game.loot.label(loot)}`;
@@ -1959,7 +1974,7 @@ async function roadTravel(side) {
   game.nextSize = normalizeWardSize(size);
   // Bake the next ward in a worker while the stash is open (src/world/bake).
   const nextSeed = Math.floor(Math.random() * 1e9);
-  prebake(arenaBakeCfg({ seed: nextSeed, size: game.nextSize, span: settings.citySpan, layout: settings.cityLayout || 'grid' }));
+  prebake(arenaBakeCfg({ seed: nextSeed, size: game.nextSize, span: settings.citySpan, layout: settings.cityLayout || 'angled' }));
   await stashBetweenWards((game.mapIndex || 0) + 2);
   game.roadOpen = false; input.enabled = true;
   game.road = r;
@@ -2151,7 +2166,7 @@ async function travel(seed, entry, remoteCfg) {
   game.traveling = true;
   loading('Crossing into the next zone…');
   await new Promise((r) => setTimeout(r, 50));
-  const cfg = remoteCfg || { kind: 'arena', seed, size: normalizeWardSize(game.nextSize || settings.citySize), span: snapSpan(settings.citySpan), layout: settings.cityLayout || 'grid', vegetation: (settings.veg ?? 60) / 100, interiors: INTERIORS, entry, mapIndex: (game.mapIndex || 0) + 1 };
+  const cfg = remoteCfg || { kind: 'arena', seed, size: normalizeWardSize(game.nextSize || settings.citySize), span: snapSpan(settings.citySpan), layout: settings.cityLayout || 'angled', vegetation: (settings.veg ?? 60) / 100, interiors: INTERIORS, entry, mapIndex: (game.mapIndex || 0) + 1 };
   if (!remoteCfg) game.net?.send({ t: 'mapnext', cfg });
   game.exitOpen = false; game.huntOn = false; // the hunt must not tick against a torn-down zone
   if (game.side !== 'machine' && !game.packReady && game.human?.alive && !game.human.machine) { game.pack = surplus(game.human, packCtx(game.human)); game.packReady = true; } // what you carry comes with you
@@ -2303,12 +2318,13 @@ function pair(a, b) {
   if (!a) return;
   if (a.type === 'bomb') game.combat.bombContact(a.ref);
   if (a.type === 'bot' && b?.type === 'merc' && a.ref.preVel.length() > 4) game.hitMerc(b.ref, a.ref.preVel.length() * a.ref.mass * a.ref.P.frame.ram * 4);
-  if (a.type === 'bot' && (b?.type === 'enemy' || b?.type === 'core' || b?.type === 'shop')) {
+  if (a.type === 'bot' && (b?.type === 'enemy' || b?.type === 'core' || b?.type === 'shop' || b?.type === 'lockbox')) {
     const bot = a.ref, speed = bot.preVel.length();
     if (speed > 3.5) {
       const dmg = speed * bot.mass * bot.P.frame.ram * 5.5;
       if (b.type === 'enemy') game.hitEnemy(b.ref, dmg, bot.preVel.clone().multiplyScalar(0.6), bot.pos.clone());
       else if (b.type === 'shop') game.warfront?.hitShop(b.ref, dmg);
+      else if (b.type === 'lockbox') game.mission?.hitLock(b.ref, dmg);
       else game.hitCore(b.ref, dmg);
       game.combat.sparks(bot.pos.clone(), new THREE.Vector3(0, 1, 0), 10);
     }
@@ -2746,7 +2762,7 @@ async function startGame() {
       game.mode = settings.mode || 'skirmish';
       worldConfig = settings.world === 'google'
         ? { kind: 'google', seed: Math.floor(Math.random() * 1e9), lat: settings.glat ?? PLACES[0].lat, lng: settings.glng ?? PLACES[0].lng, place: settings.gplace || '', mapIndex: 0, mode: game.mode }
-        : { kind: 'arena', seed: benchSeed() ?? Math.floor(Math.random() * 1e9), size: normalizeWardSize(settings.citySize), span: snapSpan(settings.citySpan), layout: settings.cityLayout || 'grid', vegetation: (settings.veg ?? 60) / 100, interiors: INTERIORS, mapIndex: 0, mode: game.mode };
+        : { kind: 'arena', seed: benchSeed() ?? Math.floor(Math.random() * 1e9), size: normalizeWardSize(settings.citySize), span: snapSpan(settings.citySpan), layout: settings.cityLayout || 'angled', vegetation: (settings.veg ?? 60) / 100, interiors: INTERIORS, mapIndex: 0, mode: game.mode };
     } else game.mode = worldConfig.mode || 'skirmish';
     const resume = mode === 'solo' && game.side !== 'machine' ? game._resume : null; game._resume = null;
     game.money = 0;
@@ -2757,7 +2773,7 @@ async function startGame() {
     if (resume) {
       game.route = isValidRoute(resume.route) ? resume.route : null;
       game.mode = resume.mode || game.mode;
-      worldConfig = { kind: 'arena', seed: Math.floor(Math.random() * 1e9), size: normalizeWardSize(resume.size), span: snapSpan(settings.citySpan), layout: settings.cityLayout || 'grid', vegetation: (settings.veg ?? 60) / 100, interiors: INTERIORS, mapIndex: resume.ward, mode: game.mode };
+      worldConfig = { kind: 'arena', seed: Math.floor(Math.random() * 1e9), size: normalizeWardSize(resume.size), span: snapSpan(settings.citySpan), layout: settings.cityLayout || 'angled', vegetation: (settings.veg ?? 60) / 100, interiors: INTERIORS, mapIndex: resume.ward, mode: game.mode };
       game.money = resume.money || 0;
       Object.assign(game.stats, resume.stats || {}, { start: performance.now() - (resume.stats?.start || 0) });
       Object.assign(game.bb, resume.bb || {});
@@ -2942,7 +2958,7 @@ function syncMenu() {
     : `Skirmish: a run of ${RUN_WARDS} wards with every machine type. Fulfil each writ, then reach the postern before the hunt. The Iron Margrave waits in the last.`;
   $('#city-size').value = normalizeWardSize(settings.citySize);
   writeSpanUI();
-  $('#city-layout').value = settings.cityLayout || 'grid';
+  $('#city-layout').value = settings.cityLayout || 'angled';
   $('#side').value = settings.side || 'human';
   applySide($('#side').value);
   $('#veg').value = settings.veg ?? 60; $('#veg-label').textContent = `${$('#veg').value}%`;
@@ -3135,11 +3151,11 @@ function skipColdOpenNow() {
 function coldOpenPanel(stage) {
   const el = $('#coldopen'), o = CO_OBJ[stage];
   if (!o) { el.hidden = true; return; }
-  const key = o.act ? glyph('human', o.act, input.device) : '';
+  const key = o.act ? glyph('human', o.act, input.device) || (o.act === 'deploy' && input.device === 'touch' ? '⌁' : '') : '';
   el.querySelector('.co-step').textContent = `Intro · step ${o.n} of ${CO_STEPS}`;
   el.querySelector('.co-t').textContent = o.t;
   el.querySelector('.co-s').textContent = o.s;
-  el.querySelector('.co-k').innerHTML = (key ? `${key} ${{ heal: 'Dress the wound', reload: 'Reload', fire: 'Shoot' }[o.act]}  ·  ` : '') + 'Skip from the pause menu';
+  el.querySelector('.co-k').innerHTML = (key ? `${key} ${{ heal: 'Dress the wound', reload: 'Reload', fire: 'Shoot', deploy: 'Launch' }[o.act]}  ·  ` : '') + 'Skip from the pause menu';
   el.hidden = false;
   el.classList.remove('co-new'); void el.offsetWidth; el.classList.add('co-new');
 }
@@ -3148,11 +3164,7 @@ function coldOpenAct(a) {
   if (!co) return;
   switch (a.type) {
     case 'stage': coldOpenDebug.log.push(a.stage); coldOpenPanel(a.stage); menuUI?.sync(); break;
-    case 'launch':
-      launchDrone();
-      co.bot = game.bot;
-      if (!co.bot) skipColdOpenNow(); // no Sparrow to fly: nothing to teach here
-      break;
+    case 'adopt': co.bot = game.bot; break; // the player launched it themselves (no auto-launch)
     case 'scout': {
       sfx.mark(); setTimeout(() => sfx.mark(), 260);
       const at = (co.bot?.alive ? co.bot.pos : co.mark).clone();
@@ -3218,7 +3230,8 @@ function tickColdOpen(dt) {
   const W = co.weapon ? h?.W(co.weapon) : null, am = co.weapon ? h?.ammo[co.weapon] : null;
   const sig = {
     humanAlive: !!h?.alive,
-    droneAlive: !!co.bot?.alive,
+    droneAlive: s.stage === 'launch' ? !!game.bot?.alive && !game.bot.deadBattery : !!co.bot?.alive,
+    canLaunch: !!game.hangar?.ready || !!game.bot?.alive,
     nearMark: !!co.bot?.alive && Math.hypot(co.bot.pos.x - co.mark.x, co.bot.pos.z - co.mark.z) < CO.markR,
     bleeding: !!h && Object.values(h.wounds).some((w) => w.bleed > 0),
     wreckDist: co.wreck && h ? Math.hypot(h.pos.x - co.wreck.x, h.pos.z - co.wreck.z) : null,
@@ -3424,7 +3437,7 @@ $('#btn-stash').addEventListener('click', async () => {
 });
 function stashSummary() { const el = $('#stash-summary'); if (!el) return; const s = loadStash(); el.textContent = `${packTotal(s.items)} kept${isEmpty(s.pack) ? '' : ` · packed for the next sortie: ${describePack(s.pack, 3)}`}`; }
 stashSummary();
-$('#btn-loadout').addEventListener('click', async () => { $('#menu').hidden = true; $('#loadout').hidden = false; renderLoadout(); opView ||= new (await import('./ui/operatorView.js')).OperatorView($('#lo-view')); opView.set(game.loadout); opView.open(); });
+$('#btn-loadout').addEventListener('click', async () => { $('#menu').hidden = true; $('#loadout').hidden = false; renderLoadout(); opView ||= new (await import('./ui/operatorView.js')).OperatorView($('#lo-view')); opView.set(game.loadout, game.profile?.character); opView.open(); });
 $('#lo-close').addEventListener('click', () => { $('#loadout').hidden = true; $('#menu').hidden = false; if (game.running) hud.toast('New loadout applies when you respawn', 2200); });
 loadoutSummary();
 function runLogCount() { const r = RunLog.all(); const el = document.getElementById('runlog-n'); if (el) el.textContent = `${r.length} run${r.length === 1 ? '' : 's'} · ${r.reduce((a, x) => a + (x.wards?.length || 0), 0)} wards`; }

@@ -164,6 +164,8 @@ export class Session {
         break;
       case 'hitf': if (this.isHost && this.humans.get(from)?.side !== 'machine') { const s = g.warfront?.shopOf(m.f, m.s); if (s) g.warfront.hitShop(s, +m.d || 0); } break;
       case 'wf': if (!this.isHost) g.warfront?.applyState(m.s); break;
+      case 'cagep': if (this.isHost && this.humans.get(from)?.side !== 'machine') { const c = g.mission?.cages?.[m.i]; if (c?.gate().ok) g.mission.openCage(c, 'player'); } break;
+      case 'hitl': if (this.isHost) { const c = g.mission?.cages?.[m.i]; if (c) g.mission.hitLock(c, Math.min(+m.d || 0, 200)); } break;
       case 'hitc': if (this.isHost && g.mission?.cores?.[m.i]) g.mission.hitCore(g.mission.cores[m.i], m.d); break;
       case 'dmg': // player-vs-player
         if (g.friendlyFire) g.applyLocalDamage(m.w || 'b', m.d, `Shot by ${this.remotes.get(from)?.name || 'a player'}`);
