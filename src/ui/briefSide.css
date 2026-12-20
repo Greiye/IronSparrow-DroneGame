@@ -23,3 +23,7 @@ html body.touch #hud #briefing::after { content: 'tap to fold' !important; }
 
 /* Pad focus (src/ui/padNav.js) on overlays outside the main menu: a clear ring on whatever A presses. */
 .pad-focus { outline: 2px solid var(--accent, #3ddc97) !important; outline-offset: 2px !important; box-shadow: 0 0 0 4px rgba(0, 0, 0, .45) !important; }
+
+/* First-run guide on phones (minimal HUD): smaller, but the instruction line stays. */
+html body.hud-min #hud #guide { top: 46px !important; width: min(380px, 48vw) !important; padding: 4px 8px !important; font-size: .7rem !important; }
+html body.hud-min #hud #guide .co-t { font-size: .88rem !important; margin: 0 !important; }

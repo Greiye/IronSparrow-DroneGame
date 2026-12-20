@@ -16,6 +16,14 @@ module.exports = async (t) => {
   const first = await page.evaluate(() => ({ type: window.__game.mission?.type ?? window.__game.mission?.cfg?.type, flag: localStorage.getItem('skydrone.firstRunDone'), firstRun: !!window.__game.firstRun }));
   t.check(first.type === 'recon' && first.flag === '1' && first.firstRun, 'the very first run opens on Scrying Flight (surveillance) and remembers it', first);
 
+  // First-run guide: step 1 shows, in the keyboard's words; a pad press switches it to the pad's.
+  await page.waitForFunction(() => { const el = document.querySelector('#guide'); return el && !el.hidden; }, null, { timeout: 30000 }).catch(() => {});
+  const g1 = await page.evaluate(() => ({ shown: !document.querySelector('#guide')?.hidden, t: document.querySelector('#guide .co-t')?.textContent, s: document.querySelector('#guide .co-s')?.textContent, hint: !document.querySelector('#hint')?.hidden }));
+  t.check(g1.shown && /Find your feet/.test(g1.t) && /WASD|W\s*A\s*S\s*D/.test(g1.s) && !g1.hint, 'the first-run guide opens on step 1 in keyboard words, field notes quiet', g1);
+  await page.evaluate(() => { window.__pad.axes[2] = 0.8; }); await frames(4); await page.evaluate(() => { window.__pad.axes[2] = 0; }); await page.waitForTimeout(400);
+  const g2 = await page.evaluate(() => document.querySelector('#guide .co-s')?.textContent);
+  t.check(/stick/i.test(g2), 'with the gamepad in use the guide speaks gamepad', g2);
+
   // Briefing: docked at the left side, not a centred window.
   const brief = await page.evaluate(() => {
     document.querySelectorAll('style').forEach((s) => { if (s.textContent.includes('#briefing{display:none')) s.remove(); });

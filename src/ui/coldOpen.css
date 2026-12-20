@@ -16,3 +16,19 @@
 @keyframes co-in { from { opacity: 0; transform: translate(-50%, -6px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @media (prefers-reduced-motion: reduce) { #coldopen.co-new { animation: none; } }
 @media (max-height: 520px) { #coldopen { top: 46px; padding: 7px 10px; font-size: .82rem; } #coldopen .co-s { display: none; } }
+
+/* First-run guide (src/ui/guide.js): the same card as the cold open, a step in the player's controls. */
+#guide {
+  position: fixed; top: max(64px, 9vh); left: 50%; transform: translateX(-50%);
+  width: min(460px, calc(100vw - 24px)); padding: 10px 14px 11px; z-index: 6; pointer-events: none;
+  background: linear-gradient(90deg, rgba(6, 9, 13, .9), rgba(6, 9, 13, .74));
+  border-left: 3px solid var(--accent, #d9a441); border-radius: 4px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .35); color: #e9e4d8; font-size: .92rem; line-height: 1.35;
+}
+#guide.co-new { animation: co-in .45s ease-out; }
+#guide .co-step { font-size: .7rem; letter-spacing: .14em; text-transform: uppercase; opacity: .7; }
+#guide .co-t { font-size: 1.12rem; font-weight: 700; margin: 2px 0 3px; letter-spacing: .02em; }
+#guide .co-s { opacity: .92; }
+#guide kbd { display: inline-block; min-width: 1.4em; padding: 0 .35em; margin: 0 .15em; border: 1px solid rgba(233, 228, 216, .45); border-radius: 3px; font: inherit; font-weight: 700; text-align: center; }
+@media (max-height: 520px) { #guide { top: 46px; padding: 7px 10px; font-size: .78rem; } }
+@media (prefers-reduced-motion: reduce) { #guide.co-new { animation: none; } }

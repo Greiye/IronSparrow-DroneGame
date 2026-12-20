@@ -15,6 +15,7 @@ import { Feed, Thermal } from './core/effects.js';
 import { SLATE_SCREEN } from './game/viewmodel.js';
 import { initAudio, sfx, motorSound, silenceMotor, setListener, setUnderwater, setOcclusion, updateListener, setVolume, setBackgroundMute } from './core/audio.js';
 import { initOptionInfo } from './ui/optionInfo.js';
+import { FirstRunGuide } from './ui/guide.js';
 import { wallsBetween } from './core/audiomath.js';
 import { stepNoiseR } from './game/stamina.js';
 import { createArena, rng } from './world/arena.js';
@@ -1210,7 +1211,13 @@ function frame(now) {
     if ((game.telT = (game.telT || 0) + telDt) > 1 / 30) {
       game.fps = fpsAvg; game.elapsed = (game.elapsed || 0) + game.telT;
       game.telemetry?.update(game.telT, settings.telemetry !== false && !(game.fieldHud && game.controlMode !== 'drone') && !game.paused && !game.loom?.active);
-      if (game.running) (game.hints ||= new Hints(game)).update(game.telT, settings.hints !== false && !game.paused && !game.intro && !game.coldOpen && !game.traveling);
+      const noteOn = settings.hints !== false && !game.paused && !game.intro && !game.coldOpen && !game.traveling;
+      // First-run guide (src/ui/guide.js): step by step through the first ward; field notes wait for it.
+      if (game.running && game.firstRun) {
+        (game.guide ||= new FirstRunGuide(game, input)).update(noteOn && game.human?.alive !== false);
+        if (game.guide.finished) { game.firstRun = false; game.guide.dispose(); game.guide = null; }
+      }
+      if (game.running) (game.hints ||= new Hints(game)).update(game.telT, noteOn && !game.firstRun);
       game.telT = 0;
     }
     game.telAt = telNow;
@@ -2805,6 +2812,7 @@ async function startGame() {
     game._wrecks = null;
     const isAuthority = !game.net || game.net.isHost;
     game.scores.set(game.selfId, { name: game.pilotName, kills: game.scores.get(game.selfId)?.kills || 0 });
+    game.firstRun = false; game.guide?.dispose(); game.guide = null; // forcedMission sets it on the very first run
     if (isAuthority) {
       const forced = forcedMission();
       missionCfg = generateMission(benchSeed() != null ? benchSeed() * 7 + 1 : Math.floor(Math.random() * 1e9), forced);
