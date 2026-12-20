@@ -6,6 +6,10 @@
               springs open on its own; an EMP shorts it open too.
    - seal:    a ward-seal on a nearby roof (missions.js makeSeal). Break it with a Sparrow, then pry the
               padlock by hand.
+   - hoist:   the cage hangs on a chain from a gibbet, CAGE.HANG m up. Bolts glance off the chain; a
+              Sparrow saws it through or rams it. The cage drops, then pry the padlock by hand.
+   CageOps holds the shared actions (reach, pry, lock box and chain damage, blasts, EMP); Mission (rescue)
+   and WardCages (side rescues) mix it in and supply openCage / dropCage and their own sync.
    The pure rules (kind roll, gate, damage, blast reach) are exported for unit tests; Cage builds the
    meshes and colliders. The host owns lock hp and the open flag (synced in Mission.state()). */
 import * as THREE from 'three';
@@ -19,8 +23,11 @@ export const CAGE = {
   LOCK_HP: 80, // lockbox hp: ~4 Sparrow bolts, a second of saw, one bomb
   MAST_H: 9, // m: well beyond a Falconer's reach or jump
   EMP_R: 2, // an EMP pulse this close to the box shorts it
+  HANG: 6.5, // m: a hoist cage's floor above the street
+  CHAIN_HP: 60, // saw (140 dps) cuts it in under half a second; a hard ram snaps it
+  FALL_G: 18,
   // Roll weights for a cage's lock. Every rescue also gets at least one hand lock and one lockbox.
-  WEIGHTS: { hand: 0.5, lockbox: 0.3, seal: 0.2 },
+  WEIGHTS: { hand: 0.4, lockbox: 0.25, hoist: 0.2, seal: 0.15 },
 };
 
 export const CAGE_LINES = [
@@ -33,13 +40,13 @@ export const CAGE_LINES = [
 
 // Kind for cage i of n from a 0..1 roll. The first cage is a hand lock and the second a lockbox, so
 // every rescue teaches both; the rest are rolled.
-export function rollCageKind(i, roll) {
+export function rollCageKind(i, roll, weights = CAGE.WEIGHTS) {
   if (i === 0) return 'hand';
   if (i === 1) return 'lockbox';
-  const W = CAGE.WEIGHTS;
-  if (roll < W.hand) return 'hand';
-  if (roll < W.hand + W.lockbox) return 'lockbox';
-  return 'seal';
+  let acc = 0, last = 'hand';
+  const total = Object.values(weights).reduce((a, b) => a + b, 0);
+  for (const [k, w] of Object.entries(weights)) { acc += w / total; last = k; if (roll < acc) return k; }
+  return last;
 }
 
 // Can a Falconer pry this cage now? { ok, why } — why is the prompt when it can't.
@@ -47,6 +54,7 @@ export function cageGate(c) {
   if (c.open) return { ok: false, why: 'open' };
   if (c.kind === 'lockbox') return { ok: false, why: c.lockHp > 0 ? 'lockbox' : 'open' };
   if (c.kind === 'seal' && c.seal && !c.seal.broken) return { ok: false, why: 'seal' };
+  if (c.kind === 'hoist' && !c.dropped) return { ok: false, why: 'hoist' };
   return { ok: true, why: '' };
 }
 
@@ -55,6 +63,15 @@ export function damageLock(c, d) {
   if (c.kind !== 'lockbox' || c.lockHp <= 0 || !(d > 0)) return false;
   c.lockHp = Math.max(0, c.lockHp - d);
   return c.lockHp <= 0;
+}
+
+// Damage to a hoist chain. Only cutting (saw) and ramming count: the caller passes those.
+export function damageChain(c, d) {
+  if (c.kind !== 'hoist' || c.cut || !(d > 0)) return false;
+  c.chainHp = Math.max(0, c.chainHp - d);
+  if (c.chainHp > 0) return false;
+  c.cut = true;
+  return true;
 }
 
 // A blast reaches the box only from above its cup floor (a grenade lobbed from the street bursts below
@@ -67,7 +84,7 @@ export function blastReachesLock(boxPos, pos, radius) {
 
 const IRON = new THREE.MeshStandardMaterial({ color: '#3b3d40', metalness: 0.8, roughness: 0.5 });
 const RUST = new THREE.MeshStandardMaterial({ color: '#5a3b28', metalness: 0.5, roughness: 0.8 });
-const LOCK_LIT = { hand: '#c9b48a', lockbox: '#ff3b2f', seal: '#ff8c1a' };
+const LOCK_LIT = { hand: '#c9b48a', lockbox: '#ff3b2f', seal: '#ff8c1a', hoist: '#c9b48a' };
 const lampMat = (c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.6 });
 const DEAD = new THREE.MeshStandardMaterial({ color: '#2a2a2a', roughness: 0.9 });
 
@@ -84,7 +101,12 @@ export class Cage {
     this.shortT = 0;
     this.pry = 0; // local pry progress (the Falconer working it)
     this.seal = null;
-    const g = this.grp = new THREE.Group(); g.position.copy(pos); g.rotation.y = yaw;
+    this.owner = null; // the Mission or WardCages that runs this cage
+    this.captive = null; // the figure inside (Object3D), carried down when a hoist cage drops
+    this.chainHp = kind === 'hoist' ? CAGE.CHAIN_HP : 0;
+    this.cut = false; this.dropped = kind !== 'hoist'; this.fallV = 0;
+    this.hang = kind === 'hoist' ? CAGE.HANG : 0;
+    const g = this.grp = new THREE.Group(); g.position.copy(pos); g.position.y += this.hang; g.rotation.y = yaw;
     const step = (Math.PI * 2) / BARS;
     // Door faces local +z: bars centred on angle +PI/2 (x = cos, z = sin).
     const a0 = Math.PI / 2 - step * (DOOR_BARS - 1) / 2 - step / 2; // hinge post sits half a step past the door
@@ -122,6 +144,55 @@ export class Cage {
     this.doorPos = new THREE.Vector3(0, 0, RAD + 0.6).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw).add(pos);
     root.add(g);
     if (kind === 'lockbox') this.buildMast(root);
+    if (kind === 'hoist') this.buildGibbet(root);
+  }
+
+  // A gibbet post behind the cage with an arm out over it; the cage hangs on a chain from the arm.
+  buildGibbet(root) {
+    const back = new THREE.Vector3(0, 0, -(RAD + 1.0)).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
+    const base = this.pos.clone().add(back);
+    const top = this.hang + H + 1.6, reach = RAD + 1.0;
+    const m = this.mast = new THREE.Group(); m.position.copy(base); m.rotation.y = this.yaw;
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, top, 0.28), RUST); post.position.y = top / 2;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, reach + 0.4), RUST); arm.position.set(0, top, reach / 2);
+    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1.7), IRON); brace.position.set(0, top - 0.6, 0.55); brace.rotation.x = Math.PI / 4;
+    m.add(post, arm, brace);
+    // Chain: a stack of links from the arm tip to the lid ring.
+    const len = top - (this.hang + H);
+    const chain = this.chain = new THREE.Group(); chain.position.set(0, this.hang + H, reach);
+    const links = Math.max(3, Math.round(len / 0.14));
+    for (let k = 0; k < links; k++) {
+      const l = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.014, 4, 8), IRON);
+      l.position.y = (k + 0.5) * (len / links); l.rotation.y = (k % 2) * Math.PI / 2; chain.add(l);
+    }
+    m.add(chain);
+    root.add(m);
+    this.chainTop = top; this.chainLen = len;
+    this.chainPos = new THREE.Vector3(0, this.hang + H + len / 2, reach).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw).add(base);
+    this.body = phys.world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(base.x, base.y, base.z).setRotation(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw)));
+    const col = (desc) => phys.world.createCollider(desc.setCollisionGroups(GROUPS.static), this.body);
+    this.chainCol = own(col(R.ColliderDesc.cuboid(0.12, len / 2 + 0.05, 0.12).setTranslation(0, this.hang + H + len / 2, reach)), 'chain', this);
+    col(R.ColliderDesc.cuboid(0.14, top / 2, 0.14).setTranslation(0, top / 2, 0));
+    col(R.ColliderDesc.cuboid(0.11, 0.11, (reach + 0.4) / 2).setTranslation(0, top, reach / 2));
+  }
+
+  // The chain parts: the cage starts to fall (host decides; peers get it in the sync).
+  snapChain() {
+    if (this.kind !== 'hoist' || this.falling || this.dropped) return;
+    this.cut = true; this.chainHp = 0; this.falling = true; this.fallV = 0;
+    if (this.chain) { this.chain.scale.y = 0.35; this.chain.position.y = this.chainTop - this.chainLen * 0.35; } // the stub left on the arm
+    if (this.chainCol) { disown(this.chainCol); phys.world.removeCollider(this.chainCol, true); this.chainCol = null; }
+    if (this.chainPos) this.game.combat?.sparks?.(this.chainPos.clone(), new THREE.Vector3(0, 1, 0), 12);
+    sfx.clamp?.();
+  }
+  land() {
+    this.falling = false; this.dropped = true; this.hang = 0;
+    this.grp.position.y = this.pos.y;
+    this.grp.rotation.z = 0.06; // lands a little askew
+    if (this.captive) this.captive.position.y = this.pos.y;
+    sfx.thud?.(1.6);
+    this.game.combat?.sparks?.(this.pos.clone().setY(this.pos.y + 0.2), new THREE.Vector3(0, 1, 0), 18);
+    this.game.input?.rumble?.(0.3, 200);
   }
 
   // A mast behind the cage with the lock box in an iron cup at the top; a cable runs down to the door.
@@ -176,6 +247,13 @@ export class Cage {
   }
 
   update(dt) {
+    if (this.falling) {
+      this.fallV += CAGE.FALL_G * dt;
+      this.hang = Math.max(0, this.hang - this.fallV * dt);
+      this.grp.position.y = this.pos.y + this.hang;
+      if (this.captive) this.captive.position.y = this.pos.y + this.hang;
+      if (this.hang <= 0) this.land();
+    }
     if (this.shortT > 0) { // EMP short: the lamp stutters out (cosmetic, render-side)
       this.shortT -= dt;
       if (this.lamp) this.lamp.material = this.shortT > 0 && (this.shortT * 20) % 2 < 1 ? this.lampMat : DEAD;
@@ -189,7 +267,97 @@ export class Cage {
     this.door.rotation.y = -this.doorA;
   }
 
-  dispose() {
-    if (this.body) { disown(this.boxCol); phys.world.removeRigidBody(this.body); this.body = null; }
+  // Sync: [open, lockHp, hoist state 0 hanging / 1 cut-falling-or-down].
+  state() { return [this.open ? 1 : 0, Math.round(this.lockHp), this.cut ? 1 : 0]; }
+  applyState(v) {
+    if (!v) return;
+    const [open, hp, cut] = v;
+    if (cut && !this.cut && !this.dropped) this.snapChain();
+    if (open && !this.open) { if (this.kind === 'lockbox' && this.lockHp > 0) { this.lockHp = 0; this.lockDead(); } this.openDoor(); }
+    else if (!open) this.lockHp = hp;
   }
+
+  dispose() {
+    if (this.boxCol) disown(this.boxCol);
+    if (this.chainCol) disown(this.chainCol);
+    if (this.body) { phys.world.removeRigidBody(this.body); this.body = null; }
+  }
+}
+
+const dist2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/* Shared cage actions, mixed into Mission and WardCages (Object.assign(X.prototype, CageOps)). Each
+   needs: this.game, this.isHost, this.cages, this.netKey ('m' | 'w'), this.openCage(c, by) and
+   this.dropCage(c) (host: start the fall and let peers know). */
+export const CageOps = {
+  // The unopened, grounded cage whose door is within reach of a Falconer at pos.
+  cageNear(pos) {
+    let best = null, bd = CAGE.REACH;
+    for (const c of this.cages || []) {
+      if (c.open || Math.abs(c.doorPos.y - pos.y) > 1.6) continue;
+      const d = dist2(c.doorPos, pos);
+      if (d < bd) { bd = d; best = c; }
+    }
+    return best;
+  },
+  // A Falconer prying a padlock (local progress; the host opens the door). Returns 0..1.
+  pryCage(c, dt) {
+    if (!c.gate().ok || c.pending) return c.pending ? 1 : 0;
+    const before = c.pry;
+    c.pry += dt;
+    if (Math.floor(before * 3) !== Math.floor(c.pry * 3)) { sfx.pry?.(); this.game.enemies?.noise?.(c.pos, 12); }
+    if (c.pry >= CAGE.PRY) {
+      if (this.isHost) this.openCage(c, 'player');
+      else { c.pending = true; this.game.net?.send({ t: 'cagep', k: this.netKey, i: c.i }); }
+    }
+    return Math.min(1, c.pry / CAGE.PRY);
+  },
+  // Damage to a lock box (bolts, saw, ram, blast). Clients forward it to the host.
+  hitLock(c, d) {
+    if (!c || c.kind !== 'lockbox' || c.open || c.lockHp <= 0) return;
+    if (!this.isHost) { this.game.net?.send({ t: 'hitl', k: this.netKey, i: c.i, d: +d.toFixed(1) }); return; }
+    if (damageLock(c, d)) { c.lockDead(); this.game.hud?.toast('Lock box smashed: the cage door springs', 1600); this.openCage(c, 'player'); }
+  },
+  // Saw or ram on a hoist chain. Bolts just glance (hitscan calls glance()).
+  cutChain(c, d) {
+    if (!c || c.kind !== 'hoist' || c.cut) return;
+    if (!this.isHost) { this.game.net?.send({ t: 'cutc', k: this.netKey, i: c.i, d: +d.toFixed(1) }); return; }
+    if (damageChain(c, d)) { this.dropCage(c); this.game.hud?.toast('Chain cut: the cage drops', 1600); }
+  },
+  glance(c) {
+    const now = performance.now();
+    if (now < (this._glanceT || 0)) return;
+    this._glanceT = now + 3000;
+    this.game.hud?.toast('Bolts glance off the iron chain: saw it with a Sparrow, or ram it', 2200);
+  },
+  blastLocks(pos, radius, dmg) {
+    for (const c of this.cages || []) if (c.boxPos && c.lockHp > 0 && blastReachesLock(c.boxPos, pos, radius)) this.hitLock(c, dmg);
+  },
+  // A Sparrow's EMP close to a lock box shorts it open.
+  empLocks(pos, radius) {
+    for (const c of this.cages || []) {
+      if (!c.boxPos || c.lockHp <= 0 || c.boxPos.distanceTo(pos) > radius + CAGE.EMP_R) continue;
+      c.shortT = 1.2;
+      sfx.short?.();
+      this.hitLock(c, c.lockHp);
+    }
+  },
+  updateCages(dt) { for (const c of this.cages || []) c.update(dt); },
+  // Markers for one cage: the cage itself and, while locked from above, the thing a Sparrow must hit.
+  cageMarks(c, M, color = '#ffd166', noun = 'SMALLFOLK') {
+    const why = c.gate().why;
+    const label = why === 'lockbox' ? `${noun} · LOCKED FROM ABOVE` : why === 'seal' ? `${noun} · WARDED` : why === 'hoist' ? `${noun} · HUNG HIGH` : c.pry > 0 ? `FREEING ${Math.round(Math.min(1, c.pry / CAGE.PRY) * 100)}%` : `${noun} · CAGED`;
+    M.push({ pos: c.pos.clone().setY(c.pos.y + c.hang + 2.6), label, color });
+    if (why === 'lockbox') M.push({ pos: c.boxPos.clone().setY(c.boxPos.y + 1), label: 'LOCK BOX · SPARROW', color: '#ff4d5e' });
+    if (why === 'hoist' && !c.cut) M.push({ pos: c.chainPos.clone().setY(c.chainPos.y + 0.8), label: 'CHAIN · SAW OR RAM', color: '#ff4d5e' });
+  },
+};
+
+// What a Falconer at a cage door is told, and whether holding interact pries it.
+export function cagePrompt(c, key) {
+  const why = c.gate().why;
+  if (why === 'lockbox') return 'Locked from above: the lock box is up the mast. Send a Sparrow to smash it';
+  if (why === 'seal') return 'Warded: break the ward-seal on the roof with a Sparrow first';
+  if (why === 'hoist') return 'Hung out of reach: saw the chain with a Sparrow, or ram it';
+  return c.pry > 0 ? `Hold ${key} pry the lock · ${Math.round(Math.min(1, c.pry / CAGE.PRY) * 100)}%` : `Hold ${key} pry the lock and free them`;
 }
