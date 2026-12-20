@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { R, phys, GROUPS, own, disown } from '../core/physics.js';
 import { rng } from '../world/arena.js';
 import { sfx } from '../core/audio.js';
-import { blastReachesLock, damageChain } from './cages.js';
+import { blastReachesLock, damageChain, mergeStatic } from './cages.js';
 
 export const RELAY = {
   MIN: 2, MAX: 3,
@@ -22,8 +22,9 @@ export const RELAY = {
   STUN_R: 30, STUN_S: 4, // machines this close reel for this long
   TRACE: 4,
   SEE_HUMAN: 40, SEE_DRONE: 80,
+  CULL_R: 150,
 };
-export const LADDER_LOCK = { MAX: 2, GRILLE_H: 3.2, CHAIN_HP: 60, SEE: 30 };
+export const LADDER_LOCK = { MAX: 2, GRILLE_H: 3.2, CHAIN_HP: 60, SEE: 30, CULL_R: 90 };
 
 const IRON = new THREE.MeshStandardMaterial({ color: '#34363a', metalness: 0.8, roughness: 0.5 });
 const RUST = new THREE.MeshStandardMaterial({ color: '#5a3b28', metalness: 0.5, roughness: 0.8 });
@@ -72,10 +73,11 @@ export class RelayPylons {
     }
     const box = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.4, 0.45), IRON); box.position.y = H + 0.24; g.add(box);
     const lampMat = lamp('#ff3b2f');
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), lampMat); eye.position.y = H + 0.5; eye.userData.heat = 1; g.add(eye);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), lampMat); eye.position.y = H + 0.5; eye.userData.heat = 1; eye.userData.keep = true; g.add(eye);
     // Insulator arms with a few wires sagging off toward the street.
     for (const s of [-1, 1]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.07, 0.07), IRON); arm.position.set(0, H - 0.8 - (s + 1) * 0.4, 0); arm.rotation.y = s * 0.3; g.add(arm); }
-    this.root.add(g);
+    mergeStatic(g);
+    g.userData.cullR = RELAY.CULL_R; this.game.scene.add(g); // cullProps drops far ones from both passes
     const body = phys.world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(pos.x, pos.y, pos.z).setRotation(new THREE.Quaternion().setFromAxisAngle(UP, yaw)));
     const col = (desc) => phys.world.createCollider(desc.setCollisionGroups(GROUPS.static), body);
     const ref = { i, pos, yaw, g, eye, lampMat, body, hp: RELAY.HP, broken: false, seen: false, kind: 'lockbox', owner: this, boxPos: pos.clone().setY(pos.y + H + 0.24), shortT: 0 };
@@ -124,7 +126,7 @@ export class RelayPylons {
   }
   markers() { return this.list.filter((x) => x.seen && !x.broken).map((x) => ({ pos: x.boxPos.clone().setY(x.boxPos.y + 1.2), label: 'HOST RELAY · SPARROW', color: '#ff4d5e' })); }
   dispose() {
-    for (const x of this.list) { if (!x.broken) disown(x.col); phys.world.removeRigidBody(x.body); }
+    for (const x of this.list) { if (!x.broken) disown(x.col); phys.world.removeRigidBody(x.body); this.game.scene.remove(x.g); }
     this.game.scene.remove(this.root); this.list = [];
   }
 }
@@ -164,13 +166,14 @@ export class LadderLocks {
       for (const s of [-1, 1]) { const sb = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.8), RUST); sb.position.set(s * 0.5, y, 0.15); g.add(sb); }
     }
     const padlock = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.07), lamp('#c9b48a')); padlock.position.set(0, Hg - 0.25, 0.6); g.add(padlock);
-    this.root.add(g);
+    g.userData.cullR = LADDER_LOCK.CULL_R; this.game.scene.add(g);
     // Chain from the grille top to a wall bracket 2 m higher.
     const bracketY = Hg + 2;
     const chain = new THREE.Group(); chain.position.set(0, Hg, 0.3); g.add(chain);
     const links = 14;
     for (let k = 0; k < links; k++) { const lk = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.014, 4, 8), IRON); lk.position.set(0, (k + 0.5) * ((bracketY - Hg) / links), -0.2 * (k / links)); lk.rotation.y = (k % 2) * Math.PI / 2; chain.add(lk); }
     const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.35), RUST); bracket.position.set(0, bracketY, 0.12); g.add(bracket);
+    mergeStatic(chain); mergeStatic(g);
     const q = new THREE.Quaternion().setFromAxisAngle(UP, yaw);
     const world = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(q).add(base);
     const block = phys.world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(base.x, base.y, base.z).setRotation(q));
@@ -226,7 +229,7 @@ export class LadderLocks {
   }
   markers() { return this.list.filter((x) => x.seen && !x.cut).map((x) => ({ pos: x.chainPos.clone().setY(x.chainPos.y + 0.8), label: 'LADDER CHAIN · SAW OR RAM', color: '#ff4d5e' })); }
   dispose() {
-    for (const x of this.list) { x.l.locked = false; if (!x.cut) { disown(x.col); phys.world.removeRigidBody(x.body); } }
+    for (const x of this.list) { x.l.locked = false; this.game.scene.remove(x.g); if (!x.cut) { disown(x.col); phys.world.removeRigidBody(x.body); } }
     this.game.scene.remove(this.root); this.list = [];
   }
 }

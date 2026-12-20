@@ -14,12 +14,13 @@ export const WARD_CAGES = {
   MIN: 1, MAX: 2,
   REWARD: 25, // silver to each Falconer when a side captive is freed
   SEE_HUMAN: 35, SEE_DRONE: 60, // m: when a cage shows on the HUD
+  CULL_R: 110, // m: beyond this the cage and its captive are not drawn
   WEIGHTS: { hand: 0.35, lockbox: 0.35, hoist: 0.3 }, // no ward-seals outside missions
 };
 
 export class WardCages {
   constructor(game, world) {
-    this.game = game; this.cages = []; this.list = []; this.t = 0; this.syncT = 0;
+    this.game = game; this.cages = []; this.list = []; this.holders = []; this.t = 0; this.syncT = 0;
     this.root = new THREE.Group();
     if (world.kind === 'google' || !world.buildings) return;
     game.scene.add(this.root);
@@ -44,7 +45,12 @@ export class WardCages {
       poseHumanoid(h, { phase: 0, move: 0, aim: 0, crouch: true, pilot: true });
       this.root.add(h.root);
       game.thermal?.add(h.root, 0.95);
-      const cage = new Cage(game, this.root, i, pos, yaw, kind);
+      // Each cage sits in its own scene-level holder tagged cullR, so main.js cullProps drops it (and its
+      // shadow) when far. The inner group cancels the holder's offset: the cage builds in world coords.
+      const holder = new THREE.Group(); holder.position.copy(pos); holder.userData.cullR = WARD_CAGES.CULL_R;
+      const inner = new THREE.Group(); inner.position.copy(pos).negate(); holder.add(inner);
+      game.scene.add(holder); this.holders.push(holder);
+      const cage = new Cage(game, inner, i, pos, yaw, kind);
       cage.owner = this; cage.captive = h.root;
       h.root.position.y += cage.hang;
       this.cages.push(cage);
@@ -87,8 +93,9 @@ export class WardCages {
     if (!this.list.length) return;
     this.t += dt;
     this.updateCages(dt);
-    const h = this.game.human, bot = this.game.bot;
+    const h = this.game.human, bot = this.game.bot, cam = this.game.camera?.position;
     for (const e of this.list) {
+      if (!e.npc && cam) { const v = cam.distanceTo(e.pos) < WARD_CAGES.CULL_R; if (e.model.root.visible !== v) e.model.root.visible = v; }
       if (!e.seen && ((h && h.pos.distanceTo(e.pos) < WARD_CAGES.SEE_HUMAN) || (bot?.alive && bot.pos.distanceTo(e.pos) < WARD_CAGES.SEE_DRONE))) e.seen = true;
       if (this.isHost && e.freeAt >= 0 && !e.npc && this.t >= e.freeAt) this.free(e);
       e.npc?.update(dt);
@@ -113,7 +120,8 @@ export class WardCages {
     for (const e of this.list) { e.npc?.dispose(); this.game.thermal?.remove(e.model.root); }
     for (const c of this.cages) c.dispose();
     this.game.scene.remove(this.root);
-    this.list = []; this.cages = [];
+    for (const hd of this.holders) this.game.scene.remove(hd);
+    this.list = []; this.cages = []; this.holders = [];
   }
 }
 

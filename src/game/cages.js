@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { R, phys, GROUPS, own, disown } from '../core/physics.js';
 import { sfx } from '../core/audio.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const CAGE = {
   PRY: 3, // seconds of holding interact to pry a padlock
@@ -142,6 +143,7 @@ export class Cage {
     lock.add(body, shackle);
     lock.position.set(latch.x + 0.06, 1.15, latch.z + 0.08); door.add(lock);
     this.doorPos = new THREE.Vector3(0, 0, RAD + 0.6).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw).add(pos);
+    mergeStatic(g); mergeStatic(door);
     root.add(g);
     if (kind === 'lockbox') this.buildMast(root);
     if (kind === 'hoist') this.buildGibbet(root);
@@ -165,6 +167,7 @@ export class Cage {
       const l = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.014, 4, 8), IRON);
       l.position.y = (k + 0.5) * (len / links); l.rotation.y = (k % 2) * Math.PI / 2; chain.add(l);
     }
+    mergeStatic(chain); mergeStatic(m);
     m.add(chain);
     root.add(m);
     this.chainTop = top; this.chainLen = len;
@@ -210,7 +213,8 @@ export class Cage {
     const box = this.box = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.42), IRON); box.position.y = Hm + 0.21;
     const lamp = this.lamp = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), this.lampMat); lamp.position.y = Hm + 0.42;
     lamp.userData.heat = 1;
-    m.add(box, lamp);
+    m.add(box, lamp); lamp.userData.keep = true;
+    mergeStatic(m);
     root.add(m);
     this.boxPos = base.clone().setY(base.y + Hm + 0.21);
     // Cable: box → down the pole → across to the door's lock.
@@ -360,4 +364,25 @@ export function cagePrompt(c, key) {
   if (why === 'seal') return 'Warded: break the ward-seal on the roof with a Sparrow first';
   if (why === 'hoist') return 'Hung out of reach: saw the chain with a Sparrow, or ram it';
   return c.pry > 0 ? `Hold ${key} pry the lock · ${Math.round(Math.min(1, c.pry / CAGE.PRY) * 100)}%` : `Hold ${key} pry the lock and free them`;
+}
+
+// Draw-call budget: merge a group's direct mesh children into one mesh per material (transforms baked
+// in). Children with userData.keep (lamps that swap material, moving parts) and sub-groups stay as they are.
+export function mergeStatic(parent) {
+  const by = new Map();
+  for (const o of [...parent.children]) {
+    if (!o.isMesh || o.userData.keep) continue;
+    o.updateMatrix();
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    g.applyMatrix4(o.matrix);
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    (by.get(o.material) || by.set(o.material, []).get(o.material)).push(g);
+    parent.remove(o); o.geometry.dispose();
+  }
+  for (const [mat, list] of by) {
+    const m = new THREE.Mesh(list.length > 1 ? mergeGeometries(list) : list[0], mat);
+    parent.add(m);
+  }
+  return parent;
 }
