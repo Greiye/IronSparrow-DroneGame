@@ -217,6 +217,9 @@ function applySize() {
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', applySize);
+// The HUD layout follows body classes (touch, pad, field…): a class change can move a camera window
+// (the top-right Sparrow-cam on phones) without a resize, so its cached rect must go too.
+new MutationObserver(() => rectCache.clear()).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 // Dynamic resolution: drop the render scale when the frame rate sags (e.g. zoomed in on a busy
 // city block while aiming down sights) and restore it when there is headroom again.
 const dynRes = { t: 0, pr: BASE_PR, low: 0, high: 0, cool: 0 };
@@ -3130,11 +3133,11 @@ function skipColdOpenNow() {
 function coldOpenPanel(stage) {
   const el = $('#coldopen'), o = CO_OBJ[stage];
   if (!o) { el.hidden = true; return; }
-  const key = o.act ? glyph('human', o.act, input.device) : '';
+  const key = o.act ? glyph('human', o.act, input.device) || (o.act === 'deploy' && input.device === 'touch' ? '⌁' : '') : '';
   el.querySelector('.co-step').textContent = `Intro · step ${o.n} of ${CO_STEPS}`;
   el.querySelector('.co-t').textContent = o.t;
   el.querySelector('.co-s').textContent = o.s;
-  el.querySelector('.co-k').innerHTML = (key ? `${key} ${{ heal: 'Dress the wound', reload: 'Reload', fire: 'Shoot' }[o.act]}  ·  ` : '') + 'Skip from the pause menu';
+  el.querySelector('.co-k').innerHTML = (key ? `${key} ${{ heal: 'Dress the wound', reload: 'Reload', fire: 'Shoot', deploy: 'Launch' }[o.act]}  ·  ` : '') + 'Skip from the pause menu';
   el.hidden = false;
   el.classList.remove('co-new'); void el.offsetWidth; el.classList.add('co-new');
 }
@@ -3143,11 +3146,7 @@ function coldOpenAct(a) {
   if (!co) return;
   switch (a.type) {
     case 'stage': coldOpenDebug.log.push(a.stage); coldOpenPanel(a.stage); menuUI?.sync(); break;
-    case 'launch':
-      launchDrone();
-      co.bot = game.bot;
-      if (!co.bot) skipColdOpenNow(); // no Sparrow to fly: nothing to teach here
-      break;
+    case 'adopt': co.bot = game.bot; break; // the player launched it themselves (no auto-launch)
     case 'scout': {
       sfx.mark(); setTimeout(() => sfx.mark(), 260);
       const at = (co.bot?.alive ? co.bot.pos : co.mark).clone();
@@ -3213,7 +3212,8 @@ function tickColdOpen(dt) {
   const W = co.weapon ? h?.W(co.weapon) : null, am = co.weapon ? h?.ammo[co.weapon] : null;
   const sig = {
     humanAlive: !!h?.alive,
-    droneAlive: !!co.bot?.alive,
+    droneAlive: s.stage === 'launch' ? !!game.bot?.alive && !game.bot.deadBattery : !!co.bot?.alive,
+    canLaunch: !!game.hangar?.ready || !!game.bot?.alive,
     nearMark: !!co.bot?.alive && Math.hypot(co.bot.pos.x - co.mark.x, co.bot.pos.z - co.mark.z) < CO.markR,
     bleeding: !!h && Object.values(h.wounds).some((w) => w.bleed > 0),
     wreckDist: co.wreck && h ? Math.hypot(h.pos.x - co.wreck.x, h.pos.z - co.wreck.z) : null,

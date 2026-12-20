@@ -423,7 +423,7 @@ body.touch #drone-chip { top: 8px; bottom: auto; max-width: 34vw; overflow: hidd
 body.touch #drone-chip kbd { display: none; }
 body.touch .hud-top { top: 30px; transform: translateX(-50%) scale(.8); transform-origin: top center; }
 body.touch #race-hud { top: 34px; font-size: .62rem; }
-body.touch #dronecam { top: 34px; bottom: auto; left: 50%; right: auto; transform: translateX(-50%); width: 24vw; }
+body.touch #dronecam { top: calc(8px + env(safe-area-inset-top)); bottom: auto; left: auto; right: calc(8px + env(safe-area-inset-right)); transform: none; width: 24vw; } /* top-right (Mike 2026-12-18), not over the centre of the view */
 body.touch #warn { top: 30px; font-size: .7rem; }
 /* top-right row (right to left) */
 body.touch #btn-view { top: 8px; right: calc(8px + env(safe-area-inset-right)); }
