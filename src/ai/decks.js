@@ -218,3 +218,47 @@ export function deckStep(decks, agent, goal, dt, budget = { n: 1 }) {
   const w = R[st.i];
   return { goal: { x: w.x, y: w.y, z: w.z }, direct: lp >= 0 || w.climb };
 }
+
+/* Decks of an angled ward (src/world/grid/angled.js): one DeckGraph per district, each in its own
+   turned frame. Same face as a DeckGraph to deckStep: layers are numbered across all districts,
+   points go in and come out in world space. A route between two districts' decks goes down to the
+   ground first (the walker plans again from there). */
+export class FramedDecks {
+  static of(ward) {
+    const fd = new FramedDecks(ward);
+    return fd.nodes.length ? fd : null;
+  }
+  constructor(ward) {
+    this.parts = [];
+    this.nodes = [];
+    let base = 0;
+    for (const u of ward.subs) {
+      if (!u.ward.structures?.length) continue;
+      const g = new DeckGraph(u.ward);
+      if (!g.surfaces.length) continue;
+      this.parts.push({ g, F: u.frame, base, n: g.surfaces.length });
+      base += g.surfaces.length;
+      this.nodes.push(...g.nodes);
+    }
+  }
+  partOf(L) { return this.parts.find((p) => L >= p.base && L < p.base + p.n) || null; }
+  loc(F, p) { const [x, z] = F.toLocal(p.x, p.z); return { x, y: p.y, z }; }
+  layerAt(p) {
+    for (const q of this.parts) { const L = q.g.layerAt(this.loc(q.F, p)); if (L >= 0) return q.base + L; }
+    return -1;
+  }
+  straight(L, a, b) {
+    const q = this.partOf(L); if (!q) return true;
+    return q.g.straight(L - q.base, this.loc(q.F, a), this.loc(q.F, b));
+  }
+  route(from, to, lf = this.layerAt(from), lt = this.layerAt(to)) {
+    const qf = lf >= 0 ? this.partOf(lf) : null, qt = lt >= 0 ? this.partOf(lt) : null;
+    let q = qt || qf, a = lf, b = lt;
+    if (qf && qt && qf !== qt) { q = qf; b = -1; } // off this district's decks first
+    if (!q) return null;
+    const ll = (L) => (L >= 0 && L >= q.base && L < q.base + q.n ? L - q.base : -1);
+    const R = q.g.route(this.loc(q.F, from), this.loc(q.F, to), ll(a), ll(b));
+    if (!R) return null;
+    return R.map((w) => { const [x, z] = q.F.toWorld(w.x, w.z); return { ...w, x, z, layer: w.layer >= 0 ? w.layer + q.base : -1 }; });
+  }
+}

@@ -56,6 +56,7 @@ export function groundChunks(w, { chunk = CHUNK, skirt = 4 } = {}) {
   };
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const t = w.id(i, j), k = kind[t], C = chunkOf(i, j);
+    if (k === T.VOID) continue; // an angled ward's seam or another district (src/world/grid/angled.js)
     const base = k === T.LOT ? LOT_COL[DISTRICTS[dist[t]]] || LOT_COL.downtown : KIND_COL[k] || LOT_COL.downtown;
     const n = (hash(i, j) - 0.5) * 0.06, col = [base[0] + n, base[1] + n, base[2] + n];
     const pv = k === T.LOT || k === T.VERGE ? 0 : 1;
@@ -70,6 +71,11 @@ export function groundChunks(w, { chunk = CHUNK, skirt = 4 } = {}) {
     if (i === nx - 1) edges.push([1, 2, [1, 0, 0]]);
     if (j === 0) edges.push([0, 1, [0, 0, -1]]);
     if (j === nz - 1) edges.push([2, 3, [0, 0, 1]]);
+    // ...and down the edge of a framed district, where the seam road (flat ground) takes over.
+    if (i > 0 && kind[t - 1] === T.VOID) edges.push([3, 0, [-1, 0, 0]]);
+    if (i < nx - 1 && kind[t + 1] === T.VOID) edges.push([1, 2, [1, 0, 0]]);
+    if (j > 0 && kind[t - nx] === T.VOID) edges.push([0, 1, [0, 0, -1]]);
+    if (j < nz - 1 && kind[t + nx] === T.VOID) edges.push([2, 3, [0, 0, 1]]);
     for (const [a, b, nn] of edges) {
       const A = ps[a], B = ps[b];
       quad(C, [A, B, [B[0], B[1] - skirt, B[2]], [A[0], A[1] - skirt, A[2]]], [WALL_COL, WALL_COL, shade(WALL_COL, 0.6), shade(WALL_COL, 0.6)], nn, 2);

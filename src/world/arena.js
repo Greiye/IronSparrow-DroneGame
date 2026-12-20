@@ -8,6 +8,7 @@ import { R, phys, GROUPS, own, disown, raycast } from '../core/physics.js';
 import { pixelTextures, projUV, facadeAtlas } from './pixeltex.js';
 import { generateCity } from './citygen.js';
 import { generateGridWard } from './grid/gridgen.js';
+import { generateAngledWard } from './grid/angled.js';
 import { wardLayout } from './grid/ward.js';
 import { BUILDING_POOL } from './buildings/index.js';
 import { MAT_COL } from './gridward.js';
@@ -87,13 +88,16 @@ export function createArena(ctx, opts = {}) {
   // Layout: 'grid' (square tiles on terrace levels, snapped props, building files; src/world/grid) or
   // 'organic' (the older curving streets over rolling hills). Organic unless asked, so old saves and
   // seeds still make the same city; the menu asks for grid.
-  const GRID = opts.layout === 'grid';
+  // 'angled': grid districts turned in 15 degree steps, joined by seam roads (src/world/grid/angled.js).
+  // It is a grid ward to everything below; the seams are plain ground at level 0.
+  const ANGLED = opts.layout === 'angled' && !PARK;
+  const GRID = opts.layout === 'grid' || ANGLED;
   const cityOpts = {
     r: rng(seed + 7), x0: CITY.x0, x1: CITY.x1, z0: CITY.z0, z1: CITY.z1,
     gates: LAYOUT.gates, reserved: LAYOUT.reserved,
   };
   // Same streams as src/world/grid/ward.js (wardFor), so the CI ward snapshots are this exact ward.
-  const city = GRID ? generateGridWard({ ...cityOpts, park: PARK, propRng: rng(seed + 8), prefabRng: rng(seed + 9), blockRng: rng(seed + 10), prefabs: BUILDING_POOL }) : generateCity(cityOpts);
+  const city = ANGLED ? generateAngledWard({ ...cityOpts, prefabs: BUILDING_POOL }) : GRID ? generateGridWard({ ...cityOpts, park: PARK, propRng: rng(seed + 8), prefabRng: rng(seed + 9), blockRng: rng(seed + 10), prefabs: BUILDING_POOL }) : generateCity(cityOpts);
   const GX0 = GRID ? city.gx0 : 0, GZ0 = GRID ? city.gz0 : 0, GX1 = GRID ? city.gx0 + city.nx * city.TILE : 0, GZ1 = GRID ? city.gz0 + city.nz * city.TILE : 0;
   const inGridRect = (x, z) => GRID && x >= GX0 && x < GX1 && z >= GZ0 && z < GZ1;
   // The ward's bake (src/world/bake): ground chunks, merged box geometry, colliders, nav lines,
@@ -328,6 +332,7 @@ export function createArena(ctx, opts = {}) {
   // Grid wards: the heightfield sinks under the tiles (they carry their own meshes and colliders).
   const terrainH = (x, z) => {
     if (!inGridRect(x, z)) return heightAt(x, z);
+    if (ANGLED) return -0.04; // the seam roads: flat ground at level 0 (no district tile stands below it), a hair under the tiles
     let m = Infinity;
     for (const dx of [-4, 0, 4]) for (const dz of [-4, 0, 4]) m = Math.min(m, heightAt(x + dx, z + dz));
     return m - 0.6;
@@ -2380,7 +2385,7 @@ export function createArena(ctx, opts = {}) {
     get roofTreesPlanted() { return roofPlantedAt; },
     groundAt: (x, z) => deckAt(x, z) ?? heightAt(x, z), tunnels: GRID ? city.tunnels : TUNNELS,
     // Grid wards: retaining walls block the nav grid; stair runs open them again (src/world/gridward.js).
-    layout: GRID ? 'grid' : 'organic', ward: GRID ? city : null, gridChunks,
+    layout: GRID ? 'grid' : 'organic', angled: ANGLED, ward: GRID ? city : null, gridChunks,
     // Lightmap hook: give one ground chunk a baked lightmap (a texture over the chunk, read with uv1).
     setGroundLightmap(ci, cj, tex, intensity = 1) {
       const m = gridChunks.find((c) => c.userData.gridChunk[0] === ci && c.userData.gridChunk[1] === cj);

@@ -57,14 +57,25 @@ export function generateGridWard(o) {
   const cx = (i) => gx0 + (i + 0.5) * TILE, cz = (j) => gz0 + (j + 0.5) * TILE;
   const tileAt = (x, z) => id(clamp(Math.floor((x - gx0) / TILE), 0, nx - 1), clamp(Math.floor((z - gz0) / TILE), 0, nz - 1));
   const W = x1 - x0, Dp = z1 - z0, M = Math.min(W, Dp);
+  // Framed mode (src/world/grid/angled.js): this grid is one district of an angled ward, laid out in
+  // the district's own turned frame. `mask(x, z)` says which local points the district owns; a tile
+  // with any corner outside is VOID (a seam road or another district). No ring road here: the seam
+  // roads around the district (all at level 0) are the ring, so every road that runs into the void
+  // and every junction that touches it sits at level 0. One district kind, no tunnels.
+  const framed = typeof o.mask === 'function';
+  if (framed) for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    if (!(o.mask(tx(i), tz(j)) && o.mask(tx(i + 1), tz(j)) && o.mask(tx(i), tz(j + 1)) && o.mask(tx(i + 1), tz(j + 1)))) kind[j * nx + i] = T.VOID;
+  }
+  const isVoid = (t) => t < 0 || kind[t] === T.VOID;
 
   // ---------- districts ----------
   const centres = [];
   const mk = (x, z, k, rad, bias = 0) => centres.push({ x, z, kind: k, style: FACADE[k], rad, bias });
-  mk(x0 + W * (0.38 + 0.24 * r()), z0 + Dp * (0.32 + 0.36 * r()), 'downtown', M * 0.3, M * 0.12);
-  const area = (W * Dp) / (340 * 690);
+  if (framed) mk(o.centre?.x ?? (x0 + x1) / 2, o.centre?.z ?? (z0 + z1) / 2, o.district || 'residential', M * 0.5, 0);
+  else mk(x0 + W * (0.38 + 0.24 * r()), z0 + Dp * (0.32 + 0.36 * r()), 'downtown', M * 0.3, M * 0.12);
+  const area = framed ? 0 : (W * Dp) / (340 * 690);
   const want = { market: 1 + (r() < 0.5 ? 1 : 0), industrial: 1 + (r() < 0.4 ? 1 : 0), residential: 2 + (r() < 0.5 ? 1 : 0), ruined: 1 + (r() < 0.5 ? 1 : 0) };
-  for (const [k, n0] of Object.entries(want)) {
+  for (const [k, n0] of framed ? [] : Object.entries(want)) {
     const n = Math.max(1, Math.round(n0 * Math.sqrt(area)));
     for (let t = 0, made = 0; t < 300 && made < n; t++) {
       const x = x0 + 30 + r() * (W - 60), z = z0 + 30 + r() * (Dp - 60);
@@ -74,7 +85,7 @@ export function generateGridWard(o) {
   }
   const districtAt = (x, z) => { let b = 1e9, c1 = centres[0]; for (const c of centres) { const d = Math.hypot(x - c.x, z - c.z) - c.bias; if (d < b) { b = d; c1 = c; } } return c1; };
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) dist[j * nx + i] = D[districtAt(cx(i), cz(j)).kind];
-  const density = (x, z) => { const c = centres[0]; return Math.exp(-(((x - c.x) ** 2 + (z - c.z) ** 2) / (c.rad * c.rad))); };
+  const density = framed && o.density ? o.density : (x, z) => { const c = centres[0]; return Math.exp(-(((x - c.x) ** 2 + (z - c.z) ** 2) / (c.rad * c.rad))); };
 
   // ---------- roads ----------
   const segments = [];
@@ -83,7 +94,7 @@ export function generateGridWard(o) {
     segments.push(s);
     for (let a = a0; a <= a1; a++) for (let c = c0; c <= c1; c++) {
       const t = axis === 'h' ? id(a, c) : id(c, a);
-      if (t < 0) continue;
+      if (isVoid(t)) continue;
       flags[t] |= axis === 'h' ? H_FLAG : V_FLAG;
       const pr = kind[t] === T.MAIN ? 3 : kind[t] === T.STREET ? 2 : kind[t] === T.ALLEY ? 1 : 0;
       const nr = k === T.MAIN ? 3 : k === T.STREET ? 2 : 1;
@@ -95,15 +106,19 @@ export function generateGridWard(o) {
   // Verge outside the ring: 2 tiles of rough ground before the ward wall, on all four sides (with
   // `park`, the old layout, the east side opens straight onto the park instead).
   const ie = park ? nx - 1 : nx - 3; // the east ring's outer column
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (i < 2 || i > ie || j < 2 || j >= nz - 2) kind[j * nx + i] = T.VERGE;
   const jm = clamp(Math.floor((0 - gz0) / TILE), 8, nz - 9); // the main road through the west and east gates runs at z = 0
-  addSeg('v', 2, 3, 2, nz - 3, T.MAIN);              // west ring
-  addSeg('v', ie - 1, ie, 2, nz - 3, T.MAIN);        // east ring
-  addSeg('h', 2, 3, 2, ie, T.MAIN);                  // north ring
-  addSeg('h', nz - 4, nz - 3, 2, ie, T.MAIN);        // south ring
-  addSeg('h', jm - 1, jm + 1, 2, ie, T.MAIN);        // main road
+  if (!framed) {
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (i < 2 || i > ie || j < 2 || j >= nz - 2) kind[j * nx + i] = T.VERGE;
+    addSeg('v', 2, 3, 2, nz - 3, T.MAIN);              // west ring
+    addSeg('v', ie - 1, ie, 2, nz - 3, T.MAIN);        // east ring
+    addSeg('h', 2, 3, 2, ie, T.MAIN);                  // north ring
+    addSeg('h', nz - 4, nz - 3, 2, ie, T.MAIN);        // south ring
+    addSeg('h', jm - 1, jm + 1, 2, ie, T.MAIN);        // main road
+  }
   const leaves = [];
+  const owned = (rc) => { for (let j = rc.j0; j <= rc.j1; j++) for (let i = rc.i0; i <= rc.i1; i++) if (!isVoid(id(i, j))) return true; return false; };
   function split(rc, depth) {
+    if (framed && !owned(rc)) return; // wholly another district's ground
     const w = rc.i1 - rc.i0 + 1, h = rc.j1 - rc.j0 + 1;
     const dk = DISTRICTS[dist[id((rc.i0 + rc.i1) >> 1, (rc.j0 + rc.j1) >> 1)]], st = STYLE[dk];
     if ((w <= st.maxB && h <= st.maxB) || (depth > 1 && w <= st.maxB * 1.3 && h <= st.maxB * 1.3 && r() < 0.25)) { leaves.push({ ...rc, district: dk }); return; }
@@ -124,8 +139,40 @@ export function generateGridWard(o) {
       split({ ...rc, j0: p + rw, wt: rw }, depth + 1);
     }
   }
-  split({ i0: 4, i1: ie - 2, j0: 4, j1: jm - 2, wl: 2, wr: 2, wt: 2, wb: 3 }, 0);
-  split({ i0: 4, i1: ie - 2, j0: jm + 2, j1: nz - 5, wl: 2, wr: 2, wt: 3, wb: 2 }, 0);
+  if (framed) split({ i0: 0, i1: nx - 1, j0: 0, j1: nz - 1, wl: 0, wr: 0, wt: 0, wb: 0 }, 0);
+  else {
+    split({ i0: 4, i1: ie - 2, j0: 4, j1: jm - 2, wl: 2, wr: 2, wt: 2, wb: 3 }, 0);
+    split({ i0: 4, i1: ie - 2, j0: jm + 2, j1: nz - 5, wl: 2, wr: 2, wt: 3, wb: 2 }, 0);
+  }
+  // Framed: a leaf that touches the void is cut by the seam. It becomes rough verge at level 0 (the
+  // seam's level), so the edge of the district never needs a wall, and every road reaches the seam.
+  const nearVoid = (i, j) => { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (isVoid(id(i + a, j + b))) return true; return false; };
+  // What is left clear of the seam, if it is still a fair block (sides pulled in one row at a time
+  // from the seam side), stays a block; the rest is verge.
+  const cutLeaves = [];
+  if (framed) for (let q = leaves.length - 1; q >= 0; q--) {
+    const lf = leaves[q];
+    const rowBad = (i0, i1, j0, j1) => { for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (nearVoid(i, j)) return true; return false; };
+    if (!rowBad(lf.i0, lf.i1, lf.j0, lf.j1)) continue;
+    const k = { i0: lf.i0, i1: lf.i1, j0: lf.j0, j1: lf.j1 };
+    for (let it = 0; it < 64 && k.i0 <= k.i1 && k.j0 <= k.j1; it++) {
+      const sides = [
+        ['j0', rowBad(k.i0, k.i1, k.j0, k.j0), 1], ['j1', rowBad(k.i0, k.i1, k.j1, k.j1), -1],
+        ['i0', rowBad(k.i0, k.i0, k.j0, k.j1), 1], ['i1', rowBad(k.i1, k.i1, k.j0, k.j1), -1],
+      ].filter((e) => e[1]);
+      if (!sides.length) break;
+      // Pull in the side with the most seam on it first.
+      const cnt = (e) => { let n = 0; const [i0, i1, j0, j1] = e[0] === 'j0' ? [k.i0, k.i1, k.j0, k.j0] : e[0] === 'j1' ? [k.i0, k.i1, k.j1, k.j1] : e[0] === 'i0' ? [k.i0, k.i0, k.j0, k.j1] : [k.i1, k.i1, k.j0, k.j1]; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (nearVoid(i, j)) n++; return n / ((i1 - i0 + 1) * (j1 - j0 + 1)); };
+      sides.sort((p2, q2) => cnt(q2) - cnt(p2));
+      k[sides[0][0]] += sides[0][2];
+    }
+    const keep = k.i1 - k.i0 >= 3 && k.j1 - k.j0 >= 3 && !rowBad(k.i0, k.i1, k.j0, k.j1);
+    for (let j = lf.j0; j <= lf.j1; j++) for (let i = lf.i0; i <= lf.i1; i++) {
+      if (keep && i >= k.i0 && i <= k.i1 && j >= k.j0 && j <= k.j1) continue;
+      const t = id(i, j); if (!isVoid(t)) { kind[t] = T.VERGE; level[t] = 0; }
+    }
+    if (keep) Object.assign(lf, k); else { leaves.splice(q, 1); cutLeaves.push(lf); }
+  }
 
   // ---------- levels: height field -> junctions -> road runs ----------
   const ph = [r() * 6.28, r() * 6.28, r() * 6.28, r() * 6.28];
@@ -149,6 +196,9 @@ export function generateGridWard(o) {
     }
     J.x = (tx(J.i0) + tx(J.i1 + 1)) / 2; J.z = (tz(J.j0) + tz(J.j1 + 1)) / 2;
     J.level = lvl(J.x, J.z);
+    if (framed) { // a junction on the seam sits at the seam's level
+      for (let j = J.j0; j <= J.j1 && J.level; j++) for (let i = J.i0; i <= J.i1; i++) if (jid[id(i, j)] === J.id && nearVoid(i, j)) { J.level = 0; break; }
+    }
     junctions.push(J);
   }
   // Runs: the stretch of a road between two junctions. A run of n tiles can climb n levels.
@@ -157,16 +207,25 @@ export function generateGridWard(o) {
     let start = null, prevJ = -1;
     for (let a = s.a0; a <= s.a1 + 1; a++) {
       const t = a > s.a1 ? -1 : s.axis === 'h' ? id(a, s.c0) : id(s.c0, a);
-      const J = t >= 0 ? jid[t] : -2;
+      let J = !isVoid(t) ? jid[t] : -2;
+      // Framed: a stretch of road that runs along the seam stays at the seam's level (level 0, flat),
+      // like the void itself, so no road stands above the seam beside it.
+      if (framed && J === -1) for (let c = s.c0; c <= s.c1; c++) if (s.axis === 'h' ? nearVoid(a, c) : nearVoid(c, a)) { J = -2; break; }
       if (J === -1) { if (start === null) start = a; continue; }
       if (start !== null) runs.push({ seg: s, a0: start, a1: a - 1, jl: prevJ, jr: J >= 0 ? J : -1 });
       start = null;
       if (J >= 0) prevJ = J;
+      else if (framed) prevJ = -1; // past the void: the next run starts on the seam
     }
   }
   for (let it = 0, changed = true; changed && it < 200; it++) {
     changed = false;
     for (const ru of runs) {
+      if (framed && (ru.jl < 0) !== (ru.jr < 0)) { // one end on the seam (level 0): the other climbs at most n
+        const A = junctions[ru.jl >= 0 ? ru.jl : ru.jr], n = ru.a1 - ru.a0 + 1;
+        if (A.level > n) { A.level--; changed = true; }
+        continue;
+      }
       if (ru.jl < 0 || ru.jr < 0) continue;
       const A = junctions[ru.jl], B = junctions[ru.jr], n = ru.a1 - ru.a0 + 1;
       if (Math.abs(A.level - B.level) > n) { (A.level > B.level ? A : B).level--; changed = true; }
@@ -176,8 +235,8 @@ export function generateGridWard(o) {
   for (const ru of runs) {
     const s = ru.seg, n = ru.a1 - ru.a0 + 1;
     const mid = (a) => (s.axis === 'h' ? lvl(cx(a), cz((s.c0 + s.c1) / 2)) : lvl(cx((s.c0 + s.c1) / 2), cz(a)));
-    const L0 = ru.jl >= 0 ? junctions[ru.jl].level : ru.jr >= 0 ? junctions[ru.jr].level : mid(ru.a0);
-    const L1 = ru.jr >= 0 ? junctions[ru.jr].level : L0;
+    const L0 = ru.jl >= 0 ? junctions[ru.jl].level : framed ? 0 : ru.jr >= 0 ? junctions[ru.jr].level : mid(ru.a0);
+    const L1 = ru.jr >= 0 ? junctions[ru.jr].level : framed ? 0 : L0;
     const d = L1 - L0, nr = Math.abs(d), s0 = ru.a0 + Math.floor((n - nr) / 2);
     let cur = L0;
     for (let a = ru.a0; a <= ru.a1; a++) {
@@ -189,7 +248,7 @@ export function generateGridWard(o) {
     }
   }
   // Verge: the level of the ring next to it.
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+  if (!framed) for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const t = id(i, j); if (kind[t] !== T.VERGE) continue;
     const ii = clamp(i, 2, ie), jj = clamp(j, 2, nz - 3), q = id(ii, jj);
     level[t] = level[q] + (ramp[q] && ramp[q] <= 2 && i < 2 ? 0 : 0); ramp[t] = 0;
@@ -211,7 +270,7 @@ export function generateGridWard(o) {
     for (let i = lf.i0; i <= lf.i1; i++) edge.push([i, lf.j0 - 1, i, lf.j0, 0, 1], [i, lf.j1 + 1, i, lf.j1, 0, -1]);
     for (let j = lf.j0; j <= lf.j1; j++) edge.push([lf.i0 - 1, j, lf.i0, j, 1, 0], [lf.i1 + 1, j, lf.i1, j, -1, 0]);
     const adj = edge.map((e) => id(e[0], e[1])).filter((t) => t >= 0 && isRoad(kind[t]));
-    const lo = Math.min(...adj.map((t) => level[t])), hi = Math.max(...adj.map((t) => level[t]));
+    const lo = adj.length ? Math.min(...adj.map((t) => level[t])) : 0, hi = adj.length ? Math.max(...adj.map((t) => level[t])) : 0; // no road beside it (framed, cut by the seam): verge at 0
     let L = clamp(lvl(bx, bz), lo - 2, hi + 2); // two steps off the roads at most: stairs climb those
     if (r() < 0.5) { let best = L, bd = 9; for (const t of adj) { const dd = Math.abs(level[t] - L); if (dd < bd) { bd = dd; best = level[t]; } } L = best; }
     // Raised plinths and sunken yards: two or three metres off every road around them, reached by stairs.
@@ -271,7 +330,7 @@ export function generateGridWard(o) {
   const tunnels = [];
   {
     const { depth, margin, spacing, perTiles } = TUNNEL;
-    const want = 1 + Math.floor(N / perTiles), need = depth + margin + 1;
+    const want = framed ? 0 : 1 + Math.floor(N / perTiles), need = depth + margin + 1;
     const levelRun = (ru, L) => {
       const s = ru.seg;
       for (let a = ru.a0; a <= ru.a1; a++) for (let c = s.c0; c <= s.c1; c++) { const t = s.axis === 'h' ? id(a, c) : id(c, a); if (t < 0 || ramp[t] || level[t] !== L || !isRoad(kind[t])) return false; }
@@ -339,7 +398,7 @@ export function generateGridWard(o) {
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const t = id(i, j);
     for (const [di, dj] of [[1, 0], [0, 1]]) {
-      const u = id(i + di, j + dj); if (u < 0) continue;
+      const u = id(i + di, j + dj); if (u < 0 || kind[t] === T.VOID || kind[u] === T.VOID) continue;
       const ex = di ? tx(i + 1) : tx(i), ez = dj ? tz(j + 1) : tz(j);
       const ax = di ? ex : ex + TILE, az = dj ? ez : ez + TILE; // the edge runs from (ex, ez) to (ax, az)
       const a0 = surf(t, ex, ez), a1 = surf(t, ax, az), b0 = surf(u, ex, ez), b1 = surf(u, ax, az);
@@ -381,6 +440,14 @@ export function generateGridWard(o) {
         const push = (b.d - p.d) / 2, fx2 = -Math.sin(yaw), fz2 = -Math.cos(yaw);
         Object.assign(b, { cx: x + fx2 * push, cz: z + fz2 * push, w: p.w, d: p.d, h: p.h, style: 'prefab', prefab: p.id, floors: p.floors });
       }
+    }
+    // Loose districts of an angled ward: now and then a building turns a further 15 or 30 degrees
+    // inside its slot, shrunk to stay within it, so frontages do not all line up.
+    if (framed && o.loose && !tower && b.style !== 'prefab' && r() < o.loose) {
+      const turn = (r() < 0.5 ? -1 : 1) * (r() < 0.6 ? 1 : 2) * (Math.PI / 12);
+      const c = Math.abs(Math.cos(turn)), s = Math.abs(Math.sin(turn));
+      const k = Math.min(b.w / (b.w * c + b.d * s), b.d / (b.w * s + b.d * c));
+      b.w *= k; b.d *= k; b.yaw += turn; b.turn = turn;
     }
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) bld[id(i, j)] = buildings.length;
     buildings.push(b);
@@ -437,14 +504,19 @@ export function generateGridWard(o) {
   const roadDir = (x, z) => { const t = tileOf(x, z); if (t < 0) return 0; return flags[t] & H_FLAG ? 0 : Math.PI / 2; };
   const inBuilding = (x, z) => {
     const t = tileOf(x, z); if (t < 0 || bld[t] < 0) return false;
-    const b = buildings[bld[t]], hx = Math.abs(Math.sin(b.yaw)) > 0.5 ? b.d / 2 : b.w / 2, hz = Math.abs(Math.sin(b.yaw)) > 0.5 ? b.w / 2 : b.d / 2;
+    const b = buildings[bld[t]];
+    if (b.turn) { const c = Math.cos(b.yaw), s = Math.sin(b.yaw), dx = x - b.cx, dz = z - b.cz; return Math.abs(dx * c - dz * s) <= b.w / 2 && Math.abs(dx * s + dz * c) <= b.d / 2; }
+    const hx = Math.abs(Math.sin(b.yaw)) > 0.5 ? b.d / 2 : b.w / 2, hz = Math.abs(Math.sin(b.yaw)) > 0.5 ? b.w / 2 : b.d / 2;
     return Math.abs(x - b.cx) <= hx && Math.abs(z - b.cz) <= hz;
   };
   // Main roads as arterial polylines (the overpasses, lamps and checkpoints of arena.js walk these).
   const arterials = segments.filter((s) => s.kind === T.MAIN).map((s) => {
     const pts = [], c = s.axis === 'h' ? (tz(s.c0) + tz(s.c1 + 1)) / 2 : (tx(s.c0) + tx(s.c1 + 1)) / 2;
     const A0 = (s.axis === 'h' ? tx(s.a0) : tz(s.a0)) + 0.5, A1 = s.axis === 'h' ? tx(s.a1 + 1) : tz(s.a1 + 1);
-    for (let a = A0; a < A1; a += 1) pts.push(s.axis === 'h' ? { x: a, z: c, a: 0 } : { x: c, z: a, a: Math.PI / 2 });
+    for (let a = A0; a < A1; a += 1) {
+      const p = s.axis === 'h' ? { x: a, z: c, a: 0 } : { x: c, z: a, a: Math.PI / 2 };
+      if (!framed || !isVoid(tileOf(p.x, p.z))) pts.push(p);
+    }
     return { pts, w: s.w * TILE, straight: true };
   });
 
