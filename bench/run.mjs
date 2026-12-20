@@ -28,6 +28,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // One page load per ward (a ward is a seed and a city size); each ward has one or more camera scenes.
 //   foot:  the operator at the spawn point, looking along the street, with a small side-to-side pan.
 //   drone: a Sparrow launched and held 25 m above its launch point, looking over the ward.
+// A scene may also carry cam ('fp' | 'ots') and hide ('enemies'), for one-off measurements via --wards.
 export const WARDS = [
   { id: 'medium', seed: 1337, size: 'medium', scenes: [{ id: 'medium-foot', view: 'foot', pan: 0.15 }, { id: 'medium-drone', view: 'drone', lift: 25 }] },
   { id: 'large', seed: 4242, size: 'large', scenes: [{ id: 'large-foot', view: 'foot', pan: 0.15 }] },
@@ -196,6 +197,11 @@ function prepareScene(page, scene) {
   return page.evaluate((scene) => {
     const g = window.__game;
     if (!g.human?.alive) throw new Error('operator is not alive');
+    // cam: 'fp' | 'ots' pins the on-foot view (default: the player's setting, over the shoulder).
+    if (scene.cam) { g.thirdPerson = scene.cam === 'ots'; g.camRig = null; }
+    // hide: 'enemies' moves every machine batch to the unrendered layer, to measure what they cost.
+    const R = Object.values(g.enemies?.renderers || {});
+    for (const r of R) for (const im of [...r.meshes, ...r.outlines, ...r.sigils, ...Object.values(r.weapons).flat().map((w) => w.im)]) im.layers.set(scene.hide === 'enemies' ? 7 : 0);
     if (scene.view !== 'drone' || (g.bot?.alive && g.controlMode === 'drone')) return false;
     window.__launch();
     if (!g.bot) throw new Error('no Sparrow to launch');

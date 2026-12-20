@@ -56,6 +56,23 @@ module.exports = async (t) => {
     t.check(d(shots[0].o, shots[0].muzzle) < 0.5, 'the shot leaves the gun in the body\'s hands', d(shots[0].o, shots[0].muzzle));
     t.check(d(shots[0].o, shots[0].cam) > 0.5, 'not the shoulder camera', d(shots[0].o, shots[0].cam));
   }
+  // Remote players hold the gun they have selected (net state slot 11), and old builds keep the default.
+  const remote = await page.evaluate(async () => {
+    const { RemoteHuman } = await import('/src/game/human.js');
+    const g = window.__game, r = new RemoteHuman(g, 'rig-test', 'Rig');
+    const shown = () => Object.entries(r.guns).filter(([, w]) => w.visible).map(([k]) => k);
+    const base = [0, -50, 0, 0, 1, 0, 0, 0, 0, 0, 0];
+    const out = { start: shown() };
+    r.push([...base, 'xb-hand']); out.hand = shown();
+    r.push([...base, '']); out.empty = shown();
+    r.push([...base, 'not-a-gun']); out.bogus = shown();
+    r.push(base); out.old = shown();
+    r.dispose?.();
+    return out;
+  });
+  t.log('remote guns', remote);
+  t.check(remote.start.join() === 'xb-repeater' && remote.hand.join() === 'xb-hand' && remote.empty.length === 0, 'remote operator shows the selected gun, or empty hands', remote);
+  t.check(remote.bogus.length === 0 && remote.old.length === 0, 'unknown kinds and old builds change nothing', remote);
   t.noErrors(errors);
 };
 module.exports.timeout = 240;
