@@ -66,6 +66,8 @@ body.touch #field-hud .fh-name { font-size: 10px; margin-bottom: 2px; }
 body.touch #field-hud .fh-bar { height: 5px; }
 body.touch #field-hud .fh-bar.st { height: 3px; }
 body.touch #field-hud .fh-cards { top: calc(52px + env(safe-area-inset-top)); bottom: auto; right: calc(10px + env(safe-area-inset-right)); transform: none; }
+/* The Sparrow-cam sits top right on phones: the weapon card drops below it while it shows. */
+body.touch:has(#dronecam:not([hidden])) #field-hud .fh-cards { top: calc(20px + 20vw * 9 / 16 + env(safe-area-inset-top)); }
 body.touch #field-hud .fh-card.big { width: 112px; height: 46px; padding: 3px 6px; }
 body.touch #field-hud .fh-card.big .nm, body.touch #field-hud .fh-card.big .slot { font-size: 9px; }
 body.touch #field-hud .fh-card.big .mag { font-size: 20px; }

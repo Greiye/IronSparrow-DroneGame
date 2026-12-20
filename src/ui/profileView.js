@@ -3,6 +3,8 @@
    Also draws the face for the Field HUD. Data and rules live in src/game/profile.js. */
 // Placeholder content is small and already in the main chunk (profile.js uses its registry).
 import { drawFace, faceThumbnails, placeholderPack2D, placeholderPersonality } from '@greiye/character-designer/content/placeholder';
+// The 3D pack is in the main chunk anyway: the in-game Falconer is built from it (game/falconer.js).
+import { placeholderPackThree } from '@greiye/character-designer/content/placeholder/three';
 import { loadProfile, saveProfile, clearProfile, serializeProfile, readProfile, callsign, epithet, statLine, registry, STATS, EXPRESSIONS, MAKER_KEY, MAKER_URL } from '../game/profile.js';
 
 // Decoded paint layers, by data URL.
@@ -109,7 +111,7 @@ export class ProfileCard {
         download: true,
         renderers: [
           { id: 'three', label: '3D', create: async () => {
-            const [{ ThreeRenderer }, { placeholderPackThree }] = await Promise.all([import('@greiye/character-designer/renderer-three'), import('@greiye/character-designer/content/placeholder/three')]);
+            const { ThreeRenderer } = await import('@greiye/character-designer/renderer-three');
             return new ThreeRenderer(registry, placeholderPackThree);
           } },
           { id: '2d', label: '2D', create: () => new Layered2DRenderer(registry, placeholderPack2D) },

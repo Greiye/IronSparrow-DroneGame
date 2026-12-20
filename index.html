@@ -153,6 +153,7 @@
     <div class="menu-bg" aria-hidden="true"><div class="mb-img"></div><canvas id="menu-fx"></canvas></div>
     <div class="joan" aria-hidden="true"></div>
     <div class="menu-spin" aria-hidden="true"></div>
+    <p class="ms-credit"><span id="ms-version">v0.0.0</span> · Directed by Mike Go</p>
 
     <!-- Title -->
     <section class="ms ms-title" data-screen="title" aria-label="Main menu">
@@ -315,8 +316,9 @@
             <option value="large" title="1100 — forges far apart, stale-writ dead zones between, some machines dormant">Sundered Ward</option>
             <option value="huge" title="1500 — one forge, Song thin, most machines dormant until woken">The Long Dark</option>
           </select>
-          <select id="city-layout" title="Grid: square tiles on terraces, stairs and towers, snapped props. Organic: curving streets over hills.">
-            <option value="grid" selected>Grid streets</option>
+          <select id="city-layout" title="Angled: grid districts turned in 15° steps, seam roads between them. Grid: one square grid. Organic: curving streets over hills.">
+            <option value="angled" selected>Angled districts</option>
+            <option value="grid">Grid streets</option>
             <option value="organic">Organic streets</option>
           </select>
         </div>

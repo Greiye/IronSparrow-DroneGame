@@ -18,7 +18,7 @@ body:not(.side-machine) #menu .ms-item small { color: rgba(242, 239, 232, .82); 
 body:not(.side-machine) #menu .ms-item.primary-item,
 body:not(.side-machine) #menu .ms-item:is(:hover, :focus-visible) { border-left-color: #f2efe8; }
 body:not(.side-machine) #menu .ms-item:is(:hover, :focus-visible) { background: linear-gradient(90deg, rgba(48, 49, 52, .9), rgba(30, 31, 34, .8)); }
-body:not(.side-machine) #menu .ms-foot { color: rgba(242, 239, 232, .85); }
+body:not(.side-machine) #menu .ms-foot, body:not(.side-machine) #menu .ms-credit { color: rgba(242, 239, 232, .85); }
 /* Brand left, choices right over the roundel, on every wide screen (it was only on short ones). */
 @media (min-width: 721px) {
   body:not(.side-machine) #menu[data-screen="title"] { place-items: center; padding: 5vh clamp(18px, 4vw, 64px); }

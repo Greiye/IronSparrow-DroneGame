@@ -1,6 +1,8 @@
 /* The cold open: a short playable intro on the first ward of a new solo run (Mike 2026-12-16:
    "Build" the crash-landing intro). It teaches the game's own systems through one bad sortie:
 
+     launch   nothing happens until you hood up and send the Sparrow out yourself (Mike 2026-12-18:
+              no auto-launch on entering the map).
      flight   you fly the Sparrow toward a marked street. A Magpie scout chirps, then sees it,
               and a Mangonel stone brings the bird down.
      downed   a beat to take that in, then a second stone lands by the Falconer.
@@ -15,7 +17,7 @@
    out, so it runs the same in a unit test as in the game. Seeded: the same seed picks the same
    spots. Skippable at any point. */
 
-export const STAGES = ['flight', 'downed', 'wound', 'wreck', 'reload', 'fight', 'extract', 'done'];
+export const STAGES = ['launch', 'flight', 'downed', 'wound', 'wreck', 'reload', 'fight', 'extract', 'done'];
 
 export const CO = {
   flightMax: 40,    // s of free flight before the scout finds the Sparrow anyway
@@ -32,6 +34,7 @@ export const CO = {
 /* What each stage asks, for the objective panel. `act` names an input action whose key or button
    the panel shows (input.js glyphs); `n` is the step number shown as n / STEPS. */
 export const OBJECTIVES = {
+  launch: { n: 1, t: 'Launch the Sparrow', s: 'Hood up and send the bird out when you are ready.', act: 'deploy' },
   flight: { n: 1, t: 'Fly the Sparrow', s: 'Head for the marked street. Listen: a Magpie chirps before it calls the stones down.' },
   downed: { n: 2, t: 'Sparrow down', s: 'A Mangonel stone took the bird. It ranged on you too.' },
   wound: { n: 2, t: 'Dress the wound', s: 'Your left arm is bleeding. A bleed drains you until it is dressed.', act: 'heal' },
@@ -70,7 +73,7 @@ export function pickMark(candidates, from, band = CO.markDist) {
 }
 
 export function createColdOpen(seed = 1) {
-  return { seed: seed >>> 0, stage: 'flight', t: 0, stageT: 0, scoutAt: -1, ended: null, started: false };
+  return { seed: seed >>> 0, stage: 'launch', t: 0, stageT: 0, scoutAt: -1, ended: null, started: false };
 }
 
 export const isActive = (s) => !!s && s.stage !== 'done';
@@ -91,7 +94,8 @@ export function skipColdOpen(s) {
 }
 
 /* One tick. sig (all optional, missing reads as "not yet"):
-     droneAlive   the Sparrow the cold open launched is still flying
+     droneAlive   the player's Sparrow is out (launch stage), then that same Sparrow is still flying
+     canLaunch    false when there is no Sparrow to launch and none is out: nothing to teach, so it skips
      nearMark     the Sparrow is within CO.markR of the marked street
      humanAlive   the Falconer is up
      bleeding     any bleed is open on the Falconer
@@ -101,7 +105,7 @@ export function skipColdOpen(s) {
      inSafehouse  the Falconer is inside the base walls
    Returns a list of actions:
      { type: 'stage', stage }       a new stage began (main.js updates the panel)
-     { type: 'launch' }             put the Falconer on the drone feed
+     { type: 'adopt' }              the player launched: follow that Sparrow from here on
      { type: 'scout' }              the Magpie chirps and calls the stone
      { type: 'shootDown' }          the stone hits the Sparrow
      { type: 'woundArm' }           the second stone lands by the Falconer
@@ -113,13 +117,17 @@ export function stepColdOpen(s, dt, sig = {}) {
   const out = [];
   if (!isActive(s)) return out;
   s.t += dt; s.stageT += dt;
-  if (!s.started) { s.started = true; out.push({ type: 'stage', stage: s.stage }, { type: 'launch' }); return out; }
+  if (!s.started) { s.started = true; out.push({ type: 'stage', stage: s.stage }); return out; }
   if (sig.humanAlive === false) {
     go(s, 'done', out); s.ended = 'down';
     out.push({ type: 'end', why: 'down' });
     return out;
   }
   switch (s.stage) {
+    case 'launch':
+      if (sig.droneAlive) { out.push({ type: 'adopt' }); go(s, 'flight', out); }
+      else if (sig.canLaunch === false) { go(s, 'done', out); s.ended = 'skipped'; out.push({ type: 'end', why: 'skipped' }); }
+      break;
     case 'flight':
       if (s.scoutAt < 0 && (sig.nearMark || s.stageT >= CO.flightMax)) { s.scoutAt = s.stageT; out.push({ type: 'scout' }); }
       if (s.scoutAt >= 0 && s.stageT - s.scoutAt >= CO.markedS) { out.push({ type: 'shootDown' }); go(s, 'downed', out); }

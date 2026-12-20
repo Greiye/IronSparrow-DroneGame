@@ -7,7 +7,7 @@
    (src/ai/decks.js): navSteer walks to the foot of the right flight on this grid, then climbs. */
 import * as THREE from 'three';
 import { rand } from './rng.js';
-import { DeckGraph, deckStep } from './decks.js';
+import { DeckGraph, FramedDecks, deckStep } from './decks.js';
 
 const CELL = 2;
 const DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
@@ -26,7 +26,8 @@ export class NavGrid {
     this.budget = 4;
     this.build(world, gates);
     // Grid wards: decks two to four floors up, joined by stair flights (src/ai/decks.js).
-    this.decks = world.ward?.structures?.length ? new DeckGraph(world.ward) : null;
+    // Angled wards keep a deck graph per district, in its own frame (FramedDecks).
+    this.decks = world.ward?.subs ? FramedDecks.of(world.ward) : world.ward?.structures?.length ? new DeckGraph(world.ward) : null;
   }
 
   idx(x, z) {
