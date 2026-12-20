@@ -418,7 +418,7 @@ export class ViewModelAnimator {
   }
   land(speed) { this.dip.kick(-Math.min(1.2, speed * 0.12)); }
 
-  /* s: { kind, dt, ads (0..1), lookX, lookY, speed, grounded, sprinting, crouch, reload (0..1 or -1), swap (0..1), steady (1 normal, >1 shakier) } */
+  /* s: { kind, dt, ads (0..1), lookX, lookY, speed, grounded, sprinting, crouch, reload (0..1 or -1), swap (0..1), steady (1 normal, >1 shakier), tuck (0..1 wall in front) } */
   update(vm, s) {
     const { dt, ads } = s;
     const free = 1 - ads * 0.85;
@@ -462,6 +462,9 @@ export class ViewModelAnimator {
       rotX -= 0.45 * p; rotZ += 0.8 * p;
     }
     if (s.swap > 0) { vm.position.y -= s.swap * 0.5; rotX -= s.swap * 1.2; }
+    // Wall tuck: close to a wall the gun pulls back and points up instead of sinking into it.
+    this.tuckK = (this.tuckK || 0) + ((s.tuck || 0) - (this.tuckK || 0)) * Math.min(1, 12 * dt);
+    if (this.tuckK > 0.001) { const t = this.tuckK; vm.position.z += 0.14 * t; vm.position.y -= 0.05 * t; vm.position.x -= 0.02 * t; rotX += 0.7 * t; rotZ += 0.15 * t; }
     // Glance at the watch: cant the gun right so the left wrist turns up into view.
     this.checkK += ((s.check ? 1 : 0) - (this.checkK || 0)) * Math.min(1, 7 * dt);
     if (this.checkK > 0.001) { const c = this.checkK; vm.position.x += 0.06 * c; vm.position.y -= 0.08 * c; rotZ -= 0.35 * c; rotX -= 0.25 * c; }

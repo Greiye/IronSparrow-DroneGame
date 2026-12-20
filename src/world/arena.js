@@ -2,6 +2,7 @@
    beside a park, pond and runway).
    Fully deterministic from (seed, size, vegetation) so every multiplayer peer builds the same world. */
 import * as THREE from 'three';
+import { SHADOW_ONLY_LAYER } from '../game/camRig.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { R, phys, GROUPS, own, disown, raycast } from '../core/physics.js';
@@ -297,6 +298,7 @@ export function createArena(ctx, opts = {}) {
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 10, far: 500 });
   sun.shadow.bias = -0.0005;
+  sun.shadow.camera.layers.enable(SHADOW_ONLY_LAYER); // the first-person operator: a shadow, no body in view
   root.add(sun, sun.target);
   // Gradient sky dome (golden hour): drawn at the far plane around the camera, horizon to zenith, with a
   // soft glow toward the sun. Hidden for the other times, which use the flat background colour.

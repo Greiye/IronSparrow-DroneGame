@@ -321,6 +321,13 @@ export class Hud {
     const spread = (h.ads > 0.5 ? W.adsSpread : W.spread) + h.bloom + (h.vel.length() > 1 ? 0.8 : 0);
     const gap = `${Math.round(8 + spread * 7)}px`;
     if (gap !== this._gap) { this._gap = gap; r.style.setProperty('--gap', gap); }
+    // 3rd person: the shot leaves the gun, not the camera. When the gun's own line to the crosshair
+    // point is cut by cover, say so (checked ten times a second, render side only).
+    if ((this._blkT = (this._blkT || 0) - 1) <= 0) {
+      this._blkT = 6;
+      const blocked = !hide && !h._fp && !!h.aimBlockedAt && !W.gadget && h.aimBlockedAt(h.aimPoint(W.range));
+      if (r.classList.contains('blocked') !== blocked) r.classList.toggle('blocked', blocked);
+    }
     $('#warn').hidden = true;
   }
 

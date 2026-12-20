@@ -79,5 +79,15 @@ export function rayDist(ox, oy, oz, dx, dy, dz, maxDist, opts = {}, out = null) 
   return hit.timeOfImpact;
 }
 
+// Sphere cast (camera spring arm): how far a ball of radius r gets from origin along unit dir before
+// touching something, up to maxDist. Returns the free distance (maxDist when nothing is in the way).
+let _ball = null, _rot = null;
+export function sphereCast(origin, dir, r, maxDist, opts = {}) {
+  if (!_ball || _ball.radius !== r) _ball = new R.Ball(r);
+  _rot ||= { x: 0, y: 0, z: 0, w: 1 };
+  const hit = phys.world.castShape({ x: origin.x, y: origin.y, z: origin.z }, _rot, { x: dir.x, y: dir.y, z: dir.z }, _ball, 0, maxDist, false, undefined, opts.groups, undefined, opts.excludeBody, opts.filter);
+  return hit ? hit.time_of_impact : maxDist;
+}
+
 export const v3 = (v) => new THREE.Vector3(v.x, v.y, v.z);
 export const quat = (q) => new THREE.Quaternion(q.x, q.y, q.z, q.w);

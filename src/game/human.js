@@ -13,6 +13,7 @@ import { AUTO_LEAN, freshAutoLean, autoLeanStep } from './autoLean.js';
 import { makeSpring, step as springStep } from '../core/spring.js';
 import { COMFORT_KG } from './loadout.js';
 import { buildViewModel, buildWristArm, ViewModelAnimator } from './viewmodel.js';
+import { CAM_RIG, SHADOW_ONLY_LAYER } from './camRig.js';
 import { loadoutStats } from './loadout.js';
 import { modStats, applyModVisuals } from './gunsmith.js';
 import { sfx } from '../core/audio.js';
@@ -63,6 +64,17 @@ function machete() {
   return g;
 }
 
+// The gun the body holds for each carried weapon (humanoid.js buildWeapon kinds), and where its muzzle is.
+const WORLD_GUN = { rifle: 'xb-repeater', pistol: 'xb-hand', shotgun: 'xb-fan', crossbow: 'crossbow' };
+const WORLD_MUZZLE_Z = { 'xb-repeater': -0.52, 'xb-hand': -0.28, 'xb-fan': -0.52, crossbow: -0.45, plasma: -0.55, shotgun: -0.65 };
+function worldGunKind(w, machine) {
+  if (w === 'hack' || w === 'hammer' || !w) return null;
+  if (machine) return w === 'shotgun' ? 'shotgun' : 'plasma';
+  return WORLD_GUN[w] || (HUMAN_WEAPONS[w]?.vm === 'plasma' || HUMAN_WEAPONS[w]?.captured ? 'plasma' : 'xb-repeater');
+}
+const shotFilter = (g) => (c) => { const o = g.ownerOf(c); return !o || (o.type !== 'bomb' && o.type !== 'grenade' && o.type !== 'fence'); };
+const _aimD = new THREE.Vector3(), _aimO = new THREE.Vector3(), _aimM = new THREE.Vector3(), _aimB = new THREE.Vector3();
+
 export class Human {
   constructor(game, pos, yaw) {
     this.game = game;
@@ -106,7 +118,7 @@ export class Human {
 
     // Free Folk wear the player's character from the maker (Prepare -> Falconer), or Kori without one.
     this.model = buildHumanoid(this.machine ? 'terminator' : 'kori', { character: game.profile?.character });
-    this.model.hand.add(buildWeapon(this.machine ? 'plasma' : 'xb-repeater'));
+    this.worldGuns = {}; // the gun in the body's hand, one per carried kind (shown in 3rd person and to the drone)
     if (!this.machine) addGear(this.model); // spare Sparrow cradle + whip antenna (bodyFeel.js)
     game.scene.add(this.model.root);
     game.thermal.add(this.model.root, 0.9);
@@ -215,6 +227,51 @@ export class Human {
 
   showWeapon() {
     for (const [k, v] of Object.entries(this.vms)) v.visible = k === this.weapon && this.meleeT <= 0;
+    // The body holds the same gun the viewmodel does. Slate and hammer: empty hands.
+    const wk = worldGunKind(this.weapon, this.machine);
+    if (wk && !this.worldGuns[wk]) {
+      const gun = this.worldGuns[wk] = buildWeapon(wk);
+      gun.userData.muzzleZ = WORLD_MUZZLE_Z[wk] ?? -0.62;
+      this.model.hand.add(gun);
+      if (this._shadowOnly) gun.traverse((o) => o.layers.set(SHADOW_ONLY_LAYER));
+    }
+    for (const [k, gun] of Object.entries(this.worldGuns)) gun.visible = k === wk;
+  }
+  // Muzzle of the gun in the body's hand (3rd person shots leave from here).
+  gunMuzzle(out = new THREE.Vector3()) {
+    const gun = this.worldGuns[worldGunKind(this.weapon, this.machine)];
+    if (!gun) return out.copy(this.eye);
+    this.model.root.updateMatrixWorld();
+    return gun.localToWorld(out.set(0, 0.02, gun.userData.muzzleZ));
+  }
+  /* Crosshair point: a ray from the camera through the screen centre. It starts where it passes the
+     eye, so nothing between the shoulder camera and the body can catch it. In first person the
+     camera is the eye and this is just the point you look at. */
+  aimPoint(range = CAM_RIG.AIM_RANGE, out = new THREE.Vector3()) {
+    const cam = this.game.camera, o = cam.position, d = cam.getWorldDirection(_aimD), e = this.eye;
+    const skip = Math.max(0, (e.x - o.x) * d.x + (e.y - o.y) * d.y + (e.z - o.z) * d.z);
+    _aimO.copy(o).addScaledVector(d, skip);
+    const hit = raycast(_aimO, d, range, { excludeBody: this.body, filter: shotFilter(this.game) });
+    return out.copy(_aimO).addScaledVector(d, hit ? hit.distance : range);
+  }
+  // 3rd person: is the gun's own line to the crosshair point blocked well short of it?
+  aimBlockedAt(P) {
+    const m = this.gunMuzzle(_aimM), d = _aimB.copy(P).sub(m), len = d.length();
+    if (len < CAM_RIG.BLOCK_WARN) return false;
+    const hit = raycast(m, d.divideScalar(len), len, { excludeBody: this.body, filter: shotFilter(this.game) });
+    return !!hit && hit.distance < len - CAM_RIG.BLOCK_WARN;
+  }
+  // First person: how hard a wall in front pushes the gun in (0 clear .. 1 against it).
+  tuckAt() {
+    const f = this.forward, e = this.eye;
+    const d = rayDist(e.x, e.y, e.z, f.x, f.y, f.z, CAM_RIG.TUCK_DIST, { excludeBody: this.body, groups: groups(0xffff, GROUP.STATIC | GROUP.PROP) });
+    return d < 0 ? 0 : 1 - d / CAM_RIG.TUCK_DIST;
+  }
+  // Show the body on the shadow-only layer in first person: it casts a shadow but the eye can't see it.
+  setShadowOnly(on) {
+    if (this._shadowOnly === on) return;
+    this._shadowOnly = on;
+    this.model.root.traverse((o) => { if (on) o.layers.set(SHADOW_ONLY_LAYER); else o.layers.set(0); });
   }
 
   setStance(s) {
@@ -599,7 +656,8 @@ export class Human {
     poseHumanoid(m, this.anim);
     feelGear(this.feel, m.gear);
     this._fp = !!firstPerson;
-    m.root.visible = !firstPerson;
+    m.root.visible = true;
+    this.setShadowOnly(!!firstPerson); // first person: your shadow, not the inside of your head
     this.aura.position.set(this.pos.x, this.pos.y + 0.05, this.pos.z);
     this.aura.visible = !!g.bot && !firstPerson; // visible from the drone or in 3rd person, not around your own feet
     this.aura.children[0].material.opacity = 0.35 + Math.sin(performance.now() / 300) * 0.15;
@@ -612,6 +670,7 @@ export class Human {
       speed: sp, grounded: this.grounded, sprinting: this.sprinting, crouch: this.crouch,
       reload: this.reloading > 0 ? this.reloadP ?? 0 : -1, thumb: this.reloading > 0 && this.plan?.kind === 'thumb', magCheck: this.checkHold > 0, swap: Math.max(0, this.swapT / 0.35),
       check: performance.now() - (g.checkT || -1e9) < 1600, heal: this.healT > 0,
+      tuck: firstPerson ? this.tuckAt() : 0,
       steady: 1 + (this.cyber.has('steady-servos') ? 0 : this.armsHurt * 0.8) + (this.crippled('head') ? 0.6 : 0) + (this.hp < 30 ? 0.5 : 0),
     });
     // Watch check: the left forearm swings up from below, face turned to the eye.
@@ -705,11 +764,15 @@ export class Human {
       this.noiseT = 2 * (W.noise ?? 1);
       const stanceK = { stand: 1, crouch: 0.75, prone: 0.5 }[this.stance];
       const spread = ((this.ads > 0.5 ? W.adsSpread : W.spread) + this.bloom + (this.vel.length() > 1 ? 0.8 : 0)) * stanceK * (this.cyber.has('steady-servos') ? 0.7 : [1, 1.8, 2.5][this.armsHurt]) + (this.crippled('head') ? 0.6 : 0);
-      const aim = this.freeAim ? this.aimDir : this.forward;
+      // 3rd person: the bolt leaves the gun in the body's hands, aimed at the crosshair point, so it
+      // needs the body's own line of sight (no shooting round corners from the shoulder camera).
+      const tp = !this._fp && !this.vehicle;
+      const tpFrom = tp ? this.gunMuzzle() : null;
+      const aim = tp ? this.aimPoint(W.range).sub(tpFrom).normalize() : this.freeAim ? this.aimDir : this.forward;
       const k = Math.tan(spread * DEG);
       aim.add(new THREE.Vector3((Math.random() - 0.5) * k * 2, (Math.random() - 0.5) * k * 2, (Math.random() - 0.5) * k * 2)).normalize();
       // Free aim: rounds leave the muzzle along the barrel, not the centre of the screen.
-      const origin = this.freeAim ? this.vms[this.weapon].userData.muzzle.getWorldPosition(new THREE.Vector3()).addScaledVector(aim, -0.6) : g.camera.position.clone();
+      const origin = tp ? tpFrom : this.freeAim ? this.vms[this.weapon].userData.muzzle.getWorldPosition(new THREE.Vector3()).addScaledVector(aim, -0.6) : g.camera.position.clone();
       let headshot = false;
       // One ray per pellet, spread in a cone around the aim point (short range keeps it a close-quarters gun).
       const cone = Math.tan((W.cone || 0) * DEG);
@@ -723,7 +786,7 @@ export class Human {
         headshot ||= !!res?.headshot;
       }
       if (headshot) g.hud.toast('HEADSHOT', 500);
-      const muzzle = this.vms[this.weapon].userData.muzzle.getWorldPosition(new THREE.Vector3());
+      const muzzle = tp ? tpFrom.clone() : this.vms[this.weapon].userData.muzzle.getWorldPosition(new THREE.Vector3());
       if (W.xbow) sfx.bolt(this.weapon !== 'pistol'); // a crossbow looses: no flash, a string and a lock
       else if (!W.bolt) { g.combat.muzzleFlash(muzzle, true); sfx.shot(false); }
       const kick = [1, 1.35, 1.7][this.armsHurt] * stanceK * (this.cyber.has('grip-hands') ? 0.6 : 1);

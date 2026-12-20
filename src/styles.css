@@ -281,6 +281,9 @@ body.touch #btn-kit { right: calc(214px + env(safe-area-inset-right)); bottom: 1
 body.mode-human #bars { width: 180px; }
 .reticle.hit { border-color: var(--bad) !important; }
 .reticle.cross.hit::before, .reticle.cross.hit::after { background: var(--bad); }
+/* 3rd person, gun's line cut by cover: lines dim, a small box marks the centre */
+.reticle.cross.blocked { outline: 1.5px solid rgba(255,255,255,.9); outline-offset: 3px; }
+.reticle.cross.blocked::before, .reticle.cross.blocked::after { opacity: .3; }
 
 /* ---------- v4: goggles, prompts, scoreboard, device glyphs ---------- */
 #goggles { position: fixed; inset: 0; z-index: 12; pointer-events: none; background: #000; opacity: 0; display: flex; justify-content: center; align-items: center; gap: 4vw; }

@@ -8,7 +8,8 @@ import './ui/terminal.css';
 import './ui/menuIntro.css';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { initPhysics, createWorld, phys, raycast, groups as pgroups, GROUP, R, GROUPS, own, disown } from './core/physics.js';
+import { initPhysics, createWorld, phys, raycast, sphereCast, groups as pgroups, GROUP, R, GROUPS, own, disown } from './core/physics.js';
+import { CAM_RIG, SHADOW_ONLY_LAYER, freshRig, stepBlend, otsOffset, stepArm, blendFov, isFirstPerson, vmDrop } from './game/camRig.js';
 import { Input } from './core/input.js';
 import { Feed, Thermal } from './core/effects.js';
 import { SLATE_SCREEN } from './game/viewmodel.js';
@@ -174,6 +175,8 @@ const droneCam = {
   rt: new THREE.WebGLRenderTarget(384, 216),
   t: 0,
 };
+// Cameras that look at the operator from outside see the body even in first person (camRig.js).
+pipCam.layers.enable(SHADOW_ONLY_LAYER); droneCam.cam.layers.enable(SHADOW_ONLY_LAYER);
 droneCam.quadScene = new THREE.Scene();
 droneCam.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 droneCam.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: droneCam.rt.texture }));
@@ -1363,7 +1366,7 @@ function simStep(dt) {
       const it = game.intro, introOn = !!it;
       let walk = 0;
       if (it) { if (it.hold > 0) it.hold -= dt; else { it.t += dt; walk = 0.75 * (1 - smooth(0.7, 1, it.t / it.dur)); } if (it.t >= it.dur || !h.alive) game.intro = null; }
-      h.update(dt, introOn ? { moveX: 0, moveY: walk, lookX: 0, lookY: 0 } : hin, !droneCtl && !game.paused && !(introOn && it.hold > 0), !droneCtl && !game.thirdPerson && !introOn);
+      h.update(dt, introOn ? { moveX: 0, moveY: walk, lookX: 0, lookY: 0 } : hin, !droneCtl && !game.paused && !(introOn && it.hold > 0), !droneCtl && isFirstPerson(game.camRig?.t ?? (game.thirdPerson ? 1 : 0)) && !introOn);
       const crate = h.machine && game.warfront ? h.pos.distanceTo(game.warfront.factoryDoor) < 7 : game.world.ammoPos && h.pos.distanceTo(game.world.ammoPos) < 3;
       if (h.alive && crate) { h.resupply(dt); if (game.deck) game.deck.battery = Math.min(100, game.deck.battery + 30 * dt); }
       if (h.alive) game.deck?.update(dt, h); else { if (game.deck?.active) game.deck.abort('Falconer down.'); game.deck?.idleTick(dt, h); }
@@ -2424,24 +2427,27 @@ function updateCamera(dt) {
     camera.lookAt(target.clone().addScaledVector(look, 4));
     return;
   }
+  // One camera, two anchors (camRig.js): the view toggle eases between the eye and the shoulder.
+  const rig = game.camRig ||= freshRig(game.thirdPerson);
+  const t = stepBlend(rig, game.thirdPerson, dt);
   // Bodycam: render wider than the lens shows (100 deg vertical) so the equidistant fisheye in
   // the feed shader has real peripheral image to bend, instead of stretching the edges.
-  const baseFov = settings.bodycam && !game.thirdPerson ? 108 : 75;
-  const fov = h.weapon === 'hack' ? 75 : baseFov - (baseFov - 45) * h.ads; // raising the slate is not a scope
+  const fov = blendFov(t, h.ads || 0, !!settings.bodycam, h.weapon === 'hack');
   if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = fov; camera.updateProjectionMatrix(); }
   h.applyCamera(camera);
-  if (settings.bodycam && !game.thirdPerson) {
+  if (h.vmGroup) h.vmGroup.position.y = -vmDrop(t); // the gun sinks out of view on the way to the shoulder
+  if (settings.bodycam && t < 1) {
     // Chest rig: the camera is strapped to a torso, not bolted to the eyes. It lags the look,
     // overshoots on stops, dips at every footfall and rolls foot to foot. This motion, more
     // than the grade, is what reads as "bodycam". ADS steadies it toward the eye.
-    const rig = game._rig ||= { yaw: h.yaw, pitch: h.pitch, vy: 0, vp: 0 };
+    const chest = game._rig ||= { yaw: h.yaw, pitch: h.pitch, vy: 0, vp: 0 };
     const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
     const stiff = 55, damp = 9; // underdamped: overshoot is the point
-    rig.vy += (wrap(h.yaw - rig.yaw) * stiff - rig.vy * damp) * dt;
-    rig.vp += ((h.pitch - rig.pitch) * stiff - rig.vp * damp) * dt;
-    rig.yaw += rig.vy * dt;
-    rig.pitch += rig.vp * dt;
-    const k = (1 - h.ads * 0.85) * (h.weapon === 'hack' ? 0.3 : 1);
+    chest.vy += (wrap(h.yaw - chest.yaw) * stiff - chest.vy * damp) * dt;
+    chest.vp += ((h.pitch - chest.pitch) * stiff - chest.vp * damp) * dt;
+    chest.yaw += chest.vy * dt;
+    chest.pitch += chest.vp * dt;
+    const k = (1 - h.ads * 0.85) * (h.weapon === 'hack' ? 0.3 : 1) * (1 - t);
     const sp = Math.hypot(h.vel.x, h.vel.z);
     const moving = h.grounded ? Math.min(1, sp / 4.6) : 0;
     const step = h.headBob || 0;
@@ -2453,25 +2459,24 @@ function updateCamera(dt) {
     camera.position.x += Math.cos(h.yaw) * sway * k;
     camera.position.z += -Math.sin(h.yaw) * sway * k;
     const off = new THREE.Quaternion().setFromEuler(new THREE.Euler(
-      wrap(rig.pitch - h.pitch) * 0.55 * k,
-      wrap(rig.yaw - h.yaw) * 0.55 * k,
+      wrap(chest.pitch - h.pitch) * 0.55 * k,
+      wrap(chest.yaw - h.yaw) * 0.55 * k,
       roll * k, 'YXZ'));
     camera.quaternion.multiply(off);
   }
-  if (game.thirdPerson) {
-    // Over the shoulder: low and close, the Falconer off to one side; aiming pulls in tight.
-    // Leaning swaps shoulders so you can peek either side of cover.
-    if (h.lean > 0.3) game.shoulder = 1; else if (h.lean < -0.3) game.shoulder = -1;
-    game.shoulderK = (game.shoulderK ?? game.shoulder) + (game.shoulder - (game.shoulderK ?? game.shoulder)) * Math.min(1, dt * 8);
-    const ads = clamp(h.ads || 0, 0, 1);
-    const back = h.forward.multiplyScalar(-(2.6 - ads * 1.2));
-    const right = new THREE.Vector3(Math.cos(h.yaw), 0, -Math.sin(h.yaw)).multiplyScalar((0.78 - ads * 0.2) * game.shoulderK);
-    const eye = h.eye;
-    const want = eye.clone().add(back).add(right).add(new THREE.Vector3(0, 0.18 - ads * 0.08, 0));
-    const dir = want.clone().sub(eye); const len = dir.length();
-    const hit = raycast(eye, dir.normalize(), len, { excludeBody: h.body, filter: camFilter });
-    camera.position.copy(hit ? eye.addScaledVector(dir, Math.max(0.3, hit.distance - 0.2)) : want);
-  }
+  // Over the shoulder: low and close, the Falconer off to one side; aiming pulls in tight.
+  // Leaning swaps shoulders so you can peek either side of cover.
+  if (h.lean > 0.3) game.shoulder = 1; else if (h.lean < -0.3) game.shoulder = -1;
+  game.shoulderK = (game.shoulderK ?? game.shoulder) + (game.shoulder - (game.shoulderK ?? game.shoulder)) * Math.min(1, dt * 8);
+  if (t <= 0) { rig.arm = -1; return; }
+  // Spring arm: a sphere cast from the eye; squeezes at once, grows back gently. The blend
+  // slides along the arm, so the camera can never pass through what the probe found.
+  const eye = h.eye, f = h.forward, off = rig._off ||= { x: 0, y: 0, z: 0 };
+  const len = otsOffset(f.x, f.y, f.z, h.yaw, clamp(h.ads || 0, 0, 1), game.shoulderK, off);
+  const dir = rig._dir ||= new THREE.Vector3();
+  dir.set(off.x / len, off.y / len, off.z / len);
+  const arm = stepArm(rig, len, sphereCast(eye, dir, CAM_RIG.PROBE_R, len, { excludeBody: h.body, filter: camFilter }), dt);
+  camera.position.copy(eye).addScaledVector(dir, arm * t);
 }
 
 const hudVars = { x: '', y: '', o: '' };
@@ -2496,7 +2501,7 @@ function updateFeed(now) {
   game.fieldHud = (settings.hudStyle || 'field') === 'field';
   document.body.classList.toggle('diegetic', game.diegetic);
   document.body.classList.toggle('field', game.fieldHud);
-  const bodycam = !!settings.bodycam && game.controlMode !== 'drone' && !game.thirdPerson; // over the shoulder is no head camera
+  const bodycam = !!settings.bodycam && game.controlMode !== 'drone' && isFirstPerson(game.camRig?.t ?? (game.thirdPerson ? 1 : 0)); // over the shoulder is no head camera
   feed.setSamples(COARSE ? 0 : bodycam ? 2 : 4);
   u.bodycam.value = bodycam ? 1 : 0;
   u.night.value = game.missionCfg?.time === 'night' ? 1 : 0; // meter protects the torch spot at night
