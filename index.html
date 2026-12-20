@@ -441,6 +441,17 @@
         <label for="opt-adsmode">Aim down sights</label>
         <div class="row"><select id="opt-adsmode"><option value="hold">Hold to aim</option><option value="toggle">Toggle aim</option></select></div>
         <label class="check"><input type="checkbox" id="opt-invert"> Invert look Y</label>
+        <fieldset class="pad-opts padlook-opts">
+          <legend>Gamepad stick look</legend>
+          <label for="opt-padsens">Stick look speed <small id="padsens-label">100%</small></label>
+          <input id="opt-padsens" type="range" min="0.4" max="2.5" step="0.05" value="1">
+          <label for="opt-paddz">Stick deadzone <small id="paddz-label">12%</small></label>
+          <input id="opt-paddz" type="range" min="0.03" max="0.3" step="0.01" value="0.12">
+          <label for="opt-padcurve">Stick response</label>
+          <div class="row"><select id="opt-padcurve"><option value="curved" selected>Curved: fine aim near centre</option><option value="linear">Linear</option></select></div>
+          <label class="check"><input type="checkbox" id="opt-padboost" checked> Turn boost when the stick is held all the way</label>
+          <label class="check"><input type="checkbox" id="opt-padlag"> Show controller delay (with Show FPS)</label>
+        </fieldset>
         <label for="opt-radio">Drone controller (Mode 2)</label>
         <div class="row"><select id="opt-radio">
           <option value="auto" selected>Auto: radios are recognised by name</option>

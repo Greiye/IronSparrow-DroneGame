@@ -29,6 +29,7 @@ The tests need Playwright with Chromium installed. To install it: `npm i -D play
 | `13-bird-orders` | On foot with a Sparrow parked, the orders box names it and its orders; it hides while flying; O and a click toggle Sentry (armed builds). `MOBILE=1` for the phone profile, `SHOT=path` for a screenshot |
 | `14-acro` | Acro on a stubbed Mode 2 gamepad: 25° camera uptilt, full right stick rolls at over 300°/s, centred sticks stop the rotation and keep the tilt |
 | `15-forgeworks` | Every forge has its four shops; each fallen shop weakens that forge's machines already in the field (hp, sight and aim, plate, shot); new machines get the same; a slain hall leaves nowhere to rearm; the Margrave is never weakened |
+| `16-playtest` | Playtest fixes: the very first run opens on Scrying Flight; the briefing docks left; Resolution targets a pixel height (capped at native); a stubbed gamepad drives the workbench (focus ring, B closes it without crouching); the action wheel has Craft, Sentry and Frequency hop. Logs frames under a 30 FPS cap |
 
 Each test starts from a clean `localStorage`. The first-time hints are marked as seen, so the hint cards stay out of the way.
 

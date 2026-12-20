@@ -54,6 +54,7 @@ import { Shepherd } from './game/shepherd.js';
 import { Rites } from './game/rites.js';
 import { mountHubReturn } from './ui/hubReturn.js';
 import { mountMenu } from './ui/menuView.js';
+import { createPadNav } from './ui/padNav.js';
 import { Relics } from './game/relics.js';
 import { Loom } from './game/loom.js';
 import { Hints } from './ui/hints.js';
@@ -249,6 +250,7 @@ function updateDynamicResolution(dt) {
 }
 
 const input = new Input();
+const padNav = createPadNav();
 input.bindCanvas(canvas);
 input.bindStick($('#stick-l'), 'l');
 input.bindStick($('#stick-r'), 'r');
@@ -1178,7 +1180,10 @@ function frame(now) {
   last = now;
   fpsAvg += (1 / Math.max(dt, 1e-3) - fpsAvg) * 0.02;
   input.poll();
-  menuPad();
+  // Every overlay but the main menu (road map, stash, builder, loadout, maker, workbench, mission end,
+  // death) takes pad focus first; the main menu's own pad nav runs only when none is up.
+  input.padMute = input.pad.connected && padNav.update(input.pad.navButtons, input.pad.navLx, input.pad.navLy, now);
+  if (!input.padMute) menuPad();
   if (!game.running) return;
   if (!game.enemies) return; // between wards: the zone is torn down and the loading screen is up
   try { simStep(dt); } catch (e) { loopError('update', e); }
@@ -3498,6 +3503,23 @@ syncMenu();
 input.sensitivity = settings.sens || 1;
 input.invertY = !!settings.invert;
 input.radioProfile = settings.radio || 'auto';
+// Gamepad stick look (Settings → Game → Gamepad stick look; src/core/padLook.js).
+function padLookUI(read) {
+  const P = settings.padLook || (settings.padLook = {});
+  if (read) {
+    P.sens = +$('#opt-padsens').value; P.dz = +$('#opt-paddz').value; P.curve = $('#opt-padcurve').value;
+    P.boost = $('#opt-padboost').checked; P.lag = $('#opt-padlag').checked;
+  }
+  input.padSens = P.sens ?? 1;
+  Object.assign(input.padLookOpts, { deadzone: P.dz ?? 0.12, curve: P.curve || 'curved', boost: P.boost !== false });
+  $('#opt-padsens').value = input.padSens; $('#padsens-label').textContent = `${Math.round(input.padSens * 100)}%`;
+  $('#opt-paddz').value = input.padLookOpts.deadzone; $('#paddz-label').textContent = `${Math.round(input.padLookOpts.deadzone * 100)}%`;
+  $('#opt-padcurve').value = input.padLookOpts.curve; $('#opt-padboost').checked = input.padLookOpts.boost; $('#opt-padlag').checked = !!P.lag;
+  if (read) saveSettings();
+}
+['#opt-padsens', '#opt-paddz', '#opt-padcurve', '#opt-padboost', '#opt-padlag'].forEach((q) => $(q).addEventListener('change', () => padLookUI(true)));
+['#opt-padsens', '#opt-paddz'].forEach((q) => $(q).addEventListener('input', () => padLookUI(true)));
+padLookUI(false);
 loading('Loading physics…');
 initPhysics().then(() => loading(null)).catch((e) => { loading(null); msg('Physics failed to load: ' + e.message, true); });
 
@@ -3509,7 +3531,7 @@ game.takeDropById = (id) => { const d = game.drops.find((x) => x.id === id); if 
 game.showScoreboard = showScoreboard;
 
 // Dev/test hook.
-window.__game = game; window.__launch = () => launchDrone();
+window.__game = game; window.__launch = () => launchDrone(); window.__openGunsmith = () => openGunsmith(); window.__hud = hud;
 window.__fps = () => fpsAvg;
 window.__enemyTypes = Object.keys(ENEMY_TYPES);
 window.__renderer = renderer; window.__phys = phys; window.__input = input;
@@ -3589,7 +3611,13 @@ document.querySelectorAll('#settings-tabs button').forEach((b) => b.addEventList
   document.querySelectorAll('#settings-tabs button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
   document.querySelectorAll('.stab').forEach((d) => { d.hidden = d.dataset.tab !== b.dataset.tab; });
 }));
-setInterval(() => { const el = $('#fps-chip'); if (!el.hidden) el.textContent = `${Math.round(fpsAvg)} FPS`; }, 500);
+// FPS chip; with "Show controller delay" it adds the pad's report age and the frame time, so a tester
+// can tell Bluetooth delay (pad ms high) from the game's own (frame ms high).
+setInterval(() => {
+  const el = $('#fps-chip'); if (el.hidden) return;
+  const lag = settings.padLook?.lag && input.pad.connected && Number.isFinite(input.pad.age) ? ` · pad ${Math.round(input.pad.age)} ms · frame ${Math.round(1000 / Math.max(1, fpsAvg))} ms` : '';
+  el.textContent = `${Math.round(fpsAvg)} FPS${lag}`;
+}, 500);
 writePerfUI(); applyPerf();
 // Cost bars beside each graphics option, plus a total; they follow every change in the pane.
 const readCtl = (id) => { const el = document.getElementById(id); if (!el) return undefined; if (el.type === 'checkbox') return el.checked; const v = el.value; return v !== '' && !Number.isNaN(+v) ? +v : v; };
