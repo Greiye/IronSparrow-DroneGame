@@ -98,7 +98,7 @@ export class FieldHud {
     if (this.mood) {
       const now = performance.now(), dt = Math.min(0.25, (now - (this.lastT || now)) / 1000); this.lastT = now;
       const ex = this.mood.update(dt, { hp: h.hp, maxHp: h.maxHp || 100, kills: game.stats?.kills || 0 });
-      if (ex !== this.expr) { this.expr = ex; drawPortrait(this.face, this.character, ex); }
+      if (ex !== this.expr) { this.expr = ex; drawPortrait(this.face, this.character, ex); h.model?.setExpression?.(ex); }
     }
     const hpF = Math.max(0, h.hp / (h.maxHp || 100));
     this.hp.firstChild.style.width = `${(hpF * 100).toFixed(1)}%`;

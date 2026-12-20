@@ -2,6 +2,7 @@
    material so a whole figure is ~20 meshes, which lets terminators be drawn with GPU instancing. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildFalconer } from './falconer.js';
 import { soldierGeo, soldierJoint, soldierMaterial, pickSoldierModel, robotGeo, robotJoint, koriGeo, koriJoint, koriMaterial } from './models.js';
 
 const std = (color, metalness, roughness, extra = {}) => new THREE.MeshStandardMaterial({ color, metalness, roughness, ...extra });
@@ -151,7 +152,8 @@ function buildRobot(st) {
 
 export function buildHumanoid(style = 'terminator', opts = {}) {
   if (style === 'soldier') return buildSoldier(opts);
-  if (style === 'kori') return buildKori();
+  // The player's operator: their character from the maker (profile.js) when they have one, else Kori.
+  if (style === 'kori') return opts.character ? buildFalconer(opts.character) : buildKori();
   const st = STYLES[style] || STYLES.terminator;
   if (!st.soldier && !opts.blocky) return buildRobot(st);
   const root = new THREE.Group();

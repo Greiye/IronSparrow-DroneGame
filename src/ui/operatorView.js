@@ -70,11 +70,11 @@ export class OperatorView {
     }
   }
 
-  // Rebuild the figure with what is fitted. L = loadoutStats(loadout).
-  set(loadout) {
+  // Rebuild the figure with what is fitted. L = loadoutStats(loadout). character: the player's profile (or Kori).
+  set(loadout, character = null) {
     this.init();
     if (this.fig) this.scene.remove(this.fig.root);
-    const f = this.fig = buildHumanoid('kori');
+    const f = this.fig = buildHumanoid('kori', { character });
     this.scene.add(f.root);
     // Relaxed A-pose so arms and hands read clearly.
     for (const a of f.arms) { a.sh.rotation.z = a.side * 0.2; a.el.rotation.x = 0.4; }

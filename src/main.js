@@ -3419,7 +3419,7 @@ $('#btn-stash').addEventListener('click', async () => {
 });
 function stashSummary() { const el = $('#stash-summary'); if (!el) return; const s = loadStash(); el.textContent = `${packTotal(s.items)} kept${isEmpty(s.pack) ? '' : ` · packed for the next sortie: ${describePack(s.pack, 3)}`}`; }
 stashSummary();
-$('#btn-loadout').addEventListener('click', async () => { $('#menu').hidden = true; $('#loadout').hidden = false; renderLoadout(); opView ||= new (await import('./ui/operatorView.js')).OperatorView($('#lo-view')); opView.set(game.loadout); opView.open(); });
+$('#btn-loadout').addEventListener('click', async () => { $('#menu').hidden = true; $('#loadout').hidden = false; renderLoadout(); opView ||= new (await import('./ui/operatorView.js')).OperatorView($('#lo-view')); opView.set(game.loadout, game.profile?.character); opView.open(); });
 $('#lo-close').addEventListener('click', () => { $('#loadout').hidden = true; $('#menu').hidden = false; if (game.running) hud.toast('New loadout applies when you respawn', 2200); });
 loadoutSummary();
 function runLogCount() { const r = RunLog.all(); const el = document.getElementById('runlog-n'); if (el) el.textContent = `${r.length} run${r.length === 1 ? '' : 's'} · ${r.reduce((a, x) => a + (x.wards?.length || 0), 0)} wards`; }

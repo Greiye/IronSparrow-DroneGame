@@ -104,7 +104,8 @@ export class Human {
     this.hurt = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 }; // camera jolt spring
     this.wobble = 0; this.headBob = 0;
 
-    this.model = buildHumanoid(this.machine ? 'terminator' : 'kori');
+    // Free Folk wear the player's character from the maker (Prepare -> Falconer), or Kori without one.
+    this.model = buildHumanoid(this.machine ? 'terminator' : 'kori', { character: game.profile?.character });
     this.model.hand.add(buildWeapon(this.machine ? 'plasma' : 'xb-repeater'));
     if (!this.machine) addGear(this.model); // spare Sparrow cradle + whip antenna (bodyFeel.js)
     game.scene.add(this.model.root);
