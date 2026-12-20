@@ -18,6 +18,7 @@ import { rand } from '../ai/rng.js';
 import { rate, inputsOf } from '../ai/utility.js';
 import { MemoryBook, FORGET_BELOW } from '../ai/memory.js';
 import { PART_BIT } from './parts-bits.js';
+import { freshDraw, drawBegin, drawEnd, drawAdvance, drawPos, drawYaw, drawPhase } from './smooth.js';
 import { sensesOf, senseLabel, coneFactor, vibrationRate, sonarRate } from '../ai/senses.js';
 import { injuries, bias as injuryBias, hearK } from '../ai/injury.js';
 import { loudness } from '../ai/noise.js';
@@ -80,6 +81,9 @@ export const DIFFICULTY = {
 };
 // How long a machine keeps searching after losing sight of you before it gives up (seconds).
 export const MEMORY = { recruit: 10, veteran: 18, terminator: 30 };
+/* Guests draw host machines this far in the past. The host sends them 10 times a second (net/session.js),
+   so 120 ms left one late packet to freeze a machine, then jump it; 200 ms rides out one late packet. */
+const PROXY_DELAY_MS = 200;
 const SHARE_RANGE = 80; // squad radio: sightings only reach machines this close to the spotter
 
 export const BEHAVIORS = {
@@ -260,10 +264,13 @@ class Instanced {
       feelTick(F, dt, e.vel.x, e.vel.z, e.yaw, null, e.stunT > 0 ? 0 : 1 / Math.sqrt(HEFT[e.type] ?? 1));
       feelPose(F, a); roll = feelRoll(F);
     } else if (e.feel) { if (e.feel.init) feelReset(e.feel); feelPose(e.feel, a); }
-    t.root.position.copy(e.position);
-    t.root.rotation.set(0, e.yaw, roll);
+    // Drawn between AI ticks (smooth.js), not at the raw position the last tick left.
+    const D = e.draw, ph = a.phase;
+    if (D) { drawPos(D, e.position, t.root.position); a.phase = drawPhase(D, ph); } else t.root.position.copy(e.position);
+    t.root.rotation.set(0, D ? drawYaw(D, e.yaw) : e.yaw, roll);
     t.root.scale.setScalar(e.T.scale);
     poseHumanoid(t, a);
+    a.phase = ph;
     const f = flinchAt(e.fl, e.mgr?.time);
     if (f) { t.chest.rotation.x += e.fl.x * f; t.chest.rotation.z += e.fl.z * f; t.pelvis.rotation.x += e.fl.x * f * 0.35; t.head.rotation.x += e.fl.x * f * 0.5; }
     t.root.updateMatrixWorld(true);
@@ -1248,7 +1255,7 @@ class Enemy {
   }
 
   interpolate(dt) {
-    const renderT = performance.now() - 120, buf = this.buffer;
+    const renderT = performance.now() - PROXY_DELAY_MS, buf = this.buffer;
     while (buf.length > 2 && buf[1].t <= renderT) buf.shift();
     if (!buf.length) return;
     let p = buf[0].p, yaw = buf[0].yaw;
@@ -1495,7 +1502,7 @@ export class Enemies {
       // Audio tells: each machine kind makes its own noise now and then, so you can hear what is near.
       // Jitter from the id and a count, not Math.random: the AI's random stream must stay untouched (replays).
       if ((e.tellT = (e.tellT ?? nextTell(e.type, (e.id * 0.618) % 1)) - dt) <= 0) { e.tellN = (e.tellN || 0) + 1; e.tellT = nextTell(e.type, (e.id * 0.618 + e.tellN * 0.37) % 1); sfx.tell(e.type, e.position); }
-      if (e.proxy) { e.update(dt); continue; }
+      if (e.proxy) { this.step(e, dt, dt); continue; }
       if (e.dormant) {
         // Asleep: no AI tick. A cheap proximity check every ~0.5 s (staggered by id) wakes it
         // when a target closes in; Song/alarm/noise wake it through alert()/gossip.
@@ -1506,7 +1513,7 @@ export class Enemies {
       e.acc = (e.acc || 0) + dt;
       const every = near(e) ? 2 : 6;
       if ((this.tick + e.id) % every) continue;
-      e.update(Math.min(e.acc, 0.12));
+      this.step(e, Math.min(e.acc, 0.12), e.acc);
       e.acc = 0;
     }
     if (this.isHost && this.list.length < this.targetCount) {
@@ -1523,10 +1530,25 @@ export class Enemies {
     this.fire.update(dt);
   }
 
+  /* One machine's update, with its drawn pose carried across it (smooth.js): span is the sim time
+     since its last update, so the renderer slides it there over that long instead of jumping. */
+  step(e, dt, span) {
+    const D = e.draw ||= freshDraw();
+    drawBegin(D, e.position, e.yaw, e.anim?.phase ?? 0);
+    e.update(dt);
+    drawEnd(D, span, e.position, e.yaw, e.anim?.phase ?? 0);
+  }
+
   render(camPos) {
     const byType = {};
+    const now = performance.now(), rdt = this.renderT ? Math.min(0.25, (now - this.renderT) / 1000) : 0;
+    this.renderT = now;
     for (const e of this.list) {
       if (!e.alive) continue;
+      if (e.draw) {
+        drawAdvance(e.draw, rdt);
+        if (e.mesh) { drawPos(e.draw, e.position, e.mesh.position); e.mesh.rotation.y = drawYaw(e.draw, e.yaw); }
+      }
       const farSleep = e.dormant && camPos && e.position.distanceToSquared(camPos) > 260 * 260;
       if (e.mesh) e.mesh.visible = !farSleep;
       if (e.T.kind === 'humanoid' && !farSleep) (byType[e.type] ||= []).push(e);
