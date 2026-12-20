@@ -253,6 +253,7 @@ export class Combat {
     this.game.mission?.blastCores(pos, radius, damage);
     this.game.mission?.blastLocks?.(pos, radius, damage);
     this.game.wardCages?.blastLocks(pos, radius, damage);
+    this.game.relays?.blastLocks(pos, radius, damage);
     this.game.warfront?.blastShops?.(pos, radius, damage);
     { const mn = this.game.mines?.near(pos, radius * 0.6); if (mn) this.game.mines.detonate(mn, true); } // sympathetic detonation
     for (const m of this.game.mercs?.list || []) { const d = m.center.distanceTo(pos); if (d < radius) this.game.hitMerc(m, damage * (1 - d / radius)); }

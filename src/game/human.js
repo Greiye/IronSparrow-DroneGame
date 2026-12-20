@@ -354,6 +354,7 @@ export class Human {
   nearLadder() {
     let top = null;
     for (const l of this.game.world.ladders || []) {
+      if (l.locked) continue; // the Host has grilled its foot (droneJobs.js LadderLocks)
       const dx = this.pos.x - l.base.x, dz = this.pos.z - l.base.z;
       if (dx * dx + dz * dz < 0.81 && this.pos.y > l.base.y - 0.4 && this.pos.y < l.top - 0.3) return { l, at: 'side' };
       if (Math.abs(this.pos.y - l.roof.y) < 0.5 && Math.hypot(this.pos.x - l.roof.x, this.pos.z - l.roof.z) < 1.5) top = { l, at: 'top' };

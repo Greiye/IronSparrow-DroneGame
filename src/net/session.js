@@ -164,10 +164,12 @@ export class Session {
         break;
       case 'hitf': if (this.isHost && this.humans.get(from)?.side !== 'machine') { const s = g.warfront?.shopOf(m.f, m.s); if (s) g.warfront.hitShop(s, +m.d || 0); } break;
       case 'wf': if (!this.isHost) g.warfront?.applyState(m.s); break;
-      case 'cagep': if (this.isHost && this.humans.get(from)?.side !== 'machine') { const c = (m.k === 'w' ? g.wardCages : g.mission)?.cages?.[m.i]; if (c?.gate().ok) c.owner.openCage(c, 'player'); } break;
-      case 'hitl': if (this.isHost) { const c = (m.k === 'w' ? g.wardCages : g.mission)?.cages?.[m.i]; if (c) c.owner.hitLock(c, Math.min(+m.d || 0, 200)); } break;
-      case 'cutc': if (this.isHost) { const c = (m.k === 'w' ? g.wardCages : g.mission)?.cages?.[m.i]; if (c) c.owner.cutChain(c, Math.min(+m.d || 0, 200)); } break;
+      case 'cagep': if (this.isHost && this.humans.get(from)?.side !== 'machine') { const c = ({ w: g.wardCages, r: g.relays, l: g.ladderLocks }[m.k] || g.mission)?.cages?.[m.i]; if (c?.gate().ok) c.owner.openCage(c, 'player'); } break;
+      case 'hitl': if (this.isHost) { const c = ({ w: g.wardCages, r: g.relays, l: g.ladderLocks }[m.k] || g.mission)?.cages?.[m.i]; if (c) c.owner.hitLock(c, Math.min(+m.d || 0, 200)); } break;
+      case 'cutc': if (this.isHost) { const c = ({ w: g.wardCages, r: g.relays, l: g.ladderLocks }[m.k] || g.mission)?.cages?.[m.i]; if (c) c.owner.cutChain(c, Math.min(+m.d || 0, 200)); } break;
       case 'wcg': g.wardCages?.onMsg(m); break;
+      case 'rly': g.relays?.onMsg(m); break;
+      case 'lad': g.ladderLocks?.onMsg(m); break;
       case 'hitc': if (this.isHost && g.mission?.cores?.[m.i]) g.mission.hitCore(g.mission.cores[m.i], m.d); break;
       case 'dmg': // player-vs-player
         if (g.friendlyFire) g.applyLocalDamage(m.w || 'b', m.d, `Shot by ${this.remotes.get(from)?.name || 'a player'}`);

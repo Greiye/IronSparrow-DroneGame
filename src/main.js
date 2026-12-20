@@ -74,6 +74,7 @@ mountSpin(document.querySelector('#menu .menu-spin'), { cols: 54, rows: 26 });
 import { eyrieName } from './ui/hud.js';
 import { Vaults } from './world/vaults.js';
 import { WardCages } from './game/wardCages.js';
+import { RelayPylons, LadderLocks } from './game/droneJobs.js';
 import { cagePrompt } from './game/cages.js';
 import { Drains } from './world/drains.js';
 import { Voids } from './world/voids.js';
@@ -549,6 +550,7 @@ const game = {
     else game.net.send({ t: 'empm', p: pos.toArray(), r, s: secs });
     game.mission?.empLocks?.(pos, r); // a lock box shorts open (clients forward it as a hit)
     game.wardCages?.empLocks(pos, r);
+    game.relays?.empLocks(pos, r);
   },
   // Lance hand-off: marks called over the radio. Local marks are set here; the lance gets them by id.
   callMarks(list, secs, quiet) {
@@ -1456,6 +1458,8 @@ function simStep(dt) {
   game.gadgets?.update(dt);
   game.vaults?.update(dt);
   game.wardCages?.update(dt);
+  game.relays?.update(dt);
+  game.ladderLocks?.update(dt);
   game.drains?.update(dt);
   game.voids?.update(dt);
   if (game.bot) {
@@ -1608,6 +1612,8 @@ function interactions(dt, hin) {
       if (game.money >= SUPPLY_COST) { game.money -= SUPPLY_COST; game.runlog.spend(SUPPLY_COST); callSupply(phone.pos); }
       else hud.toast('Not enough silver — slay sellswords or finish missions', 1800);
     }
+  } else if (game.ladderLocks?.near(h.pos)) {
+    prompt = 'Ladder grilled shut: its chain hangs off the wall above. Send a Sparrow to saw or ram it';
   } else if (cage) {
     if (cage.gate().ok) {
       if (hold) { cage.owner.pryCage(cage, dt); h.workT = 0.2; }
@@ -2048,6 +2054,8 @@ async function buildZone(cfg) {
   game.gadgets = new Gadgets(game, hud);
   game.vaults = new Vaults(game, game.world);
   game.wardCages = new WardCages(game, game.world);
+  game.relays = new RelayPylons(game, game.world);
+  game.ladderLocks = new LadderLocks(game, game.world);
   game.drains = new Drains(game, game.world);
   game.voids = new Voids(game, game.world);
   game.hangar ||= new Hangar(game, game.design);
@@ -2253,6 +2261,8 @@ function teardownZone() {
   game.gadgets?.clear(); game.gadgets = null;
   game.vaults?.dispose(); game.vaults = null;
   game.wardCages?.dispose(); game.wardCages = null;
+  game.relays?.dispose(); game.relays = null;
+  game.ladderLocks?.dispose(); game.ladderLocks = null;
   game.drains?.dispose(); game.drains = null;
   game.voids?.dispose(); game.voids = null;
   for (const s of game.strays || []) s.dispose();
