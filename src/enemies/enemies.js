@@ -1027,6 +1027,17 @@ class Enemy {
       // Walkers keep to the machine roads (bare arterials) when one is near; the overgrown side streets
       // see them less. Any good point is the fallback.
       const roads = this.T.kind !== 'flyer' && world.machineRoad;
+      // Road machines patrol over the overpasses too: now and then a point up on a deck nearby (the
+      // deck graph takes them up the ramp: src/ai/decks.js).
+      if (roads && !this.anchor && world.overpasses?.length) {
+        const o = world.overpasses.find((q) => Math.hypot((q.a.x + q.b.x) / 2 - base.x, (q.a.z + q.b.z) / 2 - base.z) < 90);
+        if (o && rand() < 0.3) {
+          const t = 0.15 + rand() * 0.7;
+          this.wp = new THREE.Vector3(o.a.x + (o.b.x - o.a.x) * t, o.y, o.a.z + (o.b.z - o.a.z) * t);
+          this.idle = 1 + rand() * 3;
+          return this.wp;
+        }
+      }
       let fall = null;
       const streetK = this.mgr.game.wardMode?.street || 1; // Sundered/Long Dark: danger reckons along roads
       for (let i = 0; i < (roads ? Math.round(14 * streetK) : 6); i++) {

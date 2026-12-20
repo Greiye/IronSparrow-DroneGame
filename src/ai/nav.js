@@ -27,7 +27,8 @@ export class NavGrid {
     this.build(world, gates);
     // Grid wards: decks two to four floors up, joined by stair flights (src/ai/decks.js).
     // Angled wards keep a deck graph per district, in its own frame (FramedDecks).
-    this.decks = world.ward?.subs ? FramedDecks.of(world.ward) : world.ward?.structures?.length ? new DeckGraph(world.ward) : null;
+    // Overpasses join in with their own frames. A plain grid ward with no overpass keeps its one graph.
+    this.decks = world.ward?.subs || world.overpasses?.length ? FramedDecks.forWorld(world) : world.ward?.structures?.length ? new DeckGraph(world.ward) : null;
   }
 
   idx(x, z) {
