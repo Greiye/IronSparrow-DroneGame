@@ -24,6 +24,7 @@ async function openPage(url, { mobile = false, storage = {}, browser, init } = {
     sessionStorage.setItem('__t_init', '1');
     localStorage.clear();
     localStorage.setItem('skydrone.prologue', '1');
+    localStorage.setItem('skydrone.firstRunDone', '1'); // the first-run surveillance ward + guided hints; pass storage {'skydrone.firstRunDone': ''} to get them
     localStorage.setItem('skydrone.coldopen', '1'); // the cold open has its own test (11-cold-open); pass storage {'skydrone.coldopen': ''} to play it
     localStorage.setItem('skydrone.hints', JSON.stringify(hints));
     for (const [k, v] of Object.entries(st)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));

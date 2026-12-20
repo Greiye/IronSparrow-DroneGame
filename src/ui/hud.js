@@ -559,9 +559,12 @@ export class Hud {
       + `<p class="meta">Ward ${(m.game.mapIndex || 0) + 1} of 5 · bounty ${m.game.missionReward?.() ?? ''} silver · then reach the postern</p>`
       + `<p class="meta">${{ day: 'Lauds · daylight', golden: 'Nones · golden hour', dusk: 'Vespers · dusk', night: 'Compline · night — use thermal and your lantern (L)', fog: 'The Murk · heavy fog' }[m.cfg.time]}</p>`
       + (m.cfg.mods.length || m.game?.wardLore ? `<ul>${m.cfg.mods.map((k) => `<li><b>${m.modInfo[k].name}</b> — ${m.modInfo[k].desc}</li>`).join('')}${m.game?.wardLore ? `<li><b>Ward lore</b> — ${m.game.wardLore}</li>` : ''}</ul>` : '');
+    // Docked at the left side (src/ui/briefSide.css), not a centred window; slides away on its own.
+    el.classList.remove('out');
     el.hidden = false;
-    el.onclick = () => { el.hidden = true; };
+    const fold = () => { clearTimeout(this.briefT); el.classList.add('out'); this.briefT = setTimeout(() => { el.hidden = true; el.classList.remove('out'); }, 350); };
+    el.onclick = fold;
     clearTimeout(this.briefT);
-    this.briefT = setTimeout(() => { el.hidden = true; }, document.body.classList.contains('touch') ? 6000 : 9000);
+    this.briefT = setTimeout(fold, document.body.classList.contains('touch') ? 8000 : 12000);
   }
 }
