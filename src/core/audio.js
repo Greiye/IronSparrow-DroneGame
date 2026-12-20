@@ -5,6 +5,16 @@
 import { falloff, airLp, occlusion, audible, earFrame, STEP_KIND, TELLS } from './audiomath.js';
 let ctx = null, master = null, noiseBuf = null, uwf = null, uwOn = false;
 let motor = null;
+// Settings → Audio: volume (0–1.5, 1 = the original mix) and muting while the page is in the background.
+let volume = 1, bgMuted = false;
+export function setVolume(v) {
+  volume = Math.max(0, Math.min(1.5, +v || 0));
+  if (master) master.gain.setTargetAtTime(0.5 * volume * (bgMuted ? 0 : 1), ctx.currentTime, 0.03);
+}
+export function setBackgroundMute(on) {
+  bgMuted = !!on;
+  if (master) master.gain.setTargetAtTime(0.5 * volume * (bgMuted ? 0 : 1), ctx.currentTime, 0.05);
+}
 
 export function initAudio() {
   if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); return; }
@@ -14,7 +24,7 @@ export function initAudio() {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
   } catch (e) { return; }
   master = ctx.createGain();
-  master.gain.value = 0.5;
+  master.gain.value = 0.5 * volume * (bgMuted ? 0 : 1);
   // Everything passes a lowpass that closes when the listener is under the water.
   uwf = ctx.createBiquadFilter(); uwf.type = 'lowpass'; uwf.frequency.value = 20000; uwf.Q.value = 0.7;
   master.connect(uwf); uwf.connect(ctx.destination);

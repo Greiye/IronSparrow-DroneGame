@@ -3,7 +3,7 @@
 // eleven sections becomes a title screen with a few big choices, and three focused screens behind it:
 //   Title    Continue / New run / Options / Codex / Back to Artheria   (paused: Resume / Options / Codex / Leave)
 //   Prepare  Falconer · Sparrow · Mission · World · Machines · Co-op, then Deploy
-//   Options  Game · Graphics · Controls
+//   Options  Game · Controls · Display · Graphics · Audio
 //   Codex    Codex · Scrying-slate (and the Prologue)
 // Tab ids are the data-pane names of the existing panes in index.html, so every control keeps its id.
 
@@ -24,8 +24,10 @@ export const SCREENS = {
     title: 'Options',
     tabs: [
       { id: 'settings', label: 'Game' },
-      { id: 'graphics', label: 'Graphics' },
       { id: 'controls', label: 'Controls' },
+      { id: 'display', label: 'Display' },
+      { id: 'graphics', label: 'Graphics' },
+      { id: 'audio', label: 'Audio' },
     ],
   },
   codex: {

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { SCREENS, screenOfPane, titleItems, defaultTitleItem, createNav, stepIndex, padCommand, PAD } from '../../src/ui/menuNav.js';
 
 const ids = (items) => items.map((i) => i.id);
-const ALL_PANES = ['operator', 'drone', 'mission', 'world', 'machines', 'mp', 'settings', 'graphics', 'controls', 'wiki', 'slate'];
+const ALL_PANES = ['operator', 'drone', 'mission', 'world', 'machines', 'mp', 'settings', 'controls', 'display', 'graphics', 'audio', 'wiki', 'slate'];
 
 test('every one of the old menu sections lives on exactly one screen', () => {
   for (const p of ALL_PANES) assert.ok(screenOfPane(p), `${p} has no screen`);

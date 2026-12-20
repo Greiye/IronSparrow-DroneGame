@@ -13,7 +13,8 @@ import { initPhysics, createWorld, phys, raycast, groups as pgroups, GROUP, R, G
 import { Input } from './core/input.js';
 import { Feed, Thermal } from './core/effects.js';
 import { SLATE_SCREEN } from './game/viewmodel.js';
-import { initAudio, sfx, motorSound, silenceMotor, setListener, setUnderwater, setOcclusion, updateListener } from './core/audio.js';
+import { initAudio, sfx, motorSound, silenceMotor, setListener, setUnderwater, setOcclusion, updateListener, setVolume, setBackgroundMute } from './core/audio.js';
+import { initOptionInfo } from './ui/optionInfo.js';
 import { wallsBetween } from './core/audiomath.js';
 import { stepNoiseR } from './game/stamina.js';
 import { createArena, rng } from './world/arena.js';
@@ -2318,8 +2319,14 @@ requestAnimationFrame(frame);
 
 // Gamepad on the menu: D-pad / left stick move, A selects, B backs out, LB / RB switch tabs (src/ui/menuView.js).
 // Start while a game runs is the input action "menu", handled in handleActions.
+let padYPrev = false;
 function menuPad() {
   if ($('#menu').hidden || !$('#builder').hidden || !$('#loadout').hidden || !input.pad.connected) return;
+  // Y opens the ⓘ of the focused option (B or any move closes it, through the menu's own handling).
+  const y = !!input.pad.buttons[3];
+  if (y && !padYPrev && optInfo?.padInfo()) { padYPrev = y; return; }
+  padYPrev = y;
+  if (optInfo?.open && input.pad.buttons.some(Boolean)) optInfo.close();
   menuUI?.pad(input.pad.buttons, input.pad.lx, input.pad.ly);
 }
 
@@ -3520,6 +3527,28 @@ function padLookUI(read) {
 ['#opt-padsens', '#opt-paddz', '#opt-padcurve', '#opt-padboost', '#opt-padlag'].forEach((q) => $(q).addEventListener('change', () => padLookUI(true)));
 ['#opt-padsens', '#opt-paddz'].forEach((q) => $(q).addEventListener('input', () => padLookUI(true)));
 padLookUI(false);
+
+// Options ⓘ (src/ui/optionInfo.js) and the Controls reference per device (Keyboard / Gamepad / Touch).
+const optInfo = initOptionInfo(document.querySelector('[data-screen="options"] .ms-body'));
+function showControls(dev) {
+  document.querySelectorAll('.ctl-tabs [data-ctl]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ctl === dev)));
+  document.querySelectorAll('table.ctl').forEach((t) => { t.hidden = t.dataset.ctl !== dev; });
+}
+document.querySelectorAll('.ctl-tabs [data-ctl]').forEach((b) => b.addEventListener('click', () => showControls(b.dataset.ctl)));
+$('#mt-controls').addEventListener('click', () => showControls(input.device === 'pad' ? 'pad' : input.device === 'touch' ? 'touch' : 'kbm'));
+showControls(input.device === 'touch' ? 'touch' : 'kbm');
+
+// Audio (Settings → Audio).
+function audioUI(read) {
+  if (read) { settings.vol = +$('#opt-vol').value; settings.muteBg = $('#opt-mutebg').checked; saveSettings(); }
+  const v = settings.vol ?? 1;
+  $('#opt-vol').value = v; $('#vol-label').textContent = `${Math.round(v * 100)}%`; $('#opt-mutebg').checked = settings.muteBg !== false;
+  setVolume(v);
+}
+['#opt-vol', '#opt-mutebg'].forEach((q) => $(q).addEventListener('change', () => audioUI(true)));
+$('#opt-vol').addEventListener('input', () => audioUI(true));
+document.addEventListener('visibilitychange', () => setBackgroundMute(document.hidden && settings.muteBg !== false));
+audioUI(false);
 loading('Loading physics…');
 initPhysics().then(() => loading(null)).catch((e) => { loading(null); msg('Physics failed to load: ' + e.message, true); });
 

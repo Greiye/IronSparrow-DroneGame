@@ -138,3 +138,16 @@ body[data-device="touch"] .ms-hints { display: none; }
 }
 @keyframes ms-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes ms-rise { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+
+/* Options after the Dec 2026 playtest: ⓘ beside each option, Advanced / Fine-tune folds, and the
+   Controls reference per device. */
+.opt-info { display: inline-grid; place-items: center; width: 1.35em; height: 1.35em; margin-left: .4em; padding: 0; border: 1px solid var(--frame-dim, #6a6a6a); border-radius: 50%; background: transparent; color: var(--accent); font: inherit; font-size: .8em; line-height: 1; cursor: pointer; vertical-align: middle; min-height: 0; }
+.opt-info:hover, .opt-info:focus-visible, .opt-info[aria-expanded="true"] { background: var(--accent); color: #0b0b0b; outline: none; }
+.opt-info-pop { position: fixed; z-index: 60; padding: 10px 12px; background: rgba(8, 10, 12, .96); border: 1px solid var(--accent); border-radius: 6px; color: #e8e4da; font-size: .82rem; line-height: 1.4; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); text-transform: none; letter-spacing: 0; }
+.opt-adv { margin: 12px 0 4px; border-top: 1px solid var(--frame-dim, #444); padding-top: 6px; display: grid; gap: 4px; }
+.opt-adv > summary { cursor: pointer; color: var(--muted, #aaa); letter-spacing: .12em; text-transform: uppercase; font-size: .75rem; padding: 4px 0; }
+.opt-adv[open] > summary { color: var(--accent); }
+.ctl-h { margin: 16px 0 6px; font-size: .9rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted, #aaa); }
+.ctl-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+.ctl-tabs [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+table.ctl td:last-child { white-space: normal; }

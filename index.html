@@ -391,200 +391,239 @@
         </header>
       <div class="ms-tabs ms-htabs" role="tablist" aria-label="Options">
             <button type="button" class="ms-tab" role="tab" id="mt-settings" aria-controls="mp-settings" data-tab="settings" aria-selected="false" tabindex="-1"><span class="ms-tab-t">Game</span></button>
-            <button type="button" class="ms-tab" role="tab" id="mt-graphics" aria-controls="mp-graphics" data-tab="graphics" aria-selected="false" tabindex="-1"><span class="ms-tab-t">Graphics</span></button>
             <button type="button" class="ms-tab" role="tab" id="mt-controls" aria-controls="mp-controls" data-tab="controls" aria-selected="false" tabindex="-1"><span class="ms-tab-t">Controls</span></button>
+            <button type="button" class="ms-tab" role="tab" id="mt-display" aria-controls="mp-display" data-tab="display" aria-selected="false" tabindex="-1"><span class="ms-tab-t">Display</span></button>
+            <button type="button" class="ms-tab" role="tab" id="mt-graphics" aria-controls="mp-graphics" data-tab="graphics" aria-selected="false" tabindex="-1"><span class="ms-tab-t">Graphics</span></button>
+            <button type="button" class="ms-tab" role="tab" id="mt-audio" aria-controls="mp-audio" data-tab="audio" aria-selected="false" tabindex="-1"><span class="ms-tab-t">Audio</span></button>
       </div>
       <div class="ms-body ms-panes">
+          <!-- Options, simplified after the Dec 2026 playtest: short labels, an ⓘ per option for the
+               details (src/ui/optionInfo.js), rarely touched options folded under Advanced. -->
           <div class="ms-pane" role="tabpanel" id="mp-settings" aria-labelledby="mt-settings" data-pane="settings" hidden>
           <div class="stab" data-tab="general">
-        <label for="flight-mode">Quad flight mode</label>
+        <label for="flight-mode">Sparrow flight mode</label>
         <div class="row">
           <select id="flight-mode">
-            <option value="beginner">Beginner — self-level + altitude hold</option>
-            <option value="level">Level — angle mode, raw throttle</option>
-            <option value="acro">Acro — rate mode, no self-level</option>
-            <option value="3d">3D — acro with reversible motors</option>
+            <option value="beginner">Beginner (self-levels, holds height)</option>
+            <option value="level">Level</option>
+            <option value="acro">Acro</option>
+            <option value="3d">3D</option>
           </select>
         </div>
-        <label class="check"><input type="checkbox" id="opt-blackhot"> Thermal: black-hot (default white-hot)</label>
-        <label class="check"><input type="checkbox" id="opt-devdebug"> Developer debug mode (F9): god mode, spawn, teleport</label>
-        <label class="check"><input type="checkbox" id="opt-fog" checked> Fog</label>
-        <label for="opt-fogd">Fog thickness: <span id="fogd-label">100%</span></label>
-        <input id="opt-fogd" type="range" min="20" max="400" step="10" value="100">
-        <label class="check"><input type="checkbox" id="opt-bodycam"> Bodycam filter (Falconer view)</label>
-        <label class="check"><input type="checkbox" id="opt-telemetry" checked> Telemetry feed (terminal lines)</label>
-        <label class="check"><input type="checkbox" id="opt-artfx" checked> Scanlines and glitch on menu and intro art</label>
-        <label class="check"><input type="checkbox" id="opt-intro"> Play the crash-landing intro on the next new run</label>
-        <label class="check"><input type="checkbox" id="opt-hints" checked> First-time hints <button type="button" class="ghost mini" id="btn-hints-reset">Show again</button></label>
-        <div class="runlog-row"><span>Run log <small id="runlog-n"></small></span> <button type="button" class="ghost mini" id="btn-runlog-csv">Export CSV</button> <button type="button" class="ghost mini" id="btn-runlog-json">Export JSON</button> <button type="button" class="ghost mini" id="btn-runlog-clear">Clear</button></div>
-        <label for="opt-hud">Falconer HUD</label>
-        <select id="opt-hud">
-          <option value="field" selected>Field — compass strip, thin bars, weapon cards</option>
-          <option value="diegetic">Diegetic — check your mag and body (I), health shows in your vision</option>
-          <option value="classic">Classic — always-on bars and counters</option>
-        </select>
-        <label class="check"><input type="checkbox" id="opt-shoulder" checked> Over-the-shoulder camera on foot (V/B switches; lean to swap shoulders)</label>
-        <label for="opt-hudskin">HUD look</label>
-        <select id="opt-hudskin">
-          <option value="terminal" selected>Terminal — phosphor screen (green Falconer, red Host)</option>
-          <option value="vellum">Vellum — manuscript page (the Host keeps its red terminal)</option>
-          <option value="poster">Poster — gothic plates and gold</option>
-        </select>
+        <label for="opt-aimstyle">Aiming</label>
+        <div class="row"><select id="opt-aimstyle"><option value="bodycam">Bodycam (free aim)</option><option value="classic">Classic crosshair</option></select></div>
+        <label for="opt-adsmode">Aim down sights</label>
+        <div class="row"><select id="opt-adsmode"><option value="hold">Hold</option><option value="toggle">Toggle</option></select></div>
         <label for="opt-crouch">Crouch</label>
-        <div class="row"><select id="opt-crouch"><option value="toggle">Toggle crouch</option><option value="hold">Hold to crouch</option></select></div>
+        <div class="row"><select id="opt-crouch"><option value="toggle">Toggle</option><option value="hold">Hold</option></select></div>
+        <label class="check"><input type="checkbox" id="opt-hints" checked> Field notes (hints) <button type="button" class="ghost mini" id="btn-hints-reset">Show again</button></label>
+        <label class="check"><input type="checkbox" id="opt-intro"> Play the intro on the next run</label>
+        <label class="check"><input type="checkbox" id="opt-fs"> Full screen when playing</label>
+        <details class="opt-adv">
+          <summary>Advanced</summary>
+          <label class="check"><input type="checkbox" id="opt-blackhot"> Thermal: black-hot</label>
+          <label class="check"><input type="checkbox" id="opt-devdebug"> Developer debug mode (F9)</label>
+          <div class="runlog-row"><span>Run log <small id="runlog-n"></small></span> <button type="button" class="ghost mini" id="btn-runlog-csv">Export CSV</button> <button type="button" class="ghost mini" id="btn-runlog-json">Export JSON</button> <button type="button" class="ghost mini" id="btn-runlog-clear">Clear</button></div>
+          <label for="net-kind">Network</label>
+          <div class="row">
+            <select id="net-kind">
+              <option value="peerjs">P2P (no server)</option>
+              <option value="websocket">WebSocket relay</option>
+              <option value="firebase">Firebase (not set up yet)</option>
+            </select>
+          </div>
+          <input id="ws-url" type="text" placeholder="wss://your-relay.example" hidden>
+        </details>
+          </div>
+          </div>
+          <div class="ms-pane" role="tabpanel" id="mp-controls" aria-labelledby="mt-controls" data-pane="controls" hidden>
         <label for="opt-sens">Look sensitivity</label>
         <input id="opt-sens" type="range" min="0.3" max="3" step="0.1" value="1">
-        <label for="opt-adssens">Aim-down-sights look speed <small id="adssens-label">150%</small></label>
+        <label for="opt-adssens">Aiming look speed <small id="adssens-label">150%</small></label>
         <input id="opt-adssens" type="range" min="0.5" max="2" step="0.05" value="1.5">
-        <label for="opt-aimstyle">Aiming</label>
-        <div class="row"><select id="opt-aimstyle"><option value="bodycam">Bodycam: free aim, chest cam, no crosshair</option><option value="classic">Classic: centred crosshair</option></select></div>
-        <label for="opt-adsmode">Aim down sights</label>
-        <div class="row"><select id="opt-adsmode"><option value="hold">Hold to aim</option><option value="toggle">Toggle aim</option></select></div>
         <label class="check"><input type="checkbox" id="opt-invert"> Invert look Y</label>
         <fieldset class="pad-opts padlook-opts">
-          <legend>Gamepad stick look</legend>
+          <legend>Gamepad</legend>
           <label for="opt-padsens">Stick look speed <small id="padsens-label">100%</small></label>
           <input id="opt-padsens" type="range" min="0.4" max="2.5" step="0.05" value="1">
           <label for="opt-paddz">Stick deadzone <small id="paddz-label">12%</small></label>
           <input id="opt-paddz" type="range" min="0.03" max="0.3" step="0.01" value="0.12">
           <label for="opt-padcurve">Stick response</label>
-          <div class="row"><select id="opt-padcurve"><option value="curved" selected>Curved: fine aim near centre</option><option value="linear">Linear</option></select></div>
-          <label class="check"><input type="checkbox" id="opt-padboost" checked> Turn boost when the stick is held all the way</label>
-          <label class="check"><input type="checkbox" id="opt-padlag"> Show controller delay (with Show FPS)</label>
+          <div class="row"><select id="opt-padcurve"><option value="curved" selected>Curved</option><option value="linear">Linear</option></select></div>
+          <label class="check"><input type="checkbox" id="opt-padboost" checked> Turn boost</label>
+          <label for="opt-radio">Sparrow controller</label>
+          <div class="row"><select id="opt-radio">
+            <option value="auto" selected>Auto</option>
+            <option value="gamepad">Gamepad</option>
+            <option value="radio">RC radio (USB)</option>
+          </select></div>
+          <label class="check"><input type="checkbox" id="opt-padlag"> Show controller delay</label>
         </fieldset>
-        <label for="opt-radio">Drone controller (Mode 2)</label>
-        <div class="row"><select id="opt-radio">
-          <option value="auto" selected>Auto: radios are recognised by name</option>
-          <option value="gamepad">Gamepad (Xbox / PlayStation)</option>
-          <option value="radio">RC radio, USB joystick (EdgeTX / ExpressLRS, AETR)</option>
-        </select></div>
-        <label class="check"><input type="checkbox" id="opt-fs"> Full screen when playing</label>
-        <label class="check"><input type="checkbox" id="opt-hudmin" checked> Minimal HUD on phones: no boxes, small text, thin bars</label>
         <fieldset class="pad-opts">
           <legend>Phone with a gamepad</legend>
           <label for="opt-padtouch">Touch controls</label>
           <div class="row"><select id="opt-padtouch">
-            <option value="auto" selected>Hide while the gamepad is in use (touch the screen to bring them back)</option>
-            <option value="connected">Hide whenever a gamepad is connected</option>
+            <option value="auto" selected>Hide while the pad is in use</option>
+            <option value="connected">Hide while a pad is connected</option>
             <option value="show">Always show</option>
           </select></div>
-          <label for="opt-padlayout">HUD layout with a gamepad</label>
+          <label for="opt-padlayout">HUD layout</label>
           <div class="row"><select id="opt-padlayout">
-            <option value="phone" selected>Phone: compact, as with touch controls</option>
-            <option value="full">Full: the desktop layout, nothing moved aside for thumbs</option>
+            <option value="phone" selected>Phone</option>
+            <option value="full">Full</option>
           </select></div>
-          <label class="check"><input type="checkbox" id="opt-padnav" checked> Keep the Menu and Full-screen buttons on screen</label>
-          <label for="opt-padscale">HUD size with a gamepad <small id="padscale-label">100%</small></label>
+          <label class="check"><input type="checkbox" id="opt-padnav" checked> Keep Menu and Full-screen buttons</label>
+          <label for="opt-padscale">HUD size <small id="padscale-label">100%</small></label>
           <input id="opt-padscale" type="range" min="80" max="150" step="5" value="100">
         </fieldset>
-        <label for="net-kind">Network</label>
-        <div class="row">
-          <select id="net-kind">
-            <option value="peerjs">P2P (PeerJS, no server)</option>
-            <option value="websocket">WebSocket relay server</option>
-            <option value="firebase">Firebase (not set up yet)</option>
-          </select>
+        <h3 class="ctl-h">Controls</h3>
+        <div class="ctl-tabs seg" role="tablist" aria-label="Controls for">
+          <button type="button" class="ghost mini" data-ctl="kbm" aria-pressed="true">Keyboard</button>
+          <button type="button" class="ghost mini" data-ctl="pad" aria-pressed="false">Gamepad</button>
+          <button type="button" class="ghost mini" data-ctl="touch" aria-pressed="false">Touch</button>
         </div>
-        <input id="ws-url" type="text" placeholder="wss://your-relay.example" hidden>
-              </div>
+        <div class="controls">
+        <table class="ctl" data-ctl="kbm">
+          <tr><th colspan="2">On foot</th></tr>
+          <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> + mouse</td><td>Move, look</td></tr>
+          <tr><td>Left / right click</td><td>Fire / aim</td></tr>
+          <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> · <kbd>X</kbd></td><td>Pick weapon · swap</td></tr>
+          <tr><td><kbd>R</kbd></td><td data-info="ctl-reload">Reload</td></tr>
+          <tr><td><kbd>V</kbd> · <kbd>G</kbd></td><td>Machete · grenade</td></tr>
+          <tr><td><kbd>K</kbd> · hold <kbd>K</kbd> · hold <kbd>U</kbd></td><td data-info="ctl-kit">Use gadget · next gadget · craft</td></tr>
+          <tr><td><kbd>Space</kbd></td><td>Jump, vault</td></tr>
+          <tr><td><kbd>C</kbd> · <kbd>Z</kbd></td><td>Crouch · prone</td></tr>
+          <tr><td><kbd>Shift</kbd></td><td data-info="ctl-sprint">Sprint (crouch while sprinting to slide)</td></tr>
+          <tr><td><kbd>Q</kbd> <kbd>E</kbd></td><td>Lean</td></tr>
+          <tr><td><kbd>F</kbd></td><td data-info="ctl-interact">Use, loot, repair</td></tr>
+          <tr><td><kbd>H</kbd></td><td data-info="ctl-heal">Treat wounds</td></tr>
+          <tr><td><kbd>L</kbd> · <kbd>B</kbd></td><td>Lantern · third person</td></tr>
+          <tr><td><kbd>T</kbd></td><td data-info="ctl-deploy">Hood up: fly the Sparrow (hold: redesign)</td></tr>
+          <tr><td><kbd>Y</kbd> · <kbd>O</kbd> · <kbd>J</kbd></td><td data-info="ctl-birds">Second Sparrow · Sentry · frequency hop</td></tr>
+          <tr><td>Fire with the slate</td><td data-info="ctl-hack">Hack a machine, then <kbd>1</kbd>–<kbd>3</kbd></td></tr>
+          <tr><td>In deep water</td><td data-info="ctl-swim">Swim; hold <kbd>C</kbd> to dive</td></tr>
+          <tr><th colspan="2">Sparrow</th></tr>
+          <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td>Pitch, roll (ground: gas, steer)</td></tr>
+          <tr><td><kbd>Q</kbd> <kbd>E</kbd></td><td>Yaw</td></tr>
+          <tr><td><kbd>Space</kbd> <kbd>C</kbd></td><td data-info="ctl-throttle">Up, down</td></tr>
+          <tr><td><kbd>F</kbd> <kbd>G</kbd> / clicks</td><td>Tool 1, tool 2</td></tr>
+          <tr><td><kbd>H</kbd> · <kbd>V</kbd> · <kbd>M</kbd></td><td>Heat vision · camera · flight mode</td></tr>
+          <tr><td><kbd>X</kbd> · <kbd>Shift</kbd></td><td>Transform · boost</td></tr>
+        </table>
+        <table class="ctl" data-ctl="pad" hidden>
+          <tr><th colspan="2">On foot</th></tr>
+          <tr><td>Left stick · right stick</td><td>Move · look</td></tr>
+          <tr><td>RT · LT</td><td>Fire · aim</td></tr>
+          <tr><td>X</td><td data-info="ctl-reload">Reload</td></tr>
+          <tr><td>Y · hold Y</td><td>Swap weapon · treat wounds</td></tr>
+          <tr><td>A · B · hold B</td><td>Jump · crouch · prone</td></tr>
+          <tr><td>LB · tap RB</td><td>Machete · grenade</td></tr>
+          <tr><td>Hold RB + right stick</td><td data-info="ctl-wheel">Action wheel</td></tr>
+          <tr><td>L3 · R3</td><td>Sprint · third person</td></tr>
+          <tr><td>D-pad ◀ ▶ · ▲ · ▼</td><td>Lean · lantern · use, loot</td></tr>
+          <tr><td>View</td><td data-info="ctl-deploy">Hood up: fly the Sparrow (hold: redesign)</td></tr>
+          <tr><th colspan="2">Sparrow</th></tr>
+          <tr><td>Left stick · right stick</td><td data-info="ctl-throttle">Throttle, yaw · pitch, roll</td></tr>
+          <tr><td>RB · LB</td><td>Tool 1 · tool 2</td></tr>
+          <tr><td>X · Y · L3</td><td>Heat vision · camera · boost</td></tr>
+          <tr><td>D-pad ▶</td><td>Flight mode</td></tr>
+          <tr><th colspan="2">Menus</th></tr>
+          <tr><td>D-pad / left stick · A · B</td><td>Move · press · back</td></tr>
+          <tr><td>Start</td><td>Pause</td></tr>
+        </table>
+        <table class="ctl" data-ctl="touch" hidden>
+          <tr><th colspan="2">On foot</th></tr>
+          <tr><td>Left half of the screen</td><td>Move (drag)</td></tr>
+          <tr><td>Right half of the screen</td><td>Look (drag)</td></tr>
+          <tr><td>Fire · aim buttons</td><td>Fire · aim</td></tr>
+          <tr><td>✦</td><td data-info="ctl-wheel">Action wheel</td></tr>
+          <tr><td>⌁</td><td data-info="ctl-deploy">Hood up: fly the Sparrow</td></tr>
+          <tr><th colspan="2">Sparrow</th></tr>
+          <tr><td>Left stick · right stick</td><td data-info="ctl-throttle">Throttle, yaw · pitch, roll</td></tr>
+          <tr><td>Tool buttons</td><td>Tool 1 · tool 2</td></tr>
+        </table>
+        </div>
+          </div>
+          <div class="ms-pane" role="tabpanel" id="mp-display" aria-labelledby="mt-display" data-pane="display" hidden>
+        <label for="opt-hud">Falconer HUD</label>
+        <select id="opt-hud">
+          <option value="field" selected>Field</option>
+          <option value="diegetic">Diegetic</option>
+          <option value="classic">Classic</option>
+        </select>
+        <label for="opt-hudskin">HUD look</label>
+        <select id="opt-hudskin">
+          <option value="terminal" selected>Terminal</option>
+          <option value="vellum">Vellum</option>
+          <option value="poster">Poster</option>
+        </select>
+        <label class="check"><input type="checkbox" id="opt-hudmin" checked> Minimal HUD on phones</label>
+        <label class="check"><input type="checkbox" id="opt-shoulder" checked> Over-the-shoulder camera</label>
+        <label class="check"><input type="checkbox" id="opt-bodycam"> Bodycam filter</label>
+        <label class="check"><input type="checkbox" id="opt-wear" checked> Screen wear</label>
+        <label class="check"><input type="checkbox" id="opt-telemetry" checked> Telemetry feed</label>
+        <label class="check"><input type="checkbox" id="opt-artfx" checked> Scanlines on menu art</label>
+        <label class="check"><input type="checkbox" id="perf-fps"> Show FPS</label>
           </div>
           <div class="ms-pane" role="tabpanel" id="mp-graphics" aria-labelledby="mt-graphics" data-pane="graphics" hidden>
           <div class="stab" data-tab="perf">
-          <label for="perf-preset">Preset</label>
+          <label for="perf-preset">Quality</label>
           <div class="row"><select id="perf-preset">
-            <option value="low">Low — older phones</option>
+            <option value="low">Low (older phones)</option>
             <option value="medium">Medium</option>
             <option value="high">High</option>
             <option value="custom">Custom</option>
           </select></div>
           <label for="perf-scale">Resolution <small id="res-label"></small></label>
           <div class="row"><select id="perf-scale">
-            <option value="auto">Auto (drops when the frame rate sags)</option>
+            <option value="auto">Auto</option>
             <option value="h540">540p</option><option value="h720">720p</option><option value="h1080">1080p</option>
-            <option value="native">Native (every screen pixel)</option>
+            <option value="native">Native</option>
             <option value="0.5">50% scale</option><option value="0.75">75% scale</option><option value="1">100% scale</option>
           </select></div>
           <label for="perf-fpscap">FPS limit</label>
           <div class="row"><select id="perf-fpscap">
-            <option value="0">Off (match the screen)</option>
-            <option value="30">30 (saves battery and heat)</option><option value="45">45</option><option value="60">60</option><option value="90">90</option><option value="120">120</option>
+            <option value="0">Off</option>
+            <option value="30">30</option><option value="45">45</option><option value="60">60</option><option value="90">90</option><option value="120">120</option>
           </select></div>
           <label for="perf-dist">Draw distance</label>
           <div class="row"><select id="perf-dist">
-            <option value="300">Near (300 m)</option><option value="700">Medium (700 m)</option><option value="4000">Far</option>
+            <option value="300">Near</option><option value="700">Medium</option><option value="4000">Far</option>
           </select></div>
           <label class="check"><input type="checkbox" id="opt-shadows" checked> Shadows</label>
-          <div class="row"><select id="perf-shadowq" aria-label="Shadow quality"><option value="1024">Shadow quality: low</option><option value="2048">Shadow quality: high</option></select></div>
-          <label class="check"><input type="checkbox" id="perf-pixel" checked> Pixel-art textures</label>
-          <label class="check"><input type="checkbox" id="perf-detail" checked> Building detail (ledges, pipes, brackets)</label>
-          <label class="check"><input type="checkbox" id="perf-grow" checked> Hanging vines &amp; rooftop plants</label>
-          <label class="check"><input type="checkbox" id="perf-grass" checked> Grass</label>
-          <div class="row"><select id="perf-grassd" aria-label="Grass density"><option value="0.3">Grass density: low</option><option value="0.6">Grass density: medium</option><option value="1">Grass density: high</option></select></div>
-          <label class="check"><input type="checkbox" id="perf-fx" checked> Sparks, debris &amp; smoke puffs</label>
-          <label class="check"><input type="checkbox" id="perf-fires" checked> Fire lighting at night</label>
-          <label class="check"><input type="checkbox" id="perf-pip" checked> Sparrow-cam viewport while on foot</label>
-          <label class="check"><input type="checkbox" id="opt-dof"> Distance blur</label>
-          <label class="check"><input type="checkbox" id="opt-mvdither" checked> Turned-machine POV: pixel dither (4-colour)</label>
-          <label for="opt-grade">World grade</label>
+          <label for="opt-grade">World look</label>
           <div class="row"><select id="opt-grade">
-            <option value="0">Off — natural</option>
-            <option value="1">Woodcut lite — tone, grain (cheap)</option>
-            <option value="2">Riso poster — 3 inks + halftone</option>
-            <option value="3">Illuminated woodcut — ink, hatching, vellum</option>
-            <option value="4">Sunbaked — haze, warm light, cool shadows, glow</option>
+            <option value="0">Natural</option>
+            <option value="1">Woodcut lite</option>
+            <option value="2">Riso poster</option>
+            <option value="3">Illuminated woodcut</option>
+            <option value="4">Sunbaked</option>
           </select></div>
-          <label class="check"><input type="checkbox" id="opt-flatlight" checked> Flat light ramp — sunlight in clean low-poly bands (applies on reload)</label>
-          <label class="check"><input type="checkbox" id="opt-wear" checked> Screen wear — salvaged-terminal glass: cracks as you bleed, glitch on hits, part tag</label>
-          <label class="check"><input type="checkbox" id="perf-fps"> Show FPS</label>
-          <p class="hint">Changes apply immediately, even mid-game.</p>
-        </div>
+          <label class="check"><input type="checkbox" id="opt-fog" checked> Fog</label>
+          <label for="opt-fogd">Fog thickness <span id="fogd-label">100%</span></label>
+          <input id="opt-fogd" type="range" min="20" max="400" step="10" value="100">
+          <details class="opt-adv">
+            <summary>Fine-tune</summary>
+            <div class="row"><select id="perf-shadowq" aria-label="Shadow quality"><option value="1024">Shadow quality: low</option><option value="2048">Shadow quality: high</option></select></div>
+            <label class="check"><input type="checkbox" id="perf-pixel" checked> Pixel-art textures</label>
+            <label class="check"><input type="checkbox" id="perf-detail" checked> Building detail</label>
+            <label class="check"><input type="checkbox" id="perf-grow" checked> Vines and rooftop plants</label>
+            <label class="check"><input type="checkbox" id="perf-grass" checked> Grass</label>
+            <div class="row"><select id="perf-grassd" aria-label="Grass density"><option value="0.3">Grass density: low</option><option value="0.6">Grass density: medium</option><option value="1">Grass density: high</option></select></div>
+            <label class="check"><input type="checkbox" id="perf-fx" checked> Sparks, debris and smoke</label>
+            <label class="check"><input type="checkbox" id="perf-fires" checked> Fire light at night</label>
+            <label class="check"><input type="checkbox" id="perf-pip" checked> Sparrow-cam on foot</label>
+            <label class="check"><input type="checkbox" id="opt-dof"> Distance blur</label>
+            <label class="check"><input type="checkbox" id="opt-mvdither" checked> Turned-machine dither</label>
+            <label class="check"><input type="checkbox" id="opt-flatlight" checked> Flat light ramp</label>
+          </details>
+          <p class="hint">Changes apply at once, even mid-run.</p>
           </div>
-          <div class="ms-pane" role="tabpanel" id="mp-controls" aria-labelledby="mt-controls" data-pane="controls" hidden>
-          <div class="controls">
-        
-        <table>
-          <tr><th colspan="2">Falconer (on foot)</th></tr>
-          <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> + mouse</td><td>Move / look (click the game to capture the mouse)</td></tr>
-          <tr><td>Left / right click</td><td>Fire / aim down sights</td></tr>
-          <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> / <kbd>X</kbd> / wheel</td><td>Primary / secondary / gadget / swap</td></tr>
-          <tr><td><kbd>V</kbd> · <kbd>G</kbd> · <kbd>R</kbd></td><td>Machete (cuts foliage) · grenade · reload</td></tr>
-          <tr><td>Tap / double-tap / hold <kbd>R</kbd></td><td>Reload (the part-used magazine goes back in its pouch) · fast reload (drop the old magazine; walk over it to pick it up) · check the magazine (hold longer to count it exactly, longer still to pack loose bolts into your spare magazines)</td></tr>
-          <tr><td><kbd>K</kbd> · hold <kbd>K</kbd> · hold <kbd>U</kbd></td><td>Use kit (smoke pot, rattler, snap-jaw, pavise, grapnel: reel up, or aim down to string a zipline; mimic-beacon: a false signal that draws hunters and link traces; fibre spool: set at a vault duct so a Sparrow keeps its link inside; signal coffin: shut a stunned hardened machine or its wreck in it to steal ward seals) · next kit item · make one from scrap</td></tr>
-          <tr><td><kbd>O</kbd></td><td>Sentry-Sparrow on/off: a parked, armed Sparrow fires on machines near it or closing on you</td></tr>
-          <tr><td><kbd>Space</kbd></td><td>Jump · vault/mantle onto ledges</td></tr>
-          <tr><td><kbd>C</kbd> · <kbd>Z</kbd></td><td>Crouch (hold or toggle in Settings) · prone</td></tr>
-          <tr><td><kbd>Shift</kbd> + <kbd>C</kbd></td><td>Sprint, then crouch to slide. Sprinting and jumping spend stamina; run out and you're winded (no sprint, no jump) until you get your breath back, and your sights sway with each breath. The heavier your kit, the less stamina you have and the slower you start and stop.</td></tr>
-          <tr><td>In deep water</td><td>Swim; hold <kbd>C</kbd> to dive (watch your breath), <kbd>Space</kbd> to climb out. Only the hand-bow fires while treading water. Under the surface the Host can neither see nor feel your heat.</td></tr>
-          <tr><td><kbd>Q</kbd> <kbd>E</kbd></td><td>Lean / peek around corners</td></tr>
-          <tr><td><kbd>F</kbd></td><td>Interact: bell-post · hold near your Sparrow to weld/repair · hold standing still to rig a Field-Blind</td></tr>
-          <tr><td><kbd>G</kbd> (slate out)</td><td>Song-Harp: witch-static (2 per ward). 1-2 pick a hex, 3 turns the page</td></tr>
-          <tr><td><kbd>W</kbd> at a ladder</td><td>Climb</td></tr>
-          <tr><td><kbd>L</kbd> · <kbd>B</kbd></td><td>Flashlight · third person</td></tr>
-          <tr><td><kbd>Y</kbd></td><td>Launch your other Sparrow (the first one parks) · switch between Sparrows in the air</td></tr>
-          <tr><td><kbd>H</kbd></td><td>Treat the worst wound: tourniquet (heavy bleed), bandage (light bleed), splint (broken limb) or physick kit</td></tr>
-          <tr><td><kbd>J</kbd></td><td>Frequency hop: kick an intruder off your Sparrow link (short blackout)</td></tr>
-          <tr><td>Hack deck: aim + fire, then <kbd>1</kbd>–<kbd>3</kbd></td><td>Recon → pick an exploit that fits a service → pick a payload. Watch the trace meter.</td></tr>
-          <tr><td><kbd>T</kbd> / <kbd>Tab</kbd></td><td>Tap: hood up, deploy / pilot the Sparrow · hood down · Hold: redesign the Sparrow</td></tr>
-          <tr><th colspan="2">Sparrow</th></tr>
-          <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td>Pitch &amp; roll (air) · gas &amp; steer (ground/water)</td></tr>
-          <tr><td><kbd>Q</kbd><kbd>E</kbd> / <kbd>←</kbd><kbd>→</kbd></td><td>Yaw</td></tr>
-          <tr><td><kbd>Space</kbd> <kbd>C</kbd></td><td>Up / down · throttle · handbrake</td></tr>
-          <tr><td><kbd>F</kbd> / <kbd>G</kbd> (or clicks)</td><td>Tool 1 / tool 2</td></tr>
-          <tr><td><kbd>H</kbd> · <kbd>V</kbd></td><td>Heat vision · FPV/chase</td></tr>
-          <tr><td><kbd>X</kbd></td><td>Transform (Sparrows built with a second locomotion)</td></tr>
-          <tr><td><kbd>Space</kbd> (ground Sparrows)</td><td>Action: jump (legs, hopper), sting (scorpion), handbrake (wheels)</td></tr>
-          <tr><td><kbd>M</kbd></td><td>Flight mode: Beginner / Level / Acro / 3D</td></tr>
-          <tr><td><kbd>[</kbd> <kbd>]</kbd> / wheel · <kbd>Shift</kbd></td><td>Camera tilt · boost</td></tr>
-          <tr><th colspan="2">Gamepad (Xbox layout)</th></tr>
-          <tr><td>Falconer</td><td>Left stick move, right stick look, RT fire, LT aim, RB grenade, LB machete, X reload (double-tap: drop the magazine; hold: check it, then pack spares), Y swap (hold: treat wounds), A jump/vault, B crouch (hold: prone), L3 sprint, R3 third person, D-pad ◀▶ lean, ▲ light, ▼ interact/weld</td></tr>
-          <tr><td>Sparrow (air)</td><td>Mode 2: left stick throttle/yaw, right stick pitch/roll; RB/LB tools, X heat, Y camera, L3 boost, D-pad ▶ flight mode</td></tr>
-          <tr><td>Sparrow (ground)</td><td>Left stick steer, RT gas, LT brake, A handbrake</td></tr>
-          <tr><td>Sparrow (sub)</td><td>Left stick steer and depth, RT/LT throttle, A or D-pad ▲ rise, D-pad ▼ dive, B redeploy</td></tr>
-          <tr><td>Both</td><td>View button: tap deploy/switch, hold redesign · Start menu</td></tr>
-        </table>
-        <p class="hint">Acro / Level / 3D use raw throttle: on a gamepad push the left stick up for thrust (3D: down is reverse thrust); on keyboard Space/C raise and lower a held throttle level.</p>
-        <p class="hint">Sparrows recharge, repair and rearm inside an Falconer's cyan aura. Radio range is measured from your Falconer, so walk forward to push deeper. Refill your own ammo at the crate by the base pad.</p>
-      </div>
+          </div>
+          <div class="ms-pane" role="tabpanel" id="mp-audio" aria-labelledby="mt-audio" data-pane="audio" hidden>
+        <label for="opt-vol">Volume <small id="vol-label">100%</small></label>
+        <input id="opt-vol" type="range" min="0" max="1.5" step="0.05" value="1">
+        <label class="check"><input type="checkbox" id="opt-mutebg" checked> Mute when the game is in the background</label>
           </div>
       </div>
     </section>
