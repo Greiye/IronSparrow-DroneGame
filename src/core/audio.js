@@ -227,6 +227,10 @@ export const sfx = {
   thud(k = 1) { tone(110, 50, 0.18, 0.3 * k); noise(0.08, 500, 0.15 * k); },
   // ---- machines & drones ----
   servo(k = 1) { tone(220, 520, 0.35 * k, 0.05, 'sawtooth'); tone(240, 560, 0.35 * k, 0.03, 'square'); },
+  // Cage: the lock gives with a crack, then the door's hinge groans and it clangs on its stop.
+  cage() { noise(0.06, 2600, 0.14, 'bandpass'); tone(170, 95, 0.45, 0.07, 'sawtooth', 0, 0.05); later(420, () => { tone(540, 310, 0.35, 0.1, 'square'); noise(0.1, 3200, 0.14, 'bandpass'); }); },
+  // A pry bar working a padlock: one scrape per call.
+  pry() { noise(0.07, 1400 + Math.random() * 900, 0.06, 'bandpass'); },
   clamp() { tone(400, 180, 0.08, 0.1, 'square'); noise(0.05, 2000, 0.1, 'bandpass'); },
   ping() { tone(1250, 1180, 1.1, 0.07, 'sine'); tone(2500, 2400, 0.4, 0.015, 'sine', 0, 0.02); },
   launch() { tone(160, 900, 0.5, 0.06, 'sawtooth'); noise(0.4, 1500, 0.08, 'bandpass'); },

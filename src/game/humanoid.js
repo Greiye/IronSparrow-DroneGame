@@ -323,9 +323,18 @@ export function poseHumanoid(h, a) {
       arm.el.rotation.set(0.3 * (1 - aim) + 0.75 * aim, 0, 0);
     }
   }
+  // Work pose: both hands forward at lock height, jerking a pry bar (a.work 0..1, a.workPh its clock).
+  const wk = a.pilot ? 0 : a.work || 0;
+  if (wk > 0) {
+    const jig = Math.sin(a.workPh || 0), lerp = (x, y) => x + (y - x) * wk;
+    for (const arm of h.arms) {
+      arm.sh.rotation.set(lerp(arm.sh.rotation.x, 1.05 + jig * 0.16), 0, lerp(arm.sh.rotation.z, arm.side * 0.32));
+      arm.el.rotation.set(lerp(arm.el.rotation.x, 0.7 - jig * 0.2), 0, 0);
+    }
+  }
   h.pelvis.position.y = 0.98 + Math.abs(Math.cos(a.phase)) * 0.03 * k - drop;
   h.pelvis.rotation.x = (a.run ? -0.12 * k : 0) - (a.lp || 0); // figures face -z: forward pitch is -x
-  h.chest.rotation.set(-0.3 * crouchK - (a.cp || 0), 0, a.cr || 0);
+  h.chest.rotation.set(-0.3 * crouchK - (a.cp || 0) - 0.22 * wk - Math.max(0, Math.sin(a.workPh || 0)) * 0.08 * wk, 0, a.cr || 0);
   h.head.rotation.x = (a.crouch ? 0.25 : a.run ? 0.1 * k : 0) + (a.hp || 0);
   h.head.rotation.y = a.look || 0;
   h.head.rotation.z = a.hr || 0;

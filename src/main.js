@@ -538,6 +538,7 @@ const game = {
     if (game.role === 'sapper') { r *= ROLE_K.sapper.empR; secs *= ROLE_K.sapper.empSecs; }
     if (!game.net || game.net.isHost) game.enemies.emp(pos, r, secs, game.selfId);
     else game.net.send({ t: 'empm', p: pos.toArray(), r, s: secs });
+    game.mission?.empLocks?.(pos, r); // a lock box shorts open (clients forward it as a hit)
   },
   // Lance hand-off: marks called over the radio. Local marks are set here; the lance gets them by id.
   callMarks(list, secs, quiet) {
@@ -1579,6 +1580,7 @@ function interactions(dt, hin) {
   const bench = game.benches?.near(h.pos);
   const door = w.npcDoors?.find((d) => Math.hypot(d.pos.x - h.pos.x, d.pos.z - h.pos.z) < 1.8);
   const loot = game.loot?.nearest(h.pos);
+  const cage = h.machine ? null : game.mission?.cageNear?.(h.pos);
   const mine = [game.bot, ...game.strays].filter(Boolean).find((b) => b.alive && b.pos.distanceTo(h.center) < 3.5 && b.preVel.length() < 3);
   const hg = game.hangar;
   const car = h.vehicle ? null : game.vehicles?.near(h.pos);
@@ -1594,6 +1596,14 @@ function interactions(dt, hin) {
     if (hin.interactPressed) {
       if (game.money >= SUPPLY_COST) { game.money -= SUPPLY_COST; game.runlog.spend(SUPPLY_COST); callSupply(phone.pos); }
       else hud.toast('Not enough silver — slay sellswords or finish missions', 1800);
+    }
+  } else if (cage) {
+    const why = cage.gate().why;
+    if (why === 'lockbox') prompt = 'Locked from above: the lock box is up the mast. Send a Sparrow to smash it';
+    else if (why === 'seal') prompt = 'Warded: break the ward-seal on the roof with a Sparrow first';
+    else {
+      if (hold) { const k = game.mission.pryCage(cage, dt); h.workT = 0.2; prompt = `Hold ${key} pry the lock · ${Math.round(k * 100)}%`; }
+      else { if (!held) cage.pry = 0; prompt = `Hold ${key} pry the lock and free them`; }
     }
   } else if (loot) {
     prompt = `${key} ${game.loot.label(loot)}`;
@@ -2303,12 +2313,13 @@ function pair(a, b) {
   if (!a) return;
   if (a.type === 'bomb') game.combat.bombContact(a.ref);
   if (a.type === 'bot' && b?.type === 'merc' && a.ref.preVel.length() > 4) game.hitMerc(b.ref, a.ref.preVel.length() * a.ref.mass * a.ref.P.frame.ram * 4);
-  if (a.type === 'bot' && (b?.type === 'enemy' || b?.type === 'core' || b?.type === 'shop')) {
+  if (a.type === 'bot' && (b?.type === 'enemy' || b?.type === 'core' || b?.type === 'shop' || b?.type === 'lockbox')) {
     const bot = a.ref, speed = bot.preVel.length();
     if (speed > 3.5) {
       const dmg = speed * bot.mass * bot.P.frame.ram * 5.5;
       if (b.type === 'enemy') game.hitEnemy(b.ref, dmg, bot.preVel.clone().multiplyScalar(0.6), bot.pos.clone());
       else if (b.type === 'shop') game.warfront?.hitShop(b.ref, dmg);
+      else if (b.type === 'lockbox') game.mission?.hitLock(b.ref, dmg);
       else game.hitCore(b.ref, dmg);
       game.combat.sparks(bot.pos.clone(), new THREE.Vector3(0, 1, 0), 10);
     }

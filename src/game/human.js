@@ -583,6 +583,10 @@ export class Human {
     this.anim.pilot = g.controlMode === 'drone' && g.gogglesOn;
     this.anim.crouch = this.stance === 'crouch';
     this.anim.aim = 1;
+    // Working something with both hands (prying a cage lock): set each frame by interactions().
+    this.workT = Math.max(0, (this.workT || 0) - dt);
+    this.anim.work = Math.max(0, Math.min(1, (this.anim.work || 0) + (this.workT > 0 ? 6 : -6) * dt));
+    this.anim.workPh = (this.anim.workPh || 0) + dt * 11;
     // Procedural feel on top of the pose: lean, bank, knees giving, gear sway (bodyFeel.js).
     const fk = this.stance === 'prone' ? 0 : (this.crouch ? FEEL.CROUCH_K : 1) * (1 - this.ads * (1 - FEEL.ADS_K));
     feelTick(this.feel, dt, this._mvx, this._mvz, this.yaw, this.gait, fk);
