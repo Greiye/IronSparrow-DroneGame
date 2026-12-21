@@ -1,6 +1,7 @@
 /* Humanoid models (terminator endoskeletons and human soldiers). Pieces are merged per joint and
    material so a whole figure is ~20 meshes, which lets terminators be drawn with GPU instancing. */
 import * as THREE from 'three';
+import { applyPose } from './poses.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildFalconer } from './falconer.js';
 import { soldierGeo, soldierJoint, soldierMaterial, pickSoldierModel, robotGeo, robotJoint, koriGeo, koriJoint, koriMaterial } from './models.js';
@@ -338,9 +339,12 @@ export function poseHumanoid(h, a) {
   h.head.rotation.x = (a.crouch ? 0.25 : a.run ? 0.1 * k : 0) + (a.hp || 0);
   h.head.rotation.y = a.look || 0;
   h.head.rotation.z = a.hr || 0;
-  // Keep a held gun level: undo the pitch the shoulder, elbow and torso give the hand.
+  // Moves with their own pose (crawl, slide, vault, ladder, rope, air): poses.js, blended by a.poseK.
+  if (a.pose) applyPose(h, a);
+  // Keep a held gun level: undo the pitch the shoulder, elbow and torso give the hand (and the whole
+  // body's tilt, a.rootX, when lying prone).
   const arm = h.arms[0];
-  for (const w of h.hand.children) if (w.userData.weapon) w.rotation.x = -(arm.sh.rotation.x + arm.el.rotation.x + h.chest.rotation.x + h.pelvis.rotation.x) * (a.pilot ? 0 : 1);
+  for (const w of h.hand.children) if (w.userData.weapon) w.rotation.x = -(arm.sh.rotation.x + arm.el.rotation.x + h.chest.rotation.x + h.pelvis.rotation.x + (a.rootX || 0)) * (a.pilot ? 0 : 1);
 }
 const clamp1 = (x) => Math.max(-1, Math.min(1, x));
 // Thigh = hip to knee pivot; shin = knee pivot to the sole when standing (pelvis at 0.98).

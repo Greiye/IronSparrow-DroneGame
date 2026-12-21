@@ -41,3 +41,30 @@ test('a blast reaches the box from above its cup, never from the street below', 
 test('the lock box sits out of a Falconer\'s reach', () => {
   assert.ok(CAGE.MAST_H >= 6);
 });
+
+import { damageChain } from '../../src/game/cages.js';
+
+test('a hung cage cannot be pried until its chain is cut and it has dropped', () => {
+  assert.equal(cageGate({ kind: 'hoist', open: false, dropped: false }).why, 'hoist');
+  assert.equal(cageGate({ kind: 'hoist', open: false, dropped: true }).ok, true);
+});
+
+test('a chain snaps once its hp is spent, and only once', () => {
+  const c = { kind: 'hoist', chainHp: CAGE.CHAIN_HP, cut: false };
+  assert.equal(damageChain(c, CAGE.CHAIN_HP / 2), false);
+  assert.equal(damageChain(c, CAGE.CHAIN_HP), true);
+  assert.equal(c.cut, true);
+  assert.equal(damageChain(c, 10), false);
+  assert.equal(damageChain({ kind: 'lockbox', chainHp: 0 }, 10), false);
+});
+
+test('a saw (140 dps) cuts a chain in under half a second', () => {
+  assert.ok(CAGE.CHAIN_HP / 140 < 0.5);
+});
+
+test('custom weights roll only their own kinds', () => {
+  const W = { hand: 0.35, lockbox: 0.35, hoist: 0.3 };
+  const seen = new Set();
+  for (let k = 0; k < 100; k++) seen.add(rollCageKind(5, k / 100, W));
+  assert.deepEqual([...seen].sort(), ['hand', 'hoist', 'lockbox']);
+});

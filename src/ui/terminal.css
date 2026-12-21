@@ -154,4 +154,84 @@ body.sf-jolt #field-hud { animation: sf-jolt .22s steps(2) 1; text-shadow: -3px 
 /* Brownout near death: the panel sags and flickers. */
 body.sf-brown #screen-fx { animation: sf-brown 2.3s steps(1) infinite; }
 @keyframes sf-brown { 0%, 100% { background: transparent; } 41% { background: rgba(0,0,0,.18); } 43% { background: transparent; } 77% { background: rgba(0,0,0,.28); } 78% { background: transparent; } }
+#screen-fx:not(.worn) .sf-wear { display: none; }
 @media (prefers-reduced-motion: reduce) { body.sf-jolt #field-hud, body.sf-brown #screen-fx { animation: none; } }
+
+/* ---------- Interference (screenFx.js sets 2-4): hacking, EMP, low power, dead zones ----------
+   Every full-screen layer is masked out of the centre so aiming never goes dark for long. */
+#screen-fx .sf-snow { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; image-rendering: pixelated; mix-blend-mode: screen;
+  --clear: 30%; -webkit-mask-image: radial-gradient(ellipse at 50% 50%, transparent 0 var(--clear), #000 calc(var(--clear) + 18%));
+  mask-image: radial-gradient(ellipse at 50% 50%, transparent 0 var(--clear), #000 calc(var(--clear) + 18%)); transition: opacity .12s; }
+
+/* Set 2 · intruder chat: top left, out of the compass's way. */
+#screen-fx .sf-intr { position: absolute; left: calc(18px + env(safe-area-inset-left)); top: 16px; width: min(330px, 40vw); padding: 5px 8px 6px;
+  font: 400 15px/1.08 "VT323", monospace; color: #f4efe6; background: rgba(12, 14, 16, .62); border: 1px solid rgba(244, 239, 230, .35);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 0 18px rgba(0,0,0,.35); text-shadow: -.8px 0 rgba(255, 60, 60, .55), .8px 0 rgba(60, 220, 255, .55);
+  -webkit-mask-image: linear-gradient(180deg, #000 70%, rgba(0,0,0,.6)); mask-image: linear-gradient(180deg, #000 70%, rgba(0,0,0,.6)); }
+#screen-fx .sf-intr[hidden] { display: none; }
+#screen-fx .sf-intr .hd { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; letter-spacing: .12em; opacity: .75;
+  border-bottom: 1px dashed rgba(244, 239, 230, .3); padding-bottom: 2px; margin-bottom: 3px; }
+#screen-fx .sf-intr .hd .who::before { content: 'INTRUDER · '; }
+#screen-fx .sf-intr pre { margin: 0; font: inherit; white-space: pre-wrap; word-break: break-word; }
+#screen-fx .sf-intr.hostile { border-color: rgba(255, 90, 70, .75); background: rgba(40, 8, 6, .62); animation: sf-hostile 1.1s steps(2) infinite; }
+@keyframes sf-hostile { 50% { border-color: rgba(255, 90, 70, .25); } }
+body.touch #screen-fx .sf-intr { top: 64px; width: min(260px, 46vw); font-size: 12.5px; }
+/* Over the drone feed the top left is the mission box: sit under it, above the parts readout. */
+body.mode-drone #screen-fx .sf-intr { top: 150px; }
+body.touch.mode-drone #screen-fx .sf-intr { top: 120px; }
+
+/* Takeover: the Host owns the glass for a beat. Bands top and bottom, edges inverted, centre clear. */
+#screen-fx .sf-take { position: absolute; inset: 0; display: none; }
+body.sf-take #screen-fx .sf-take { display: block; animation: sf-take 1.5s steps(6) 1 forwards; }
+#screen-fx .sf-take::before { content: ''; position: absolute; inset: 0; backdrop-filter: invert(1) hue-rotate(180deg) contrast(1.4); -webkit-backdrop-filter: invert(1) hue-rotate(180deg) contrast(1.4);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 50%, transparent 0 30%, #000 52%); mask-image: radial-gradient(ellipse at 50% 50%, transparent 0 30%, #000 52%); }
+#screen-fx .sf-take::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255,255,255,.07) 0 2px, transparent 2px 5px);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 50%, transparent 0 34%, #000 58%); mask-image: radial-gradient(ellipse at 50% 50%, transparent 0 34%, #000 58%); }
+#screen-fx .sf-take b { position: absolute; left: 0; right: 0; z-index: 1; text-align: center; font: 400 clamp(22px, 4.6vw, 54px)/1 "VT323", monospace; letter-spacing: .28em;
+  color: #fff; text-shadow: -4px 0 rgba(255, 40, 40, .85), 4px 0 rgba(40, 220, 255, .85); white-space: nowrap; overflow: hidden; }
+#screen-fx .sf-take .t1 { top: 9%; }
+#screen-fx .sf-take .t2 { bottom: 13%; font-size: clamp(14px, 2.2vw, 26px); letter-spacing: .22em; }
+@keyframes sf-take { 0% { opacity: 1; transform: translateX(-6px); } 17% { transform: translateX(5px); } 34% { transform: none; } 70% { opacity: 1; } 84% { opacity: .2; } 100% { opacity: 0; } }
+body.sf-take #field-hud { animation: sf-jolt .22s steps(2) 3; }
+/* While hostile: the chrome stays wrong until you hop. */
+body.sf-held #field-hud { text-shadow: -2px 0 rgba(255, 40, 40, .7), 2px 0 rgba(40, 220, 255, .7); }
+body.sf-held #screen-fx { box-shadow: inset 0 0 0 2px rgba(255, 80, 60, .35), inset 0 0 60px rgba(255, 40, 20, .12); }
+
+/* Set 3 · EMP: the HUD drops out (signal loss), the edges snow, then it reboots line by line. */
+body.sf-emp #field-hud { opacity: var(--hud, 0); animation: sf-roll .6s steps(4) infinite; }
+@keyframes sf-roll { 0% { transform: translateY(0); } 25% { transform: translateY(-6px); } 50% { transform: translateY(3px); } 75% { transform: translateY(-2px); } }
+#screen-fx .sf-post { position: absolute; left: calc(22px + env(safe-area-inset-left)); bottom: 120px; font: 400 16px/1.1 "VT323", monospace; color: #f4efe6; letter-spacing: .08em; }
+#screen-fx .sf-post[hidden] { display: none; }
+#screen-fx .sf-post b { display: block; font-weight: 400; font-size: 26px; letter-spacing: .3em; animation: sf-blink .5s steps(1) infinite; }
+#screen-fx .sf-post.boot b { animation: none; opacity: .45; }
+#screen-fx .sf-post pre { margin: 2px 0 0; font: inherit; }
+@keyframes sf-blink { 50% { opacity: .15; } }
+#screen-fx .sf-tear { position: absolute; inset: 0; display: none; }
+body.sf-emp #screen-fx .sf-tear { display: block; }
+#screen-fx .sf-tear i { position: absolute; left: 0; right: 0; height: 3px; background: rgba(255,255,255,.35); mix-blend-mode: screen; animation: sf-tear 1.3s linear infinite; }
+#screen-fx .sf-tear i:nth-child(2) { height: 1px; animation-duration: .9s; animation-delay: -.4s; }
+#screen-fx .sf-tear i:nth-child(3) { height: 6px; background: rgba(255,255,255,.12); animation-duration: 2.1s; animation-delay: -1.2s; }
+@keyframes sf-tear { from { top: -2%; } to { top: 102%; } }
+
+/* Set 4 · low power and dead zones. */
+#screen-fx .sf-chip { position: absolute; font: 400 15px/1 "VT323", monospace; letter-spacing: .16em; color: #f4efe6; padding: 2px 6px; background: rgba(12,14,16,.5); }
+#screen-fx .sf-chip[hidden] { display: none; }
+#screen-fx .sf-carrier { top: 80px; left: 50%; transform: translateX(-50%); animation: sf-blink 1.4s steps(1) infinite; }
+#screen-fx .sf-cell { left: calc(22px + env(safe-area-inset-left)); bottom: 92px; }
+body.sf-crit #screen-fx .sf-cell { color: #ff8a5b; animation: sf-blink .8s steps(1) infinite; }
+body.touch #screen-fx .sf-cell { bottom: auto; top: 10px; left: 50%; transform: translateX(-50%); }
+/* Dead zone: the compass has nothing to lock to, the edges hiss. */
+body.sf-dead #field-hud .fh-compass { opacity: .35; filter: blur(.6px); }
+body.sf-dead #field-hud .fh-pip { visibility: hidden; }
+/* Low cell: the panel dims; critical, it sags and the HUD stutters. */
+body.sf-low #field-hud { filter: brightness(.78) saturate(.6); }
+body.sf-low #screen-fx .sf-wear { filter: brightness(.85); }
+body.sf-low #screen-fx::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, transparent 40%, rgba(0,0,0,.28)); }
+body.sf-crit #field-hud { animation: sf-stutter 3.1s steps(1) infinite; }
+@keyframes sf-stutter { 0%, 100% { opacity: 1; } 22% { opacity: .35; } 23% { opacity: 1; } 61% { opacity: .55; } 62% { opacity: 1; } 63% { opacity: .2; } 65% { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  body.sf-take #screen-fx .sf-take { animation: sf-fade 1.5s linear 1 forwards; }
+  body.sf-take #field-hud, body.sf-emp #field-hud, body.sf-crit #field-hud, #screen-fx .sf-tear i, #screen-fx .sf-intr.hostile, #screen-fx .sf-carrier, body.sf-crit #screen-fx .sf-cell, #screen-fx .sf-post b { animation: none; }
+}
+@keyframes sf-fade { 70% { opacity: 1; } 100% { opacity: 0; } }

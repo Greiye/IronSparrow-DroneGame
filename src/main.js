@@ -7,6 +7,7 @@ import './ui/fieldHud.css';
 import './ui/terminal.css';
 import './ui/menuIntro.css';
 import './ui/briefSide.css';
+import { mountAbout } from './ui/aboutView.js';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { initPhysics, createWorld, phys, raycast, sphereCast, groups as pgroups, GROUP, R, GROUPS, own, disown } from './core/physics.js';
@@ -77,6 +78,9 @@ import { mountSpin } from './ui/asciiSpin.js';
 mountSpin(document.querySelector('#menu .menu-spin'), { cols: 54, rows: 26 });
 import { eyrieName } from './ui/hud.js';
 import { Vaults } from './world/vaults.js';
+import { WardCages } from './game/wardCages.js';
+import { RelayPylons, LadderLocks } from './game/droneJobs.js';
+import { cagePrompt } from './game/cages.js';
 import { Drains } from './world/drains.js';
 import { Voids } from './world/voids.js';
 import { Loot } from './game/loot.js';
@@ -100,6 +104,7 @@ import { initMenuBg } from './ui/menuBg.js';
 const $ = (s) => document.querySelector(s);
 // Build version from package.json (vite define); bump package.json "version" to change it.
 $('#ms-version').textContent = `v${typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'}`;
+mountAbout(document, typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : ''); // Versions + Credits panes (src/ui/changelog.js)
 const FIXED = 1 / 60;
 const DEG = Math.PI / 180;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -552,6 +557,8 @@ const game = {
     if (!game.net || game.net.isHost) game.enemies.emp(pos, r, secs, game.selfId);
     else game.net.send({ t: 'empm', p: pos.toArray(), r, s: secs });
     game.mission?.empLocks?.(pos, r); // a lock box shorts open (clients forward it as a hit)
+    game.wardCages?.empLocks(pos, r);
+    game.relays?.empLocks(pos, r);
   },
   // Lance hand-off: marks called over the radio. Local marks are set here; the lance gets them by id.
   callMarks(list, secs, quiet) {
@@ -639,7 +646,7 @@ const game = {
   },
   applyLocalEmp(w, secs) {
     if (w === 'b' && game.bot) { const k = game.upg.has('hardened') ? 0.5 : 1; if (game.upg.has('coldbird')) { game.bot.throttleT = secs * k; game.bot.empT = secs * k * 0.25; } else game.bot.empT = secs * k; hud.toast('EMP — Sparrow systems down', 1500); }
-    if (w === 'h' && game.human) { game.human.flash = 1; hud.toast('EMP blast', 900); }
+    if (w === 'h' && game.human) { game.human.flash = 1; game.screenFx?.event('emp', { secs }); hud.toast('EMP blast', 900); }
   },
   damageOwner(o, d, cause, opts = {}) {
     if (!opts.merc && game.alliedOwner(o)) return; // machines don't hurt their own
@@ -1214,7 +1221,8 @@ function frame(now) {
     goggleFx(dt);
     hud.update(game);
     if (game.fieldHud && game.controlMode !== 'drone' && game.human?.alive && !game.paused) fieldHud.update(game); else fieldHud.hide();
-    screenFx.update(game, dt, settings.wear !== false && !!game.fieldHud && game.running && game.controlMode !== 'drone' && !!game.human?.alive && !game.paused);
+    { const live = settings.wear !== false && game.running && !!game.human?.alive && !game.paused;
+      screenFx.update(game, dt, live && !!game.fieldHud && game.controlMode !== 'drone', live); }
     actionWheel.update(game.running && game.controlMode !== 'drone' && !!game.human?.alive && !game.paused && !game.human?.machine);
     if (now - (game.birdAt || 0) > 150) { game.birdAt = now; birdOrders(); } // wall clock, not frames: slow devices update too
     // Telemetry feed: ~30 Hz is plenty for a terminal.
@@ -1492,6 +1500,9 @@ function simStep(dt) {
   game.crossbow?.update(dt);
   game.gadgets?.update(dt);
   game.vaults?.update(dt);
+  game.wardCages?.update(dt);
+  game.relays?.update(dt);
+  game.ladderLocks?.update(dt);
   game.drains?.update(dt);
   game.voids?.update(dt);
   if (game.bot) {
@@ -1627,7 +1638,7 @@ function interactions(dt, hin) {
   const bench = game.benches?.near(h.pos);
   const door = w.npcDoors?.find((d) => Math.hypot(d.pos.x - h.pos.x, d.pos.z - h.pos.z) < 1.8);
   const loot = game.loot?.nearest(h.pos);
-  const cage = h.machine ? null : game.mission?.cageNear?.(h.pos);
+  const cage = h.machine ? null : game.mission?.cageNear?.(h.pos) || game.wardCages?.cageNear(h.pos);
   const mine = [game.bot, ...game.strays].filter(Boolean).find((b) => b.alive && b.pos.distanceTo(h.center) < 3.5 && b.preVel.length() < 3);
   const hg = game.hangar;
   const car = h.vehicle ? null : game.vehicles?.near(h.pos);
@@ -1644,14 +1655,14 @@ function interactions(dt, hin) {
       if (game.money >= SUPPLY_COST) { game.money -= SUPPLY_COST; game.runlog.spend(SUPPLY_COST); callSupply(phone.pos); }
       else hud.toast('Not enough silver — slay sellswords or finish missions', 1800);
     }
+  } else if (game.ladderLocks?.near(h.pos)) {
+    prompt = 'Ladder grilled shut: its chain hangs off the wall above. Send a Sparrow to saw or ram it';
   } else if (cage) {
-    const why = cage.gate().why;
-    if (why === 'lockbox') prompt = 'Locked from above: the lock box is up the mast. Send a Sparrow to smash it';
-    else if (why === 'seal') prompt = 'Warded: break the ward-seal on the roof with a Sparrow first';
-    else {
-      if (hold) { const k = game.mission.pryCage(cage, dt); h.workT = 0.2; prompt = `Hold ${key} pry the lock · ${Math.round(k * 100)}%`; }
-      else { if (!held) cage.pry = 0; prompt = `Hold ${key} pry the lock and free them`; }
+    if (cage.gate().ok) {
+      if (hold) { cage.owner.pryCage(cage, dt); h.workT = 0.2; }
+      else if (!held) cage.pry = 0;
     }
+    prompt = cagePrompt(cage, key);
   } else if (loot) {
     prompt = `${key} ${game.loot.label(loot)}`;
     if (tap) game.loot.take(loot, h);
@@ -2085,6 +2096,9 @@ async function buildZone(cfg) {
   game.crossbow = new Crossbow(game, hud);
   game.gadgets = new Gadgets(game, hud);
   game.vaults = new Vaults(game, game.world);
+  game.wardCages = new WardCages(game, game.world);
+  game.relays = new RelayPylons(game, game.world);
+  game.ladderLocks = new LadderLocks(game, game.world);
   game.drains = new Drains(game, game.world);
   game.voids = new Voids(game, game.world);
   game.hangar ||= new Hangar(game, game.design);
@@ -2289,6 +2303,9 @@ function teardownZone() {
   game.crossbow?.dispose(); game.crossbow = null;
   game.gadgets?.clear(); game.gadgets = null;
   game.vaults?.dispose(); game.vaults = null;
+  game.wardCages?.dispose(); game.wardCages = null;
+  game.relays?.dispose(); game.relays = null;
+  game.ladderLocks?.dispose(); game.ladderLocks = null;
   game.drains?.dispose(); game.drains = null;
   game.voids?.dispose(); game.voids = null;
   for (const s of game.strays || []) s.dispose();
@@ -2366,13 +2383,14 @@ function pair(a, b) {
   if (!a) return;
   if (a.type === 'bomb') game.combat.bombContact(a.ref);
   if (a.type === 'bot' && b?.type === 'merc' && a.ref.preVel.length() > 4) game.hitMerc(b.ref, a.ref.preVel.length() * a.ref.mass * a.ref.P.frame.ram * 4);
-  if (a.type === 'bot' && (b?.type === 'enemy' || b?.type === 'core' || b?.type === 'shop' || b?.type === 'lockbox')) {
+  if (a.type === 'bot' && (b?.type === 'enemy' || b?.type === 'core' || b?.type === 'shop' || b?.type === 'lockbox' || b?.type === 'chain')) {
     const bot = a.ref, speed = bot.preVel.length();
     if (speed > 3.5) {
       const dmg = speed * bot.mass * bot.P.frame.ram * 5.5;
       if (b.type === 'enemy') game.hitEnemy(b.ref, dmg, bot.preVel.clone().multiplyScalar(0.6), bot.pos.clone());
       else if (b.type === 'shop') game.warfront?.hitShop(b.ref, dmg);
-      else if (b.type === 'lockbox') game.mission?.hitLock(b.ref, dmg);
+      else if (b.type === 'lockbox') b.ref.owner?.hitLock(b.ref, dmg);
+      else if (b.type === 'chain') b.ref.owner?.cutChain(b.ref, dmg);
       else game.hitCore(b.ref, dmg);
       game.combat.sparks(bot.pos.clone(), new THREE.Vector3(0, 1, 0), 10);
     }
@@ -3386,6 +3404,7 @@ document.addEventListener('pointerover', (e) => {
 
 // ---------- loadout ----------
 game.loadout = normalizeLoadout(settings.loadout);
+game.screenFx = screenFx; // the deck (traced) and EMPs push events into it
 game.upg = new Set(); game.bb = { seen: 0, traced: 0, intrusions: 0, hijacks: 0, lost: 0, drops: 0, trace: 0 };
 const LO_PART_NAMES = { head: 'Head', torso: 'Torso', arms: 'Arms', legs: 'Legs' };
 function loadoutSummary() {
@@ -3748,7 +3767,8 @@ setInterval(() => {
     set('sum-world', settings.world === 'google' ? world : `${world} · overgrowth ${$('#veg').value}%`);
     set('sum-machines', `${$('#enemy-count').value} · ${opt('#enemy-difficulty')} · ${opt('#enemy-behavior')}`);
     set('sum-mp', pressed('#mp-seg'));
-    set('sum-options', `${opt('#opt-hud')} HUD · ${opt('#flight-mode')} flight · ${opt('#perf-preset')} graphics`);
+    const short = (t) => t.replace(/\s*[(—].*$/, ''); // first word only, so the title line stays one line on phones
+    set('sum-options', `${opt('#opt-hud')} HUD · ${short(opt('#flight-mode'))} flight · ${short(opt('#perf-preset'))} graphics`);
     set('ms-ready', `${pressed('#mode-seg')} · ${mission} · ${world} · ${$('#enemy-count').value} machines · ${pressed('#mp-seg')}`);
   }
   menuUI = mountMenu({

@@ -1,0 +1,98 @@
+// Versions page and credits (main menu > Versions / Credits), as plain data.
+// To ship an update: bump "version" in package.json, then add an entry at the TOP of CHANGELOG with the
+// same version. tests/unit/changelog.test.mjs fails if the newest entry and package.json disagree.
+// Each entry: version, date (YYYY-MM-DD), title, and items [{ text, pr? }] (pr = merged pull request number).
+
+export const CHANGELOG = [
+  {
+    version: '0.6.0', date: '2026-12-20', title: 'Your Falconer, your city',
+    items: [
+      { text: 'Credits and Versions pages on the main menu', pr: 57 },
+      { text: 'Version number and "Directed by Mike Go" on the title menu', pr: 55 },
+      { text: 'Wear the character you made in the character maker, in-game', pr: 50 },
+      { text: 'The intro waits for you to launch the Sparrow; its camera feed sits top right on the phone', pr: 51 },
+      { text: 'Freeable cages: pry them open by hand, or send a Sparrow for the lock box', pr: 52 },
+      { text: 'Angled city: districts turned in 15° steps, with seam roads between them', pr: 53 },
+      { text: 'Camera rig: eased first/third-person blend, spring arm, third-person shots from the gun', pr: 54 },
+      { text: 'Machines move smoothly between AI ticks instead of stepping', pr: 56 },
+    ],
+  },
+  {
+    version: '0.5.0', date: '2026-12-18', title: 'Golden hour',
+    items: [
+      { text: 'Golden-hour low-poly look, field HUD, shoulder camera, machine audio tells', pr: 37 },
+      { text: 'Jacquard 12 accent font for titles and headers', pr: 38 },
+      { text: 'Phone HUD: blank-slate white HUD, action wheel, terminal panels, screen wear', pr: 39 },
+      { text: 'FPV acro controller: Actual Rates, 240 Hz rate loop, Mode 2 radios, propwash', pr: 40 },
+      { text: 'Forgeworks: Demon Forges as compounds of shops with jobs', pr: 41 },
+      { text: 'Panel titles keep the Jacquard 12 accent face', pr: 42 },
+      { text: 'Original low-poly camo trooper and rebel soldier models, sharper textures', pr: 43 },
+      { text: 'Lore canon pass, always-on static, debug mode, skyline volumes, blockades', pr: 44 },
+      { text: 'Heavy grounded movement: gait states, lean, spring gear, auto lean', pr: 46 },
+      { text: 'Vines on building walls, roof rims and ceilings', pr: 36 },
+      { text: 'Title menu and intro in the pause-menu look, with art scanlines and glitch', pr: 48 },
+      { text: 'Player profile: play as your character from the character maker', pr: 49 },
+    ],
+  },
+  {
+    version: '0.4.0', date: '2026-12-17', title: 'Crash landing',
+    items: [
+      { text: 'Crash-landing intro for a fresh solo run', pr: 29 },
+      { text: 'Ward modes, plus fog-range culling and dormancy for huge wards', pr: 31 },
+      { text: 'KORI as the player\'s operator figure', pr: 34 },
+      { text: '"Back to the map" link when opened from the world map', pr: 32 },
+      { text: 'Draw-call and frame-time budget check in CI', pr: 24 },
+      { text: 'Fixes: Field-Blind prompt crash, hit flinch timing in replays', pr: 30 },
+    ],
+  },
+  {
+    version: '0.3.0', date: '2026-12-16', title: 'Crossbows and wounds',
+    items: [
+      { text: 'Guns replaced with magazine-fed crossbows; magazines as items with tactical, fast and thumb reloads', pr: 7 },
+      { text: 'Wounds: bleeds, broken limbs and field dressings', pr: 10 },
+      { text: 'Weak points and armour plates on the machines', pr: 12 },
+      { text: 'Sound as information: HRTF direction, walls, footfalls and reloads', pr: 13 },
+      { text: 'Heavy movement: stamina, weight inertia and breathing sway', pr: 14 },
+      { text: 'Machine AI: utility scoring, fading memory, per-type senses, shared noise, Magpie scouts', pr: 15 },
+      { text: 'Rebel morale, machines close ranks, pacing director for hunt waves', pr: 16 },
+      { text: 'Persistent stash between wards', pr: 19 },
+      { text: 'Grid wards: tiles, stairs, 3-4 floor buildings, underpasses; walkers climb stairs', pr: 21 },
+      { text: 'Ward baking with a worker and IndexedDB cache, Low preset', pr: 22 },
+      { text: 'Bodycam: fisheye lens, auto-exposure, sensor grain, chest rig', pr: 2 },
+      { text: 'Redesigned main menu: title screen, Prepare and Deploy, Options, Codex', pr: 27 },
+      { text: 'The city fills the whole ward (no more park)', pr: 28 },
+      { text: 'Fix the 20-minute freeze; unit tests, replays and a CI gate before deploy', pr: 18 },
+    ],
+  },
+  {
+    version: '0.2.0', date: '2026-12-15', title: 'The Loom and the lance',
+    items: [
+      { text: 'The Loom-Weaver, Weaver ranks, CCTV Eye and Sluice' },
+      { text: 'Water: canal stealth, Host cables, flooded interiors and forges' },
+      { text: 'Counter-Hexes and Eyrie standing' },
+      { text: 'Campaign layer: roads between wards, Eyrie tool tiers, the Unbound' },
+      { text: 'Co-op lance roles: Falconer, Cunning-man, Sapper' },
+      { text: 'Save and resume between wards, mobile Low preset' },
+      { text: 'Telemetry feed, ambient occlusion, draw-call cuts' },
+    ],
+  },
+  {
+    version: '0.1.0', date: '2026-12-01', title: 'First flight',
+    items: [
+      { text: 'Sky Drone moves into its own repository from greiye.github.io', pr: 1 },
+    ],
+  },
+];
+
+// Bottom of the Credits page is the testers, as Mike asked.
+export const CREDITS = [
+  { role: 'Directed by', names: ['Mike Go'] },
+  { role: 'Game testers', names: ['CJ', 'Kuya Rev'] },
+];
+
+/** "2026-12-20" -> "Dec 20, 2026" without timezone drift. */
+export function formatDate(iso) {
+  const [y, m, d] = String(iso).split('-').map(Number);
+  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1];
+  return mon ? `${mon} ${d}, ${y}` : String(iso);
+}

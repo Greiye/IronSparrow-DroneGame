@@ -9,7 +9,7 @@ import { R, phys, GROUPS, own, disown, raycast } from '../core/physics.js';
 import { pixelTextures, projUV, facadeAtlas } from './pixeltex.js';
 import { generateCity } from './citygen.js';
 import { generateGridWard } from './grid/gridgen.js';
-import { generateAngledWard } from './grid/angled.js';
+import { generateAngledWard, RING, frame as wardFrame } from './grid/angled.js';
 import { wardLayout } from './grid/ward.js';
 import { BUILDING_POOL } from './buildings/index.js';
 import { MAT_COL } from './gridward.js';
@@ -151,6 +151,9 @@ export function createArena(ctx, opts = {}) {
   const FLOOD_Y = (() => {
     if (opts.flood === false) return WATER_Y;
     const fr = rng(seed + 91), want = 0.1 + fr() * 0.16, hs = [];
+    // Angled wards: the seam roads and every level-0 tile drown ankle to knee deep (never past DEEP,
+    // so walkers and road machines still cross everywhere); the gates stand on causeways.
+    if (ANGLED) return 0.15 + fr() * 0.3;
     for (let x = -H; x <= H; x += 10) for (let z = -H; z <= H; z += 10) hs.push(baseHeight(x, z));
     hs.sort((a, b) => a - b);
     const y = Math.max(WATER_Y + 0.6, Math.min(3.5, hs[Math.floor(hs.length * want)]));
@@ -170,15 +173,19 @@ export function createArena(ctx, opts = {}) {
   const TUN = { L: 64, RAMP: 15, HW: 4.5 };
   const TUNNELS = (() => {
     const out = [];
-    if (opts.flood === false || GRID) return out; // grid wards cut their own, at crossroads (src/world/grid/gridgen.js)
+    if (opts.flood === false || (GRID && !ANGLED)) return out; // grid wards cut their own, at crossroads (src/world/grid/gridgen.js)
     const tr = rng(seed + 313), { L, RAMP, HW } = TUN;
-    const clear = (x, z) => city.isStreet(x, z) && !city.occupied(x, z);
-    for (let tries = 0; tries < 1500 && out.length < 2; tries++) {
-      const cx = CITY.x0 + 45 + tr() * (CITY.x1 - CITY.x0 - 90), cz = CITY.z0 + 45 + tr() * (CITY.z1 - CITY.z0 - 90);
+    // Angled wards: under the straight seam roads between districts (they are long, flat and open).
+    const clear = ANGLED ? (x, z) => city.onSeam(x, z) : (x, z) => city.isStreet(x, z) && !city.occupied(x, z);
+    const seams = ANGLED ? city.arterials.filter((a) => a.seam && a.w < 20) : [];
+    for (let tries = 0; tries < 1500 && out.length < (ANGLED ? 1 + Math.floor((S / 800) ** 2) : 2); tries++) {
+      const sa = ANGLED ? seams[Math.floor(tr() * seams.length)] : null, sp = sa ? sa.pts[Math.floor(tr() * sa.pts.length)] : null;
+      if (ANGLED && !sp) break;
+      const cx = sp ? sp.x : CITY.x0 + 45 + tr() * (CITY.x1 - CITY.x0 - 90), cz = sp ? sp.z : CITY.z0 + 45 + tr() * (CITY.z1 - CITY.z0 - 90);
       if (!clear(cx, cz)) continue;
       if (GATE_RES.some(([a, b]) => Math.hypot(cx - a, cz - b) < 70) || out.some((t) => Math.hypot(cx - t.cx, cz - t.cz) < 130)) continue;
-      for (let k = 0; k < 8; k++) {
-        const a = k * Math.PI / 8 + tr() * 0.05, ux = Math.cos(a), uz = Math.sin(a), px = uz, pz = -ux;
+      for (let k = 0; k < (sp ? 1 : 8); k++) {
+        const a = sp ? sp.a : k * Math.PI / 8 + tr() * 0.05, ux = Math.cos(a), uz = Math.sin(a), px = uz, pz = -ux;
         let ok = true, lo = Infinity, hi = -Infinity;
         for (let t = -L / 2; t <= L / 2 && ok; t += 3) for (const l of [-HW, 0, HW]) {
           const x = cx + ux * t + px * l, z = cz + uz * t + pz * l;
@@ -188,7 +195,7 @@ export function createArena(ctx, opts = {}) {
         }
         if (!ok || hi - lo > 2.6) continue;
         const e0 = baseHeight(cx - ux * L / 2, cz - uz * L / 2), e1 = baseHeight(cx + ux * L / 2, cz + uz * L / 2);
-        if (Math.min(e0, e1) < FLOOD_Y + 0.6 || lo < FLOOD_Y + 1.2) continue; // dry street at both mouths and over the top
+        if (!ANGLED && (Math.min(e0, e1) < FLOOD_Y + 0.6 || lo < FLOOD_Y + 1.2)) continue; // dry street at both mouths and over the top (angled: the seams wade anyway)
         out.push({ cx, cz, ux, uz, px, pz, floorY: Math.min(lo - 5, FLOOD_Y - 2.2), deckY: hi + 0.1, cover: L / 2 - RAMP });
         break;
       }
@@ -207,22 +214,25 @@ export function createArena(ctx, opts = {}) {
   }
   // The street on the deck over a tunnel's drowned middle (null elsewhere).
   function deckAt(x, z) {
-    if (GRID) return city.deckAt(x, z); // grid wards: underpasses at crossroads (src/world/grid/gridgen.js)
+    if (GRID && !ANGLED) return city.deckAt(x, z); // grid wards: underpasses at crossroads (src/world/grid/gridgen.js)
     for (const T of TUNNELS) { const { t, l } = tunnelLocal(T, x, z); if (Math.abs(t) < T.cover && Math.abs(l) < TUN.HW + 0.8) return T.deckY; }
     return null;
   }
   const heightAt = (x, z) => tunnelCut(x, z, heightAt0(x, z));
   function heightAt0(x, z) {
     let h = baseHeight(x, z);
-    if (h > FLOOD_Y + 0.3 || inGridRect(x, z)) return h; // tiles keep their levels
-    for (const [gx, gz, ix, iz] of POSTERNS) {
+    const seam = ANGLED && city.onSeam(x, z);
+    if (h > FLOOD_Y + 0.3 || (inGridRect(x, z) && !seam)) return h; // tiles keep their levels
+    // Angled wards: the causeways stay on the ring road, in front of each gate.
+    const ringIn = ANGLED ? H - Math.max(Math.abs(x), Math.abs(z)) : 0;
+    for (const [gx, gz, ix, iz] of ANGLED && ringIn > RING - 2 ? [] : POSTERNS) {
       const t = (x - gx) * ix + (z - gz) * iz, lat = Math.abs((x - gx) * iz - (z - gz) * ix);
       if (t < -40 || t > 40) continue;
       const k = smooth(40, 24, Math.abs(t)) * smooth(26, 14, lat);
       if (k > 0) h = Math.max(h, mix(h, FLOOD_Y + 0.3, k));
     }
     // Old causeways cross the canals east-west, so the city and the meadow stay joined on foot.
-    if (x > -40) for (const fz of FORDS) { const k = smooth(8, 4, Math.abs(z - fz)); if (k > 0) h = Math.max(h, mix(h, FLOOD_Y + 0.15, k)); }
+    if (x > -40 && !ANGLED) for (const fz of FORDS) { const k = smooth(8, 4, Math.abs(z - fz)); if (k > 0) h = Math.max(h, mix(h, FLOOD_Y + 0.15, k)); }
     return h;
   }
   // Flooded hollow ground floors (filled in after the buildings are made): their own water line indoors.
@@ -334,7 +344,9 @@ export function createArena(ctx, opts = {}) {
   // Grid wards: the heightfield sinks under the tiles (they carry their own meshes and colliders).
   const terrainH = (x, z) => {
     if (!inGridRect(x, z)) return heightAt(x, z);
-    if (ANGLED) return -0.04; // the seam roads: flat ground at level 0 (no district tile stands below it), a hair under the tiles
+    // Angled wards: the seam roads (level 0, causeways at the gates, underpass cuts), a hair under the
+    // district tiles; under the tiles a flat sheet (no tile stands below level 0).
+    if (ANGLED) return city.onSeam(x, z) ? heightAt(x, z) - 0.04 : -0.04;
     let m = Infinity;
     for (const dx of [-4, 0, 4]) for (const dz of [-4, 0, 4]) m = Math.min(m, heightAt(x + dx, z + dz));
     return m - 0.6;
@@ -547,7 +559,7 @@ export function createArena(ctx, opts = {}) {
         if (f.bid) g.setAttribute('bid', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(f.bid), 1));
       }
     });
-    for (let k = nL; k < ladders.length; k++) { const L = ladders[k]; L.base.applyMatrix4(f.mat); L.normal.transformDirection(f.mat); if (L.roof) L.roof.applyMatrix4(f.mat); }
+    for (let k = nL; k < ladders.length; k++) { const L = ladders[k]; L.base.applyMatrix4(f.mat); L.top += f.y; /* top is a height: the frame lifts it with the base */ L.normal.transformDirection(f.mat); if (L.roof) L.roof.applyMatrix4(f.mat); }
     for (let k = nB; k < blocks.length; k++) blocks[k] = obbRect(f, blocks[k].x0, blocks[k].z0, blocks[k].x1, blocks[k].z1);
     for (let k = nP; k < helipads.length; k++) helipads[k].applyMatrix4(f.mat);
     for (let k = nS; k < interiorSpots.length; k++) interiorSpots[k].applyMatrix4(f.mat);
@@ -1309,6 +1321,7 @@ export function createArena(ctx, opts = {}) {
   }
 
   // Overpasses: elevated decks along straight stretches of the arterials, ramps at both ends.
+  const overpasses = [];
   const nBridges = Math.max(2, Math.round(3 * Math.sqrt(areaK)));
   let bridgesMade = 0;
   for (const art of [...city.arterials].sort((a, b) => b.straight - a.straight)) {
@@ -1327,12 +1340,30 @@ export function createArena(ctx, opts = {}) {
       // Local frame: +x runs along the road from A, z across it. On the hills the deck stays level at
       // 8.5 m over the highest ground it crosses, so across a dip it becomes a viaduct on tall piers.
       const F = frame(A.x, A.z, -a);
-      const gl = (x) => heightAt(F.x + x * F.c, F.z - x * F.s);
+      const gl = (x, l = 0) => heightAt(F.x + x * F.c + l * F.s, F.z - x * F.s + l * F.c);
+      const free = (x, l) => { const wx = F.x + x * F.c + l * F.s, wz = F.z - x * F.s + l * F.c; return inCity(wx, wz) && city.isStreet(wx, wz) && !city.occupied(wx, wz) && deckAt(wx, wz) === null && !isReserved(wx, wz, 4); };
       const x0 = rx + 3;
       let top = -Infinity;
       for (let x = x0; x <= x0 + len; x += 4) top = Math.max(top, gl(x));
       const hd = top + hgt, ends = [gl(x0 - rx), gl(x0 + len + rx)];
       if (ends.some((g) => Math.atan2(hd - g, rx) > 20 * DEG)) continue;
+      // Ramps that start where a machine can drive onto them: open street the whole width under the
+      // ramp and a few metres past its foot, the foot flat across the road (no kerb or terrace step to
+      // climb first), and no ground rising up into the ramp on its way up.
+      let rampOK = true;
+      for (const end of [0, 1]) {
+        const dir = end ? 1 : -1, xf = end ? x0 + len + rx : x0 - rx, g = ends[end];
+        for (let u = -2; u <= rx + 8 && rampOK; u += 2) {
+          const x = xf - dir * rx + dir * u; // from the deck end (u = 0 at the ramp top... foot at u = rx) out past the foot
+          for (const l of [-wid / 2 + 0.5, 0, wid / 2 - 0.5]) {
+            if (!free(x, l)) { rampOK = false; break; }
+            const surf = u >= rx ? g : g + (hd - g) * (1 - u / rx);
+            if (u >= rx - 6 && Math.abs(gl(x, l) - g) > 0.25) { rampOK = false; break; } // the foot and its run-up are flat
+            if (gl(x, l) > surf - 0.3 && u < rx - 6) { rampOK = false; break; }
+          }
+        }
+      }
+      if (!rampOK) continue;
       inFrame(F, () => {
         const deck = new THREE.BoxGeometry(len, 0.8, wid); deck.translate(x0 + len / 2, hd, 0);
         concreteGeos.push(tinted(deck, new THREE.Color('#6d6f70')));
@@ -1344,14 +1375,30 @@ export function createArena(ctx, opts = {}) {
           addStatic(R.ColliderDesc.cylinder(ph / 2, 1).setTranslation(px, g0 + ph / 2, 0), 'bridge');
         }
         for (const end of [0, 1]) {
-          const dir = end ? 1 : -1, g = ends[end], dh = hd - g;
-          const ang = Math.atan2(dh, rx), rl2 = Math.hypot(dh, rx);
+          // The ramp's top face runs from the ground at its foot to the deck's top face, and its slab
+          // carries on a metre into the ground past the foot, so the road meets it with no lip.
+          const dir = end ? 1 : -1, g = ends[end], dh = hd + 0.4 - g, BURY = 1;
+          const ang = Math.atan2(dh, rx), rl2 = Math.hypot(dh, rx) * (1 + BURY / rx);
           const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -dir * ang));
-          const ex = (end ? x0 + len : x0) + dir * rx / 2;
-          const rg = new THREE.BoxGeometry(rl2, 0.8, wid); rg.applyQuaternion(q); rg.translate(ex, g + dh / 2, 0);
+          const xt = end ? x0 + len : x0, xf = xt + dir * rx * (1 + BURY / rx), yf = g - dh * (BURY / rx);
+          const ex = (xt + xf) / 2 - dir * Math.sin(ang) * 0.4, ey = (hd + 0.4 + yf) / 2 - Math.cos(ang) * 0.4;
+          const rg = new THREE.BoxGeometry(rl2, 0.8, wid); rg.applyQuaternion(q); rg.translate(ex, ey, 0);
           concreteGeos.push(tinted(rg, new THREE.Color('#6d6f70')));
-          rotBox(rl2, 0.8, wid, ex, g + dh / 2, 0, q, 'bridge');
+          rotBox(rl2, 0.8, wid, ex, ey, 0, q, 'bridge');
         }
+      });
+      // For the walkers' deck graph (src/ai/decks.js): the deck as a floor, each ramp as a flight from
+      // its foot up to the deck's edge, in the overpass's own frame (x along the road).
+      const W = wardFrame(A.x, A.z, -a), y = hd + 0.4;
+      overpasses.push({
+        F: W, y, len, wid,
+        a: { x: W.toWorld(x0, 0)[0], z: W.toWorld(x0, 0)[1] }, b: { x: W.toWorld(x0 + len, 0)[0], z: W.toWorld(x0 + len, 0)[1] },
+        feet: [W.toWorld(x0 - rx, 0), W.toWorld(x0 + len + rx, 0)],
+        S: { kind: 'bridge', parts: [
+          { t: 'slab', x0, z0: -wid / 2 + 0.3, x1: x0 + len, z1: wid / 2 - 0.3, y },
+          { t: 'flight', x0: x0 - rx, z0: 0, x1: x0, z1: 0, y0: ends[0], y1: y, w: wid },
+          { t: 'flight', x0: x0 + len + rx, z0: 0, x1: x0 + len, z1: 0, y0: ends[1], y1: y, w: wid },
+        ] },
       });
       bridgesMade++;
       break;
@@ -1466,13 +1513,7 @@ export function createArena(ctx, opts = {}) {
   }
 
   // Checkpoints: barricade clusters on the arterials (and the odd street corner).
-  const nCheck = GRID ? 0 : Math.round(9 * areaK); // grid wards snap their checkpoints to junctions (below)
-  for (let k = 0, made = 0; k < nCheck * 6 && made < nCheck; k++) {
-    const art = city.arterials[Math.floor(r() * city.arterials.length)];
-    if (!art) break;
-    const p = art.pts[Math.floor(r() * art.pts.length)];
-    if (!inCity(p.x, p.z) || isReserved(p.x, p.z, 12) || Math.hypot(p.x - (insertion?.pos?.x ?? 1e9), p.z - (insertion?.pos?.z ?? 1e9)) < 40) continue;
-    made++;
+  function placeCheck(p, art) {
     const nx = -Math.sin(p.a), nz = Math.cos(p.a), tx = Math.cos(p.a), tz = Math.sin(p.a);
     const across = -p.a - Math.PI / 2; // yaw whose local x runs across the road (local z along it)
     const hw = art.w / 2 - 1.5, kind = r();
@@ -1492,7 +1533,30 @@ export function createArena(ctx, opts = {}) {
       container(p.x - nx * (hw - 3.5) + tx * 4, p.z - nz * (hw - 3.5) + tz * 4, across + Math.PI / 2 + (r() - 0.5) * 0.4, 1);
       sandbags(p.x + tx * 9, p.z + tz * 9, across, 5, 0.8);
     }
+  }  // Angled wards: the districts snap their own at junctions; the seams get a few, and the ring road a
+  // pair either side of each gate, 36-50 m off it (clear of the gate's reserve and of the causeway's top).
+  const nCheck = GRID && !ANGLED ? 0 : ANGLED ? Math.round(4 * areaK) : Math.round(9 * areaK); // grid wards snap their checkpoints to junctions (below)
+  const checkArts = ANGLED ? city.arterials.filter((q) => q.seam) : city.arterials;
+  const nearInsertion = (p) => Math.hypot(p.x - (insertion?.pos?.x ?? 1e9), p.z - (insertion?.pos?.z ?? 1e9)) < 40;
+  const checkSpots = [];
+  if (ANGLED) for (const g of cityOpts.gates) for (const art of checkArts.filter((q) => q.w >= RING)) {
+    const near = art.pts.filter((p) => { const d = Math.hypot(p.x - g.x, p.z - g.z); return d > 36 && d < 50; });
+    for (const side of [-1, 1]) {
+      const p = near.find((q) => ((q.x - g.x) * Math.cos(q.a) + (q.z - g.z) * Math.sin(q.a)) * side > 0);
+      if (p && !isReserved(p.x, p.z, 12) && !nearInsertion(p) && !checkSpots.some((c) => Math.hypot(c.p.x - p.x, c.p.z - p.z) < 30)) checkSpots.push({ p, art });
+    }
   }
+  for (let k = 0, made = 0; k < nCheck * 6 && made < nCheck; k++) {
+    const art = checkArts[Math.floor(r() * checkArts.length)];
+    if (!art) break;
+    const p = art.pts[Math.floor(r() * art.pts.length)];
+    if (!inCity(p.x, p.z) || isReserved(p.x, p.z, 12) || nearInsertion(p)) continue;
+    if (ANGLED && (deckAt(p.x, p.z) !== null || heightAt(p.x, p.z) < -0.5 || checkSpots.some((c) => Math.hypot(c.p.x - p.x, c.p.z - p.z) < 60))) continue; // not on an underpass
+    made++;
+    if (ANGLED) checkSpots.push({ p, art }); else placeCheck(p, art); // organic: placed as picked (same stream as before)
+  }
+  for (const { p, art } of checkSpots) placeCheck(p, art);
+
   // Loose containers in yards and plazas, and sandbag nests on street corners.
   for (const lot of lotProps) if (!GRID && r() < 0.6) { const q = lotPt(lot, (r() - 0.5) * lot.w * 0.4, (r() - 0.5) * lot.d * 0.4); container(q.x, q.z, lot.yaw + (r() < 0.5 ? Math.PI / 2 : 0) + (r() - 0.5) * 0.3, r() < 0.25 ? 2 : 1); }
   for (let i = 0; i < (GRID ? 0 : Math.round(14 * areaK)); i++) { const q = streetPoint(); if (q && !isReserved(q.x, q.z, 10)) sandbags(q.x, q.z, alongRoad(q), 3 + r() * 3, 0.6 + r() * 1.2); }
@@ -2385,7 +2449,7 @@ export function createArena(ctx, opts = {}) {
     get fogDensity() { return scene.fog ? scene.fog.density : 0; },
     waterLevelAt, waterDepthAt, deepAt, floodY: FLOOD_Y, machineRoad, greenwood, floodRooms, blockades: GRID ? city.blockades || [] : [],
     get roofTreesPlanted() { return roofPlantedAt; },
-    groundAt: (x, z) => deckAt(x, z) ?? heightAt(x, z), tunnels: GRID ? city.tunnels : TUNNELS,
+    overpasses, groundAt: (x, z) => deckAt(x, z) ?? heightAt(x, z), tunnels: GRID && !ANGLED ? city.tunnels : TUNNELS,
     // Grid wards: retaining walls block the nav grid; stair runs open them again (src/world/gridward.js).
     layout: GRID ? 'grid' : 'organic', angled: ANGLED, ward: GRID ? city : null, gridChunks,
     // Lightmap hook: give one ground chunk a baked lightmap (a texture over the chunk, read with uv1).

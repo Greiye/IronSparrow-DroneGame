@@ -16,7 +16,8 @@ const TOUCH = 0.35;       // m: gap two slabs may have and still be one floor
 const STEP_OUT = 0.9;     // m: a portal sits this far off the flight's end
 const ON_FLOOR = [-0.4, 2.4]; // a point counts as on a surface from 0.4 m below it to 2.4 m above (a hovering drone counts)
 const GROUND_DETOUR = 1.35; // ground legs are walked on the grid, round things: weight their straight length
-const CLIMB_GIVE_UP = 8;    // s on one flight before a walker re-plans (knocked off, blocked)
+const CLIMB_GIVE_UP = 8;    // s on one flight before a walker re-plans (knocked off, blocked)...
+const CLIMB_PACE = 1.0;     // ...or this many s a metre on a long one (an overpass ramp is ~35 m)
 
 // Structures walkers climb. Terrain stairs join terraces of the ground (the 2D grid has them), and
 // anything else at street level (a tunnel deck, say) is ground too.
@@ -177,7 +178,7 @@ export class DeckGraph {
       const climb = k < N && before < N && this.nodes[before].mate === k;
       // A walk across a deck goes round stairwells: through the points where its slabs meet.
       if (!climb && L >= 0 && layerOf(before) === L) for (const q of this.across(L, pt(before), p).slice(0, -1)) out.push({ x: q.x, y: q.y, z: q.z, layer: L, climb: false });
-      out.push({ x: p.x, y: p.y, z: p.z, layer: L, climb });
+      out.push({ x: p.x, y: p.y, z: p.z, layer: L, climb, flight: climb ? this.nodes[k].flight : 0 });
     });
     return out;
   }
@@ -198,7 +199,7 @@ export function deckStep(decks, agent, goal, dt, budget = { n: 1 }) {
   let climbing = false;
   if (cw?.climb && (Math.hypot(cw.x - p.x, cw.z - p.z) >= 1.0 || lp !== cw.layer)) {
     st.ct = (st.ct || 0) + dt;
-    climbing = st.ct < CLIMB_GIVE_UP;
+    climbing = st.ct < Math.max(CLIMB_GIVE_UP, (cw.flight || 0) * CLIMB_PACE + 4);
   }
   if (!climbing) {
     if (lp === lg && (lp < 0 || decks.straight(lp, p, goal))) { agent._deck = null; return lp < 0 ? null : { goal, direct: true }; }
@@ -219,24 +220,34 @@ export function deckStep(decks, agent, goal, dt, budget = { n: 1 }) {
   return { goal: { x: w.x, y: w.y, z: w.z }, direct: lp >= 0 || w.climb };
 }
 
-/* Decks of an angled ward (src/world/grid/angled.js): one DeckGraph per district, each in its own
-   turned frame. Same face as a DeckGraph to deckStep: layers are numbered across all districts,
-   points go in and come out in world space. A route between two districts' decks goes down to the
-   ground first (the walker plans again from there). */
+/* Several deck graphs, each in its own frame: the districts of an angled ward
+   (src/world/grid/angled.js), a plain grid ward (no frame), and the arena's overpasses (deck and
+   ramps in the overpass's own frame). Same face as a DeckGraph to deckStep: layers are numbered
+   across all the graphs, points go in and come out in world space. A route between two graphs'
+   decks goes down to the ground first (the walker plans again from there). */
+const IDENT = { yaw: 0, toWorld: (x, z) => [x, z], toLocal: (x, z) => [x, z] };
 export class FramedDecks {
-  static of(ward) {
-    const fd = new FramedDecks(ward);
+  /** An angled ward's districts alone (null when none has a deck). */
+  static of(ward) { return FramedDecks.from(ward.subs.filter((u) => u.ward.structures?.length).map((u) => ({ g: new DeckGraph(u.ward), F: u.frame }))); }
+  /** The deck graphs for a world: its ward's structures, then each overpass. null when there are none. */
+  static forWorld(world) {
+    const ward = world.ward, list = [];
+    if (ward?.subs) for (const u of ward.subs) { if (u.ward.structures?.length) list.push({ g: new DeckGraph(u.ward), F: u.frame }); }
+    else if (ward?.structures?.length) list.push({ g: new DeckGraph(ward), F: null });
+    for (const o of world.overpasses || []) list.push({ g: new DeckGraph({ structures: [o.S] }), F: o.F });
+    return FramedDecks.from(list);
+  }
+  static from(list) {
+    const fd = new FramedDecks(list);
     return fd.nodes.length ? fd : null;
   }
-  constructor(ward) {
+  constructor(list) {
     this.parts = [];
     this.nodes = [];
     let base = 0;
-    for (const u of ward.subs) {
-      if (!u.ward.structures?.length) continue;
-      const g = new DeckGraph(u.ward);
+    for (const { g, F } of list) {
       if (!g.surfaces.length) continue;
-      this.parts.push({ g, F: u.frame, base, n: g.surfaces.length });
+      this.parts.push({ g, F: F || IDENT, base, n: g.surfaces.length });
       base += g.surfaces.length;
       this.nodes.push(...g.nodes);
     }
@@ -253,11 +264,11 @@ export class FramedDecks {
   }
   route(from, to, lf = this.layerAt(from), lt = this.layerAt(to)) {
     const qf = lf >= 0 ? this.partOf(lf) : null, qt = lt >= 0 ? this.partOf(lt) : null;
-    let q = qt || qf, a = lf, b = lt;
-    if (qf && qt && qf !== qt) { q = qf; b = -1; } // off this district's decks first
+    let q = qt || qf, b = lt;
+    if (qf && qt && qf !== qt) { q = qf; b = -1; } // off this graph's decks first
     if (!q) return null;
-    const ll = (L) => (L >= 0 && L >= q.base && L < q.base + q.n ? L - q.base : -1);
-    const R = q.g.route(this.loc(q.F, from), this.loc(q.F, to), ll(a), ll(b));
+    const ll = (L) => (L >= q.base && L < q.base + q.n ? L - q.base : -1);
+    const R = q.g.route(this.loc(q.F, from), this.loc(q.F, to), ll(lf), ll(b));
     if (!R) return null;
     return R.map((w) => { const [x, z] = q.F.toWorld(w.x, w.z); return { ...w, x, z, layer: w.layer >= 0 ? w.layer + q.base : -1 }; });
   }
