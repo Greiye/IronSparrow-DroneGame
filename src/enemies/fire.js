@@ -27,7 +27,7 @@ export class EnemyFire {
     if (flame) this.game.scene.add(flame);
     this.shots.push({ kind, pos: pos.clone(), vel: vel.clone(), mesh, flame, life: opts.life || (kind === 'frag' ? (opts.fuse || 2.5) : kind === 'emp' ? 4 : 5), ballistic: !!opts.ballistic, beepT: 0, visual: !!opts.visual, dmg: opts.dmg || 0, splash: opts.splash || 0, target: opts.target, homing: opts.homing || 0, smokeT: 0 });
     if (!opts.visual) this.game.net?.send({ t: 'ef', k: kind, p: pos.toArray().map((v) => +v.toFixed(2)), v: vel.toArray().map((v) => +v.toFixed(2)), ...(opts.ballistic ? { b: 1, l: +opts.life.toFixed(2) } : {}) });
-    if (kind !== 'emp' && kind !== 'frag') sfx.shot(kind === 'rocket', pos);
+    if (kind !== 'emp' && kind !== 'frag') sfx.weapon(kind === 'rocket' ? 'host-rocket' : kind === 'bolt' ? 'host-bolt' : 'host-gun', pos);
   }
 
   // Instant shots (minigun, railgun). Returns hit point.
@@ -47,10 +47,10 @@ export class EnemyFire {
       const line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: '#7dd3fc', transparent: true }));
       this.game.scene.add(line);
       c.fx.push({ obj: line, life: 0.35, max: 0.35, kind: 'fade' });
-      sfx.shot(true, a);
+      sfx.weapon('host-rail', a);
     } else {
       c.tracer(a, b, 0xff9a5a, 0.07);
-      if (rand() < 0.5) sfx.shot(false, a);
+      if (rand() < 0.5) sfx.weapon('host-mg', a);
     }
     c.sparks(b, new THREE.Vector3(0, 1, 0), 3);
   }

@@ -476,7 +476,9 @@ export class Human {
         // The gun moves first inside a small deadzone; the view turns only while the gun is pushed
         // against its edge, so the view never keeps sliding after you stop moving the mouse. The
         // gun drifts back to centre on its own (the view stays put).
-        const F = this.fa, dzX = mix(3, 0.6, this.ads) * DEG, dzY = mix(2, 0.5, this.ads) * DEG;
+        // On a stick the gun-first deadzone reads as lag (the view waits while the gun crosses it): shrink it.
+        const padDz = inp.padLook ? 0.3 : 1;
+        const F = this.fa, dzX = mix(3, 0.6, this.ads) * DEG * padDz, dzY = mix(2, 0.5, this.ads) * DEG * padDz;
         F.x -= inp.lookX * zoom; F.y -= inp.lookY * zoom;
         const idle = Math.abs(inp.lookX) + Math.abs(inp.lookY) < 1e-5;
         const ck = 1 - Math.exp(-dt * (idle ? mix(2.5, 10, this.ads) : mix(0.6, 6, this.ads)));
@@ -798,8 +800,8 @@ export class Human {
       }
       if (headshot) g.hud.toast('HEADSHOT', 500);
       const muzzle = tp ? tpFrom.clone() : this.vms[this.weapon].userData.muzzle.getWorldPosition(new THREE.Vector3());
-      if (W.xbow) sfx.bolt(this.weapon !== 'pistol'); // a crossbow looses: no flash, a string and a lock
-      else if (!W.bolt) { g.combat.muzzleFlash(muzzle, true); sfx.shot(false); }
+      if (W.xbow) sfx.weapon(this.weapon); // a crossbow looses: no flash; each has its own voice (audio.js WEAPON_VOICES)
+      else if (!W.bolt) { g.combat.muzzleFlash(muzzle, true); sfx.weapon(this.weapon); }
       const kick = [1, 1.35, 1.7][this.armsHurt] * stanceK * (this.cyber.has('grip-hands') ? 0.6 : 1);
       if (this.freeAim) { // recoil throws the gun; the view only takes a little of it
         const F = this.fa, rk = W.recoil * DEG * kick * (this.ads > 0.5 ? 0.55 : 1);

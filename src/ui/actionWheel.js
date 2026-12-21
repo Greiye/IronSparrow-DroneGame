@@ -15,6 +15,10 @@ export const WHEEL_ITEMS = [
   { label: 'Launch Sparrow', icon: '⇪', act: 'launch' },
   { label: 'Hood up', icon: '⇄', act: 'deploy' },
   { label: 'Camera', icon: '◉', act: 'view' },
+  // Playtest, Dec 2026: these had keyboard keys only (U, O, J), so a pad player had to reach for touch.
+  { label: 'Craft gadget', icon: '⚒', act: 'craft', ms: 2600 },
+  { label: 'Sentry on/off', icon: '⛨', act: 'sentry' },
+  { label: 'Frequency hop', icon: '≋', act: 'hop' },
 ];
 
 export class ActionWheel {

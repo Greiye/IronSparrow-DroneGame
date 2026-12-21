@@ -223,8 +223,9 @@ export class Session {
     if (!f) return;
     if (f.t === 'shot') {
       const a = new THREE.Vector3(...f.a), b = new THREE.Vector3(...f.b);
-      if (f.x) { c.tracer(a, b, BOLT_TRACER); sfx.bolt(false, a); } // a crossbow: no flash
-      else { c.tracer(a, b); c.muzzleFlash(a, false); sfx.shot(false, a); }
+      // w: the shooter's weapon id (newer peers), so a lance-mate's Fanbow sounds like a Fanbow.
+      if (f.x) { c.tracer(a, b, BOLT_TRACER); if (f.w) sfx.weapon(f.w, a); else sfx.bolt(false, a); } // a crossbow: no flash
+      else { c.tracer(a, b); c.muzzleFlash(a, false); if (f.w) sfx.weapon(f.w, a); else sfx.shot(false, a); }
       this.game.enemies?.suppress(a, b); this.game.enemies?.noise(a, 70); // host: remote gunfire alerts machines too
     }
     // Another player's reload or dressing, heard from where they stand (audio.js places it).

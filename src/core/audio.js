@@ -5,6 +5,16 @@
 import { falloff, airLp, occlusion, audible, earFrame, STEP_KIND, TELLS } from './audiomath.js';
 let ctx = null, master = null, noiseBuf = null, uwf = null, uwOn = false;
 let motor = null;
+// Settings → Audio: volume (0–1.5, 1 = the original mix) and muting while the page is in the background.
+let volume = 1, bgMuted = false;
+export function setVolume(v) {
+  volume = Math.max(0, Math.min(1.5, +v || 0));
+  if (master) master.gain.setTargetAtTime(0.5 * volume * (bgMuted ? 0 : 1), ctx.currentTime, 0.03);
+}
+export function setBackgroundMute(on) {
+  bgMuted = !!on;
+  if (master) master.gain.setTargetAtTime(0.5 * volume * (bgMuted ? 0 : 1), ctx.currentTime, 0.05);
+}
 
 export function initAudio() {
   if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); return; }
@@ -14,7 +24,7 @@ export function initAudio() {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
   } catch (e) { return; }
   master = ctx.createGain();
-  master.gain.value = 0.5;
+  master.gain.value = 0.5 * volume * (bgMuted ? 0 : 1);
   // Everything passes a lowpass that closes when the listener is under the water.
   uwf = ctx.createBiquadFilter(); uwf.type = 'lowpass'; uwf.frequency.value = 20000; uwf.Q.value = 0.7;
   master.connect(uwf); uwf.connect(ctx.destination);
@@ -129,6 +139,34 @@ function tone(f0, f1, dur, gain, type = 'sine', pan = 0, delay = 0) {
   o.start(t); o.stop(t + dur + 0.02);
 }
 const later = (ms, fn) => setTimeout(fn, ms);
+
+/* Weapon voices for sfx.weapon(). play(k: level, o: output node or pan, lp: 0–1 air/wall damping of the
+   highs, tl: tail stretch with distance). Kept short: rapid-fire weapons overlap themselves. */
+export const WEAPON_VOICES = {
+  // Hand-bow: a light, bright snap and a quick high thrum.
+  pistol: { play: (k, o, lp) => { noise(0.025, 5200 * lp, 0.16 * k, 'bandpass', o); tone(300, 190, 0.07, 0.1 * k, 'triangle', o); noise(0.04, 2600 * lp, 0.1 * k, 'bandpass', o); } },
+  // Rattler: the repeating lock ratchets: a wooden clack, a mid thrum and the next bolt dropping in.
+  rifle: { play: (k, o, lp) => { noise(0.03, 1900 * lp, 0.2 * k, 'bandpass', o); tone(190, 120, 0.08, 0.12 * k, 'triangle', o); tone(3600 * lp + 400, 3000 * lp + 400, 0.02, 0.03 * k, 'square', o, 0.035); } },
+  // Fanbow: a fan of prods let go at once: a wide, low whump of several strings and a broad gust.
+  shotgun: { gain: 1.1, play: (k, o, lp, tl) => { [118, 131, 147].forEach((f, i) => tone(f, f * 0.55, 0.2, 0.08 * k, 'triangle', o, i * 0.006)); noise(0.18 * tl, 900 * lp, 0.32 * k, 'lowpass', o); noise(0.05, 3000 * lp, 0.12 * k, 'bandpass', o); tone(70, 40, 0.18, 0.18 * k, 'sine', o); } },
+  // Crossbow: the heavy silent tool: a deep, slow twang, almost no crack.
+  crossbow: { range: 60, play: (k, o) => { tone(165, 95, 0.22, 0.1 * k, 'triangle', o); tone(330, 190, 0.12, 0.03 * k, 'sine', o); } },
+  // Captured Host guns (torn from a gun arm): they keep the Host's metal, but heard from behind the stock.
+  wyrmfire: { play: (k, o, lp, tl) => { noise(0.16 * tl, 5200 * lp, 0.16 * k, 'highpass', o); tone(95, 62, 0.14, 0.12 * k, 'sawtooth', o); noise(0.06, 700, 0.18 * k, 'lowpass', o); } },
+  hailgun: { play: (k, o, lp) => { tone(1900, 1300, 0.03, 0.05 * k, 'square', o); noise(0.035, 4800 * lp, 0.14 * k, 'bandpass', o); } },
+  plasma: { play: (k, o, lp) => { tone(1500, 260, 0.12, 0.07 * k, 'sine', o); noise(0.08, 3800 * lp, 0.1 * k, 'bandpass', o); } },
+  // Lance hirelings (mercs.js kinds), the same family as the Falconer's own crossbows.
+  gunner: { play: (k, o, lp) => { noise(0.03, 1500 * lp, 0.2 * k, 'bandpass', o); tone(150, 95, 0.09, 0.12 * k, 'triangle', o); } },
+  marksman: { range: 220, play: (k, o, lp, tl) => { noise(0.02, 6000 * lp, 0.16 * k, 'bandpass', o); tone(240, 120, 0.2 * tl, 0.12 * k, 'triangle', o); } },
+  breacher: { play: (k, o, lp, tl) => WEAPON_VOICES.shotgun.play(k * 0.9, o, lp, tl) },
+  // The Iron Host: synthetic, ringing, a little detuned. Small arms, the heavy minigun, the rail, rockets.
+  'host-gun': { range: 220, play: (k, o, lp, tl) => { tone(880, 420, 0.06, 0.05 * k, 'square', o); noise(0.09 * tl, 1700 * lp, 0.3 * k, 'bandpass', o); tone(2600 * lp + 300, 2500 * lp + 300, 0.08 * tl, 0.02 * k, 'sine', o); } },
+  'host-mg': { range: 220, play: (k, o, lp, tl) => { tone(520, 300, 0.04, 0.05 * k, 'square', o); noise(0.07 * tl, 1300 * lp, 0.32 * k, 'bandpass', o); } },
+  'host-rail': { range: 260, gain: 1.2, play: (k, o, lp, tl) => { tone(2400, 180, 0.32 * tl, 0.07 * k, 'sawtooth', o); noise(0.35 * tl, 2200 * lp, 0.5 * k, 'lowpass', o); tone(4200 * lp + 500, 4200 * lp + 500, 0.25 * tl, 0.02 * k, 'sine', o); } },
+  'host-rocket': { range: 240, play: (k, o, lp, tl) => { noise(0.45 * tl, 1200 * lp, 0.5 * k, 'lowpass', o); tone(140, 260, 0.4, 0.05 * k, 'sawtooth', o); } },
+  // Host bolt-throwers (the machines' own crossbow-like launchers): a hard metal clang.
+  'host-bolt': { range: 200, play: (k, o, lp) => { tone(620, 610, 0.12, 0.05 * k, 'square', o); noise(0.05, 2400 * lp, 0.24 * k, 'bandpass', o); } },
+};
 let uiLast = 0;
 
 /* Machine tells: one voice per machine kind (see TELLS in audiomath.js). g is the level after distance
@@ -277,6 +315,18 @@ export const sfx = {
     tone(heavy ? 150 : 210, heavy ? 85 : 130, heavy ? 0.16 : 0.1, 0.16 * k, 'triangle', o);
     noise(heavy ? 0.07 : 0.05, (heavy ? 1500 : 2200) * (pos ? 0.4 + 0.6 * s.lp : 1), 0.22 * k, 'bandpass', o);
     noise(0.03, 3800, 0.06 * k, 'highpass', o);
+  },
+  /* One voice per weapon (playtest, Dec 2026: "need sound to differentiate guns"). Before this every
+     crossbow shared one thrum and every machine gun one noise burst. Each voice has an attack (the
+     crack or clack), a body (the pitched part) and a tail; the Free Folk's crossbows are wood, gut and
+     iron (thrums and clacks), the Host's guns are synthetic and metallic (square waves, ringing bands),
+     so you hear friend from foe. id: a HUMAN_WEAPONS id, a merc kind, or a host-* id. pos as for shot(). */
+  weapon(id, pos) {
+    if (!ctx) return;
+    const v = WEAPON_VOICES[id] || WEAPON_VOICES.rifle;
+    const s = spatial(pos);
+    if (pos && (s.k <= 0 || s.d > (v.range || 160) || !shotVoice(s.k))) return;
+    v.play(s.k * (v.gain || 1), s.out || s.pan, pos ? 0.3 + 0.7 * s.lp : 1, pos ? 1 + Math.min(1.2, s.d / 60) : 1);
   },
   explosion(dist = 0) { const k = 1 / (1 + dist / 40); noise(1.6, 400, 1.2 * k); noise(0.4, 2000, 0.5 * k); },
   hit() { noise(0.06, 5000, 0.3, 'highpass'); },

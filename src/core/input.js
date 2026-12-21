@@ -1,5 +1,6 @@
 /* Unified keyboard / mouse / gamepad / touch input with separate human and drone control schemes. */
 import { readRadio } from '../bots/acro.js';
+import { padLook, PAD_LOOK } from './padLook.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const pick = (...vals) => vals.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0);
@@ -79,6 +80,8 @@ export class Input {
     this.lookX = 0; this.lookY = 0;
     this.sensitivity = 1;
     this.invertY = false;
+    // Right-stick look (src/core/padLook.js): speed multiplier, deadzone, curve, turn boost.
+    this.padLookOpts = { ...PAD_LOOK }; this.padSens = 1; this.padLookState = { t: 0 };
     this.scheme = 'human';
     this.pad = { lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0, a: false, buttons: [], connected: false };
     // Drone sticks from the pad, Mode 2 (src/bots/acro.js readRadio): 'auto' tells an RC radio
@@ -220,14 +223,24 @@ export class Input {
     if (gp) {
       const ax = gp.axes, B = gp.buttons;
       p.lx = dz(ax[0] || 0); p.ly = dz(ax[1] || 0); p.rx = dz(ax[2] || 0); p.ry = dz(ax[3] || 0);
+      p.rxRaw = ax[2] || 0; p.ryRaw = ax[3] || 0;
+      // How old the pad's newest report is when we read it (ms): Bluetooth delay shows up here.
+      if (gp.timestamp) p.age = Math.max(0, performance.now() - gp.timestamp);
       p.lt = B[6] ? B[6].value : 0; p.rt = B[7] ? B[7].value : 0;
       p.a = !!(B[0] && B[0].pressed);
       p.buttons = B.map((b, i) => (i === 6 || i === 7 ? b.value > 0.5 : b.pressed));
       if (p.buttons.some(Boolean) || Math.abs(p.lx) + Math.abs(p.ly) + Math.abs(p.rx) + Math.abs(p.ry) > 0.3) this.setDevice('pad');
       p.pad = gp;
       readRadio(gp, this.radio, this.radioProfile);
+      // An overlay is driving focus with the pad (src/ui/padNav.js): keep its buttons and stick for the
+      // overlay (navButtons, navLx/navLy) and give the game nothing, so A on a button never also jumps.
+      p.navButtons = p.buttons; p.navLx = ax[0] || 0; p.navLy = ax[1] || 0;
+      if (this.padMute) {
+        p.lx = p.ly = p.rx = p.ry = p.lt = p.rt = 0; p.rxRaw = p.ryRaw = 0; p.a = false; p.buttons = [];
+        const r = this.radio; r.throttle = r.throttleSigned = r.yaw = r.pitch = r.roll = 0;
+      }
     } else {
-      p.lx = p.ly = p.rx = p.ry = p.lt = p.rt = 0; p.a = false; p.buttons = [];
+      p.lx = p.ly = p.rx = p.ry = p.lt = p.rt = 0; p.a = false; p.buttons = []; p.navButtons = [];
       const r = this.radio; r.throttle = r.throttleSigned = r.yaw = r.pitch = r.roll = 0;
     }
     this.prev = this.now;
@@ -297,15 +310,16 @@ export class Input {
     const inv = this.invertY ? -1 : 1;
     const wheelPad = this.radial.open && this.radial.src === 'pad' ? 0 : 1; // the stick points at the wheel instead
     const dragK = 0.0062 * this.sensitivity; // radians per CSS pixel of a right-half drag
-    let lookX = this.lookX * mouseK + p.rx * padK * wheelPad + t.r.x * padK * 1.2 + t.dragX * dragK;
-    let lookY = (this.lookY * mouseK + p.ry * padK * wheelPad + t.r.y * padK + t.dragY * dragK) * inv;
+    const pl = p.connected && wheelPad ? padLook(p.rxRaw || 0, p.ryRaw || 0, dt, this.padLookState, { ...this.padLookOpts, speed: PAD_LOOK.speed * this.padSens }) : { x: 0, y: 0 };
+    let lookX = this.lookX * mouseK + pl.x + t.r.x * padK * 1.2 + t.dragX * dragK;
+    let lookY = (this.lookY * mouseK + pl.y + t.r.y * padK + t.dragY * dragK) * inv;
     this.lookX = 0; this.lookY = 0; t.dragX = 0; t.dragY = 0;
     if (!this.enabled) return { moveX: 0, moveY: 0, lookX: 0, lookY: 0 };
     const y = this.padHoldY(dt), padY = !!p.buttons?.[3] && !this.hackMode;
     return {
       moveX: clamp(pick(k('KeyD') - k('KeyA'), p.lx, t.l.x), -1, 1),
       moveY: clamp(pick(k('KeyW') - k('KeyS'), -p.ly, -t.l.y), -1, 1),
-      lookX, lookY,
+      lookX, lookY, padLook: !!(pl.x || pl.y),
       fire: this.held('fire'), firePressed: this.pressed('fire'), aim: this.held('aim') || this.aimToggle,
       grenade: this.pressed('grenade'), reload: this.pressed('reload'), reloadHeld: this.held('reload'), swap: (this.pressed('swap') && !padY) || y.tap,
       weapon1: this.pressed('weapon1'), weapon2: this.pressed('weapon2'), weapon3: this.pressed('weapon3'), weapon4: this.pressed('weapon4'), heal: this.pressed('heal') || y.hold,

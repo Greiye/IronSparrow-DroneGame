@@ -6,6 +6,7 @@ import './ui/accent.css';
 import './ui/fieldHud.css';
 import './ui/terminal.css';
 import './ui/menuIntro.css';
+import './ui/briefSide.css';
 import { mountAbout } from './ui/aboutView.js';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -14,7 +15,9 @@ import { CAM_RIG, SHADOW_ONLY_LAYER, freshRig, stepBlend, otsOffset, stepArm, bl
 import { Input } from './core/input.js';
 import { Feed, Thermal } from './core/effects.js';
 import { SLATE_SCREEN } from './game/viewmodel.js';
-import { initAudio, sfx, motorSound, silenceMotor, setListener, setUnderwater, setOcclusion, updateListener } from './core/audio.js';
+import { initAudio, sfx, motorSound, silenceMotor, setListener, setUnderwater, setOcclusion, updateListener, setVolume, setBackgroundMute } from './core/audio.js';
+import { initOptionInfo } from './ui/optionInfo.js';
+import { FirstRunGuide } from './ui/guide.js';
 import { wallsBetween } from './core/audiomath.js';
 import { stepNoiseR } from './game/stamina.js';
 import { createArena, rng } from './world/arena.js';
@@ -55,6 +58,7 @@ import { Shepherd } from './game/shepherd.js';
 import { Rites } from './game/rites.js';
 import { mountHubReturn } from './ui/hubReturn.js';
 import { mountMenu } from './ui/menuView.js';
+import { createPadNav } from './ui/padNav.js';
 import { Relics } from './game/relics.js';
 import { Loom } from './game/loom.js';
 import { Hints } from './ui/hints.js';
@@ -239,7 +243,7 @@ function updateDynamicResolution(dt) {
   // A phone that stays under 24 FPS on Medium for 20 s drops to Low once, and says so.
   const pp = perf();
   if (pp.preset === 'medium' && !settings.autoLowDone && matchMedia('(pointer: coarse)').matches && game.running && !game.paused) {
-    dynRes.slow = fpsAvg < 24 ? (dynRes.slow || 0) + dt : 0;
+    dynRes.slow = fpsAvg < Math.min(24, (fpsCap() || 60) * 0.8) ? (dynRes.slow || 0) + dt : 0;
     if (dynRes.slow > 20) {
       settings.autoLowDone = true; Object.assign(pp, perfPresets().low, { preset: 'low' }); settings.shadows = pp.shadows; settings.blur = pp.dof;
       writePerfUI(); applyPerf(); saveSettings(); hud.toast('Running slow: switched Graphics to Low (Settings → Graphics to change)', 3200);
@@ -248,8 +252,9 @@ function updateDynamicResolution(dt) {
   if (perf().scale !== 'auto') return;
   // Resizing reallocates the render targets (a stall of its own), so only change after the frame
   // rate has stayed low (or high) for a while, and never twice within a few seconds.
-  dynRes.low = fpsAvg < 45 ? dynRes.low + dt : 0;
-  dynRes.high = fpsAvg > 58 ? dynRes.high + dt : 0;
+  const cap = fpsCap() || 60; // a 30 FPS cap is not a sagging frame rate
+  dynRes.low = fpsAvg < Math.min(45, cap * 0.75) ? dynRes.low + dt : 0;
+  dynRes.high = fpsAvg > Math.min(58, cap * 0.95) ? dynRes.high + dt : 0;
   if ((dynRes.cool -= dt) > 0) return;
   let pr = dynRes.pr;
   if (dynRes.low > 1.5) pr = Math.max(BASE_PR * 0.45, pr - 0.2);
@@ -262,6 +267,7 @@ function updateDynamicResolution(dt) {
 }
 
 const input = new Input();
+const padNav = createPadNav();
 input.bindCanvas(canvas);
 input.bindStick($('#stick-l'), 'l');
 input.bindStick($('#stick-r'), 'r');
@@ -919,7 +925,7 @@ const game = {
 
   newMission() {
     if (game.net && !game.net.isHost) return;
-    const forced = game.side === 'machine' ? 'purge' : (game.mapIndex || 0) >= RUN_WARDS - 1 ? 'commander' : settings.mission && settings.mission !== 'random' ? settings.mission : null;
+    const forced = forcedMission();
     const cfg = generateMission(Math.floor(Math.random() * 1e9), forced);
     if (game.road && game.side !== 'machine') cfg.mods = [...game.road.mods]; // the road chosen at the postern sets the trials
     game.startMission(cfg);
@@ -1161,15 +1167,43 @@ function setHeat(on) {
 // Unset in normal play, so the ward stays random.
 function benchSeed() { const s = window.__wardSeed; return Number.isFinite(s) ? s : null; }
 
+// Which mission a ward must be, or null for random. The player's very first run opens on a
+// surveillance mission (Scrying Flight: fly the Sparrow over wardstones and bring it home), which teaches
+// the core loop before a firefight (playtest, Dec 2026). Kept once per device; the benchmark's fixed
+// seed and an explicit Mission choice are left alone.
+const FIRST_RUN = 'skydrone.firstRunDone';
+function forcedMission() {
+  if (game.side === 'machine') return 'purge';
+  if ((game.mapIndex || 0) >= RUN_WARDS - 1) return 'commander';
+  if (settings.mission && settings.mission !== 'random') return settings.mission;
+  if ((game.mapIndex || 0) === 0 && !game.net && benchSeed() == null && !store.get(FIRST_RUN)) {
+    store.set(FIRST_RUN, '1');
+    game.firstRun = true;
+    return 'recon';
+  }
+  return null;
+}
+
 // ---------- main loop ----------
-let acc = 0, last = performance.now(), fpsAvg = 60;
+let acc = 0, last = performance.now(), fpsAvg = 60, capNext = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  // FPS limit (Settings → Graphics): skip display frames until the next slot. 2 ms slack so a
+  // 60 cap on a 60 Hz screen never drops a frame to jitter.
+  const cap = fpsCap();
+  if (cap) {
+    const iv = 1000 / cap;
+    if (now < capNext - 2) return;
+    capNext = now - capNext > iv ? now + iv : capNext + iv;
+  }
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   fpsAvg += (1 / Math.max(dt, 1e-3) - fpsAvg) * 0.02;
   input.poll();
-  menuPad();
+  // Every overlay but the main menu (road map, stash, builder, loadout, maker, workbench, mission end,
+  // death) takes pad focus first; the main menu's own pad nav runs only when none is up.
+  input.padMute = input.pad.connected && padNav.update(input.pad.navButtons, input.pad.navLx, input.pad.navLy, now);
+  if (!input.padMute) menuPad();
   if (!game.running) return;
   if (!game.enemies) return; // between wards: the zone is torn down and the loading screen is up
   try { simStep(dt); } catch (e) { loopError('update', e); }
@@ -1196,7 +1230,13 @@ function frame(now) {
     if ((game.telT = (game.telT || 0) + telDt) > 1 / 30) {
       game.fps = fpsAvg; game.elapsed = (game.elapsed || 0) + game.telT;
       game.telemetry?.update(game.telT, settings.telemetry !== false && !(game.fieldHud && game.controlMode !== 'drone') && !game.paused && !game.loom?.active);
-      if (game.running) (game.hints ||= new Hints(game)).update(game.telT, settings.hints !== false && !game.paused && !game.intro && !game.coldOpen && !game.traveling);
+      const noteOn = settings.hints !== false && !game.paused && !game.intro && !game.coldOpen && !game.traveling;
+      // First-run guide (src/ui/guide.js): step by step through the first ward; field notes wait for it.
+      if (game.running && game.firstRun) {
+        (game.guide ||= new FirstRunGuide(game, input)).update(noteOn && game.human?.alive !== false);
+        if (game.guide.finished) { game.firstRun = false; game.guide.dispose(); game.guide = null; }
+      }
+      if (game.running) (game.hints ||= new Hints(game)).update(game.telT, noteOn && !game.firstRun);
       game.telT = 0;
     }
     game.telAt = telNow;
@@ -2323,8 +2363,14 @@ requestAnimationFrame(frame);
 
 // Gamepad on the menu: D-pad / left stick move, A selects, B backs out, LB / RB switch tabs (src/ui/menuView.js).
 // Start while a game runs is the input action "menu", handled in handleActions.
+let padYPrev = false;
 function menuPad() {
   if ($('#menu').hidden || !$('#builder').hidden || !$('#loadout').hidden || !input.pad.connected) return;
+  // Y opens the ⓘ of the focused option (B or any move closes it, through the menu's own handling).
+  const y = !!input.pad.buttons[3];
+  if (y && !padYPrev && optInfo?.padInfo()) { padYPrev = y; return; }
+  padYPrev = y;
+  if (optInfo?.open && input.pad.buttons.some(Boolean)) optInfo.close();
   menuUI?.pad(input.pad.buttons, input.pad.lx, input.pad.ly);
 }
 
@@ -2807,8 +2853,9 @@ async function startGame() {
     game._wrecks = null;
     const isAuthority = !game.net || game.net.isHost;
     game.scores.set(game.selfId, { name: game.pilotName, kills: game.scores.get(game.selfId)?.kills || 0 });
+    game.firstRun = false; game.guide?.dispose(); game.guide = null; // forcedMission sets it on the very first run
     if (isAuthority) {
-      const forced = game.side === 'machine' ? 'purge' : (game.mapIndex || 0) >= RUN_WARDS - 1 ? 'commander' : settings.mission && settings.mission !== 'random' ? settings.mission : null;
+      const forced = forcedMission();
       missionCfg = generateMission(benchSeed() != null ? benchSeed() * 7 + 1 : Math.floor(Math.random() * 1e9), forced);
     }
     game.runlog.begin(game, resume?.runId);
@@ -3510,6 +3557,45 @@ syncMenu();
 input.sensitivity = settings.sens || 1;
 input.invertY = !!settings.invert;
 input.radioProfile = settings.radio || 'auto';
+// Gamepad stick look (Settings → Game → Gamepad stick look; src/core/padLook.js).
+function padLookUI(read) {
+  const P = settings.padLook || (settings.padLook = {});
+  if (read) {
+    P.sens = +$('#opt-padsens').value; P.dz = +$('#opt-paddz').value; P.curve = $('#opt-padcurve').value;
+    P.boost = $('#opt-padboost').checked; P.lag = $('#opt-padlag').checked;
+  }
+  input.padSens = P.sens ?? 1;
+  Object.assign(input.padLookOpts, { deadzone: P.dz ?? 0.12, curve: P.curve || 'curved', boost: P.boost !== false });
+  $('#opt-padsens').value = input.padSens; $('#padsens-label').textContent = `${Math.round(input.padSens * 100)}%`;
+  $('#opt-paddz').value = input.padLookOpts.deadzone; $('#paddz-label').textContent = `${Math.round(input.padLookOpts.deadzone * 100)}%`;
+  $('#opt-padcurve').value = input.padLookOpts.curve; $('#opt-padboost').checked = input.padLookOpts.boost; $('#opt-padlag').checked = !!P.lag;
+  if (read) saveSettings();
+}
+['#opt-padsens', '#opt-paddz', '#opt-padcurve', '#opt-padboost', '#opt-padlag'].forEach((q) => $(q).addEventListener('change', () => padLookUI(true)));
+['#opt-padsens', '#opt-paddz'].forEach((q) => $(q).addEventListener('input', () => padLookUI(true)));
+padLookUI(false);
+
+// Options ⓘ (src/ui/optionInfo.js) and the Controls reference per device (Keyboard / Gamepad / Touch).
+const optInfo = initOptionInfo(document.querySelector('[data-screen="options"] .ms-body'));
+function showControls(dev) {
+  document.querySelectorAll('.ctl-tabs [data-ctl]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ctl === dev)));
+  document.querySelectorAll('table.ctl').forEach((t) => { t.hidden = t.dataset.ctl !== dev; });
+}
+document.querySelectorAll('.ctl-tabs [data-ctl]').forEach((b) => b.addEventListener('click', () => showControls(b.dataset.ctl)));
+$('#mt-controls').addEventListener('click', () => showControls(input.device === 'pad' ? 'pad' : input.device === 'touch' ? 'touch' : 'kbm'));
+showControls(input.device === 'touch' ? 'touch' : 'kbm');
+
+// Audio (Settings → Audio).
+function audioUI(read) {
+  if (read) { settings.vol = +$('#opt-vol').value; settings.muteBg = $('#opt-mutebg').checked; saveSettings(); }
+  const v = settings.vol ?? 1;
+  $('#opt-vol').value = v; $('#vol-label').textContent = `${Math.round(v * 100)}%`; $('#opt-mutebg').checked = settings.muteBg !== false;
+  setVolume(v);
+}
+['#opt-vol', '#opt-mutebg'].forEach((q) => $(q).addEventListener('change', () => audioUI(true)));
+$('#opt-vol').addEventListener('input', () => audioUI(true));
+document.addEventListener('visibilitychange', () => setBackgroundMute(document.hidden && settings.muteBg !== false));
+audioUI(false);
 loading('Loading physics…');
 initPhysics().then(() => loading(null)).catch((e) => { loading(null); msg('Physics failed to load: ' + e.message, true); });
 
@@ -3521,7 +3607,7 @@ game.takeDropById = (id) => { const d = game.drops.find((x) => x.id === id); if 
 game.showScoreboard = showScoreboard;
 
 // Dev/test hook.
-window.__game = game; window.__launch = () => launchDrone();
+window.__game = game; window.__launch = () => launchDrone(); window.__openGunsmith = () => openGunsmith(); window.__hud = hud;
 window.__fps = () => fpsAvg;
 window.__enemyTypes = Object.keys(ENEMY_TYPES);
 window.__renderer = renderer; window.__phys = phys; window.__input = input;
@@ -3543,6 +3629,7 @@ function writePerfUI() {
   $('#perf-shadowq').value = String(p.shadowQ); $('#perf-pixel').checked = p.pixel; $('#perf-detail').checked = p.detail; $('#perf-grow').checked = p.grow;
   $('#perf-grass').checked = p.grass; $('#perf-grassd').value = String(p.grassD); $('#perf-fx').checked = p.fx; $('#perf-fires').checked = p.fires;
   $('#perf-pip').checked = p.pip; $('#perf-fps').checked = !!p.fps;
+  $('#perf-fpscap').value = String(p.fpsCap || 0);
   $('#opt-shadows').checked = settings.shadows !== false; $('#opt-dof').checked = settings.blur === true;
   if (typeof refreshCostBars === 'function') refreshCostBars();
 }
@@ -3551,14 +3638,30 @@ function readPerf() {
   Object.assign(p, {
     scale: $('#perf-scale').value, dist: +$('#perf-dist').value, shadowQ: +$('#perf-shadowq').value, pixel: $('#perf-pixel').checked, detail: $('#perf-detail').checked,
     grow: $('#perf-grow').checked, grass: $('#perf-grass').checked, grassD: +$('#perf-grassd').value, fx: $('#perf-fx').checked, fires: $('#perf-fires').checked,
-    pip: $('#perf-pip').checked, fps: $('#perf-fps').checked,
+    pip: $('#perf-pip').checked, fps: $('#perf-fps').checked, fpsCap: +$('#perf-fpscap').value || 0,
   });
   p.shadows = settings.shadows = $('#opt-shadows').checked; p.dof = settings.blur = $('#opt-dof').checked;
+}
+// Render resolution: 'auto' (dynamic), a scale of the base pixel ratio ('0.5'…'1'), a target height
+// ('h540', 'h720', 'h1080': the drawing buffer is that many pixels tall, whatever the window) or 'native'
+// (every device pixel). Returns the pixel ratio to render at, or null for auto.
+function fixedPixelRatio(scale) {
+  if (scale === 'auto') return null;
+  if (scale === 'native') return devicePixelRatio || 1;
+  const m = /^h(\d+)$/.exec(scale);
+  if (m) return Math.max(0.25, Math.min(devicePixelRatio || 1, +m[1] / Math.max(1, innerHeight)));
+  return BASE_PR * (+scale || 1);
+}
+function fpsCap() { return +(settings.perf?.fpsCap) || 0; }
+function resLabel() {
+  const pr = renderer.getPixelRatio(), el = $('#res-label');
+  if (el) el.textContent = `${Math.round(innerWidth * pr)}×${Math.round(innerHeight * pr)}`;
 }
 function applyPerf() {
   const p = perf();
   renderer.shadowMap.enabled = settings.shadows !== false;
-  if (p.scale !== 'auto') { const pr = BASE_PR * +p.scale; if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { dynRes.pr = pr; renderer.setPixelRatio(pr); applySize(); } }
+  const fixed = fixedPixelRatio(p.scale);
+  if (fixed != null) { const pr = fixed; if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { dynRes.pr = pr; renderer.setPixelRatio(pr); applySize(); } }
   else if (dynRes.pr !== renderer.getPixelRatio()) { dynRes.pr = BASE_PR; renderer.setPixelRatio(BASE_PR); applySize(); }
   const real = game.world?.kind === 'google';
   camera.far = real ? { 300: 1500, 700: 3000 }[p.dist] || 6000 : p.dist; camera.updateProjectionMatrix();
@@ -3567,7 +3670,11 @@ function applyPerf() {
   renderer.shadowMap.needsUpdate = true;
   game.world?.setPerf?.({ pixel: p.pixel, detail: p.detail, overgrowth: p.grow, grass: p.grass, grassDensity: p.grassD, fireLights: p.fires, shadowSize: p.shadowQ, dist: p.dist, tileError: { 300: 32, 700: 18 }[p.dist] || 10 });
   $('#fps-chip').hidden = !p.fps;
+  capNext = 0;
+  resLabel();
 }
+// A target-height resolution follows the window: re-apply it on resize.
+addEventListener('resize', () => { if (/^h\d+$/.test(perf().scale)) applyPerf(); else resLabel(); });
 $('#perf-preset').addEventListener('change', () => {
   const k = $('#perf-preset').value;
   const P = perfPresets(); if (P[k]) { Object.assign(perf(), P[k], { preset: k }); settings.shadows = perf().shadows; settings.blur = perf().dof; } else perf().preset = 'custom';
@@ -3575,12 +3682,18 @@ $('#perf-preset').addEventListener('change', () => {
 });
 ['#perf-scale', '#perf-dist', '#perf-shadowq', '#perf-pixel', '#perf-detail', '#perf-grow', '#perf-grass', '#perf-grassd', '#perf-fx', '#perf-fires', '#perf-pip', '#opt-shadows', '#opt-dof']
   .forEach((q) => $(q).addEventListener('change', () => { readPerf(); perf().preset = 'custom'; $('#perf-preset').value = 'custom'; applyPerf(); saveSettings(); }));
-$('#perf-fps').addEventListener('change', () => { readPerf(); applyPerf(); saveSettings(); });
+['#perf-fps', '#perf-fpscap'].forEach((q) => $(q).addEventListener('change', () => { readPerf(); applyPerf(); saveSettings(); }));
 document.querySelectorAll('#settings-tabs button').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('#settings-tabs button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
   document.querySelectorAll('.stab').forEach((d) => { d.hidden = d.dataset.tab !== b.dataset.tab; });
 }));
-setInterval(() => { const el = $('#fps-chip'); if (!el.hidden) el.textContent = `${Math.round(fpsAvg)} FPS`; }, 500);
+// FPS chip; with "Show controller delay" it adds the pad's report age and the frame time, so a tester
+// can tell Bluetooth delay (pad ms high) from the game's own (frame ms high).
+setInterval(() => {
+  const el = $('#fps-chip'); if (el.hidden) return;
+  const lag = settings.padLook?.lag && input.pad.connected && Number.isFinite(input.pad.age) ? ` · pad ${Math.round(input.pad.age)} ms · frame ${Math.round(1000 / Math.max(1, fpsAvg))} ms` : '';
+  el.textContent = `${Math.round(fpsAvg)} FPS${lag}`;
+}, 500);
 writePerfUI(); applyPerf();
 // Cost bars beside each graphics option, plus a total; they follow every change in the pane.
 const readCtl = (id) => { const el = document.getElementById(id); if (!el) return undefined; if (el.type === 'checkbox') return el.checked; const v = el.value; return v !== '' && !Number.isNaN(+v) ? +v : v; };
@@ -3654,7 +3767,8 @@ setInterval(() => {
     set('sum-world', settings.world === 'google' ? world : `${world} · overgrowth ${$('#veg').value}%`);
     set('sum-machines', `${$('#enemy-count').value} · ${opt('#enemy-difficulty')} · ${opt('#enemy-behavior')}`);
     set('sum-mp', pressed('#mp-seg'));
-    set('sum-options', `${opt('#opt-hud')} HUD · ${opt('#flight-mode')} flight · ${opt('#perf-preset')} graphics`);
+    const short = (t) => t.replace(/\s*[(—].*$/, ''); // first word only, so the title line stays one line on phones
+    set('sum-options', `${opt('#opt-hud')} HUD · ${short(opt('#flight-mode'))} flight · ${short(opt('#perf-preset'))} graphics`);
     set('ms-ready', `${pressed('#mode-seg')} · ${mission} · ${world} · ${$('#enemy-count').value} machines · ${pressed('#mp-seg')}`);
   }
   menuUI = mountMenu({

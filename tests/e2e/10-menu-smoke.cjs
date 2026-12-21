@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PANES = { prep: ['operator', 'drone', 'mission', 'world', 'machines', 'mp'], options: ['settings', 'graphics', 'controls'], codex: ['wiki', 'slate'] };
+const PANES = { prep: ['operator', 'drone', 'mission', 'world', 'machines', 'mp'], options: ['settings', 'controls', 'display', 'graphics', 'audio'], codex: ['wiki', 'slate'] };
 
 module.exports = async (t) => {
   const shots = process.env.MENU_SHOTS;
@@ -35,7 +35,7 @@ module.exports = async (t) => {
   s = await ui();
   t.check(s.screen === 'options' && s.pane === 'settings', 'Enter opens Options on the Game tab', s);
   await page.keyboard.press('e'); await settle();
-  t.check((await ui()).pane === 'graphics', 'E switches to the next tab', await ui());
+  t.check((await ui()).pane === 'controls', 'E switches to the next tab', await ui());
   await page.keyboard.press('Escape'); await settle();
   t.check((await ui()).screen === 'title', 'Esc goes back to the title', await ui());
 
