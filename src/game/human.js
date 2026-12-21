@@ -67,7 +67,8 @@ function machete() {
 // The gun the body holds for each carried weapon (humanoid.js buildWeapon kinds), and where its muzzle is.
 const WORLD_GUN = { rifle: 'xb-repeater', pistol: 'xb-hand', shotgun: 'xb-fan', crossbow: 'crossbow' };
 const WORLD_MUZZLE_Z = { 'xb-repeater': -0.52, 'xb-hand': -0.28, 'xb-fan': -0.52, crossbow: -0.45, plasma: -0.55, shotgun: -0.65 };
-function worldGunKind(w, machine) {
+export const REMOTE_GUNS = new Set([...Object.values(WORLD_GUN), 'plasma', 'shotgun']); // what a peer may ask us to build
+export function worldGunKind(w, machine) {
   if (w === 'hack' || w === 'hammer' || !w) return null;
   if (machine) return w === 'shotgun' ? 'shotgun' : 'plasma';
   return WORLD_GUN[w] || (HUMAN_WEAPONS[w]?.vm === 'plasma' || HUMAN_WEAPONS[w]?.captured ? 'plasma' : 'xb-repeater');
@@ -1126,7 +1127,8 @@ export class RemoteHuman {
     this.anim = { phase: 0, move: 0, aim: 1 };
     this.side = 'human';
     this.model = buildHumanoid('kori');
-    this.model.hand.add(buildWeapon('xb-repeater'));
+    this.guns = {}; this.gunKind = null;
+    this.showGun('xb-repeater');
     addGear(this.model);
     this.feel = freshFeel(true); this._pvy = 0;
     game.scene.add(this.model.root);
@@ -1147,14 +1149,24 @@ export class RemoteHuman {
     const g = this.game, old = this.model;
     g.scene.remove(old.root); g.thermal.remove(old.root);
     this.model = buildHumanoid(side === 'machine' ? 'terminator' : 'kori');
-    this.model.hand.add(buildWeapon(side === 'machine' ? 'plasma' : 'xb-repeater'));
+    this.guns = {}; this.gunKind = null;
+    this.showGun(side === 'machine' ? 'plasma' : 'xb-repeater');
     if (side !== 'machine') addGear(this.model);
     this.feel = freshFeel(side !== 'machine');
     g.scene.add(this.model.root);
     g.thermal.add(this.model.root, side === 'machine' ? 0.5 : 0.9);
   }
+  // The gun in their hand: whatever they have selected (sent as a world-gun kind; '' = empty hands).
+  showGun(kind) {
+    if (kind === this.gunKind) return;
+    this.gunKind = kind;
+    if (kind && !this.guns[kind]) { this.guns[kind] = buildWeapon(kind); this.model.hand.add(this.guns[kind]); }
+    for (const [k, g] of Object.entries(this.guns)) g.visible = k === kind;
+  }
   push(h) {
     this.setSide(h[10] === 1 ? 'machine' : 'human');
+    // Older builds send no weapon: keep the side's default gun.
+    if (typeof h[11] === 'string' && (h[11] === '' || REMOTE_GUNS.has(h[11]))) this.showGun(h[11] || null);
     this.buffer.push({ t: performance.now(), p: new THREE.Vector3(h[0], h[1], h[2]), yaw: h[3], alive: !!h[4], pilot: !!h[5], stance: h[6] || 0, hasBot: !!h[7], lean: h[8] || 0, inCar: h[9] === 1 });
     if (this.buffer.length > 12) this.buffer.shift();
   }
