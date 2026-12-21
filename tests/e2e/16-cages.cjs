@@ -79,7 +79,36 @@ module.exports = async (t) => {
   t.check(freed1, 'the lock-box captive steps out on their own');
 
   const st = await page.evaluate(() => window.__game.mission.state().cg);
-  t.check(st[0] === -1 && st[1] === -1, 'opened cages are in the synced state', st);
+  t.check(st[0][0] === 1 && st[1][0] === 1, 'opened cages are in the synced state', st);
+
+  // Hung cage: bolts glance off the chain; a Sparrow's saw cuts it, the cage drops, then it can be pried.
+  const hoist = await page.evaluate(async () => {
+    const g = window.__game, W = g.wardCages, { Cage } = await import('/src/game/cages.js');
+    const h = g.human, V = h.pos.constructor;
+    const p = h.pos.clone().add(new V(6, 0, 0)); p.y = g.world.groundAt(p.x, p.z);
+    const c = new Cage(g, W.root, W.cages.length, p, 0, 'hoist');
+    c.owner = W; W.cages.push(c);
+    W.list.push({ cage: c, model: { root: new c.grp.constructor() }, pos: p, seen: true, freeAt: -1, npc: null, paid: true });
+    await new Promise((r) => setTimeout(r, 1500)); // let a physics step put the new colliders in the query tree
+    const before = { gate: c.gate().why, y: +(c.grp.position.y - p.y).toFixed(1) };
+    const o = c.chainPos.clone().add(new V(0, -6, 3));
+    g.combat.hitscan(o, c.chainPos.clone().sub(o).normalize(), 30, 50, null);
+    const afterBolt = c.chainHp;
+    const q = new c.grp.quaternion.constructor();
+    for (let k = 0; k < 20 && !c.cut; k++) g.combat.sawHit(c.chainPos.clone(), q, 140, 0.05, { forward: new V(0, 0, -1) });
+    const cut = c.cut;
+    for (let i = 0; i < 60 && !c.dropped; i++) await new Promise((r) => setTimeout(r, 100));
+    return { before, afterBolt, max: c.chainHp === 0 ? 'cut' : c.chainHp, cut, dropped: c.dropped, gate: c.gate().ok, y: +(c.grp.position.y - p.y).toFixed(2) };
+  });
+  t.log('hung cage', hoist);
+  t.check(hoist.before.gate === 'hoist' && hoist.before.y > 5, 'a hung cage starts high and locked out', hoist);
+  t.check(hoist.afterBolt === 60, 'bolts glance off the chain', hoist);
+  t.check(hoist.cut && hoist.dropped && hoist.y < 0.1, 'the saw cuts the chain and the cage drops to the street', hoist);
+  t.check(hoist.gate, 'once down, the hung cage can be pried', hoist);
+
+  const ward = await page.evaluate(() => ({ n: window.__game.wardCages.list.length }));
+  t.log('ward cages', ward);
+  t.check(ward.n >= 2, 'the ward placed at least one side-rescue cage of its own (plus the test one)', ward);
   t.noErrors(errors);
 };
 module.exports.timeout = 300;

@@ -9,6 +9,7 @@ import { R, phys, GROUPS, own, removeBody, raycast, rayDist, groups, GROUP } fro
 import { buildHumanoid, buildWeapon, poseHumanoid, addGear } from './humanoid.js';
 import { GAIT, STUMBLE, freshGait, gaitStep } from './gait.js';
 import { FEEL, freshFeel, setLoad, feelTick, feelLand, feelStep, feelHit, feelPose, feelRoll, feelGear, feelReset } from './bodyFeel.js';
+import { stepPose, pickPose } from './poses.js';
 import { AUTO_LEAN, freshAutoLean, autoLeanStep } from './autoLean.js';
 import { makeSpring, step as springStep } from '../core/spring.js';
 import { COMFORT_KG } from './loadout.js';
@@ -355,6 +356,7 @@ export class Human {
   nearLadder() {
     let top = null;
     for (const l of this.game.world.ladders || []) {
+      if (l.locked) continue; // the Host has grilled its foot (droneJobs.js LadderLocks)
       const dx = this.pos.x - l.base.x, dz = this.pos.z - l.base.z;
       if (dx * dx + dz * dz < 0.81 && this.pos.y > l.base.y - 0.4 && this.pos.y < l.top - 0.3) return { l, at: 'side' };
       if (Math.abs(this.pos.y - l.roof.y) < 0.5 && Math.hypot(this.pos.x - l.roof.x, this.pos.z - l.roof.z) < 1.5) top = { l, at: 'top' };
@@ -645,6 +647,14 @@ export class Human {
     this.workT = Math.max(0, (this.workT || 0) - dt);
     this.anim.work = Math.max(0, Math.min(1, (this.anim.work || 0) + (this.workT > 0 ? 6 : -6) * dt));
     this.anim.workPh = (this.anim.workPh || 0) + dt * 11;
+    // Move poses (poses.js): crawl, slide, vault, ladder, rope, jump/fall.
+    this.airT = this.grounded || this.climbing || this.mantle || this.rope ? 0 : (this.airT || 0) + dt;
+    const ps = stepPose(this._pose ||= { pose: null, k: 0 }, this.vehicle || this.anim.pilot ? null : pickPose({ stance: this.stance, slide: this.slideT > 0, mantle: !!this.mantle, climbing: !!this.climbing, rope: !!this.rope, airT: this.airT, vy: this.vy, swim: this.swimNow }), dt);
+    this.anim.pose = ps.pose; this.anim.poseK = ps.k;
+    this.anim.mantleT = this.mantle?.t || 0;
+    this.anim.climbPh = (this.pos.y / 0.45) * Math.PI;
+    this.anim.t = (this.anim.t || 0) + dt;
+    this.anim.rootX = this.stance === 'prone' ? -1.45 : 0;
     // Procedural feel on top of the pose: lean, bank, knees giving, gear sway (bodyFeel.js).
     const fk = this.stance === 'prone' ? 0 : (this.crouch ? FEEL.CROUCH_K : 1) * (1 - this.ads * (1 - FEEL.ADS_K));
     feelTick(this.feel, dt, this._mvx, this._mvz, this.yaw, this.gait, fk);
@@ -1187,6 +1197,8 @@ export class RemoteHuman {
     this.alive = last.alive;
     this.hasBot = last.hasBot;
     Object.assign(this.anim, { move: Math.min(1, sp / 2), run: sp > 6, pilot: last.pilot, crouch: last.stance === 1 });
+    // Their crawl (the only move pose the net state carries: prone is in the stance).
+    Object.assign(this.anim, { pose: last.stance === 2 ? 'prone' : null, poseK: last.stance === 2 ? 1 : 0, rootX: last.stance === 2 ? -1.45 : 0 });
     this.stance = ['stand', 'crouch', 'prone'][last.stance] || 'stand';
     this.anim.phase += dt * Math.min(sp, 7) * 3;
     // Their footfalls, placed where they are: a machine-side player clanks like an Ironclad.

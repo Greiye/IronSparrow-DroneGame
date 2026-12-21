@@ -547,7 +547,7 @@ export function createArena(ctx, opts = {}) {
         if (f.bid) g.setAttribute('bid', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(f.bid), 1));
       }
     });
-    for (let k = nL; k < ladders.length; k++) { const L = ladders[k]; L.base.applyMatrix4(f.mat); L.normal.transformDirection(f.mat); if (L.roof) L.roof.applyMatrix4(f.mat); }
+    for (let k = nL; k < ladders.length; k++) { const L = ladders[k]; L.base.applyMatrix4(f.mat); L.top += f.y; /* top is a height: the frame lifts it with the base */ L.normal.transformDirection(f.mat); if (L.roof) L.roof.applyMatrix4(f.mat); }
     for (let k = nB; k < blocks.length; k++) blocks[k] = obbRect(f, blocks[k].x0, blocks[k].z0, blocks[k].x1, blocks[k].z1);
     for (let k = nP; k < helipads.length; k++) helipads[k].applyMatrix4(f.mat);
     for (let k = nS; k < interiorSpots.length; k++) interiorSpots[k].applyMatrix4(f.mat);

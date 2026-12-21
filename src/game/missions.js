@@ -8,7 +8,7 @@ import { SOLDIER_MODELS } from './models.js';
 import { AURA_RADIUS } from './human.js';
 import { Survivor } from '../ai/npc.js';
 import { sfx } from '../core/audio.js';
-import { Cage, CAGE, CAGE_LINES, rollCageKind, damageLock, blastReachesLock } from './cages.js';
+import { Cage, CAGE, CAGE_LINES, CageOps, rollCageKind } from './cages.js';
 
 const SEAL_GLOW = new THREE.MeshStandardMaterial({ color: '#ffb347', emissive: '#ff8c1a', emissiveIntensity: 2.4 });
 const SEAL_DEAD = new THREE.MeshStandardMaterial({ color: '#3a3a3a', roughness: 0.9 });
@@ -24,7 +24,7 @@ export const MISSION_TYPES = {
   survive: { name: 'The Siege', icon: '⛨', brief: (p) => `Endure ${Math.round(p.time / 60)} minutes of rising assaults. Keep at least one Falconer standing.` },
   supply: { name: 'Provisioning', icon: '📦', brief: (p) => `Carry ${p.n} provision crates with your Sparrow and bring each into a Falconer's ward-circle.` },
   purge: { name: 'The Culling', icon: '⦻', side: 'machine', brief: (p) => `Cut down ${p.n} of the Free Folk. They regroup at their bastions; strike before they rearm.` },
-  rescue: { name: 'Deliverance', icon: '✚', brief: (p) => `Find ${p.n} caged smallfolk and free them. Pry a padlock by hand; a lock box up a mast needs a Sparrow.` },
+  rescue: { name: 'Deliverance', icon: '✚', brief: (p) => `Find ${p.n} caged smallfolk and free them. Pry a padlock by hand; a lock box up a mast or a cage hung on a chain needs a Sparrow.` },
 };
 export const TIMES = { day: 'Lauds', dusk: 'Vespers', night: 'Compline', fog: 'The Murk' };
 export const MODIFIERS = {
@@ -62,6 +62,7 @@ const GLOW = (c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emis
 const dist2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Mission {
+  get netKey() { return 'm'; }
   constructor(game, cfg, isHost) {
     this.game = game;
     this.cfg = cfg;
@@ -187,6 +188,8 @@ export class Mission {
         g.thermal.add(h.root, 0.95);
         const flare = new THREE.PointLight('#ff4d5e', 6, 12); flare.position.copy(pos).setY(pos.y + 0.5); this.root.add(flare);
         const cage = new Cage(g, this.root, i, pos, yaw, kind);
+        cage.owner = this; cage.captive = h.root;
+        h.root.position.y += cage.hang; // a hoist cage hangs with its captive in it
         const seal = kind === 'seal' ? this.makeSeal(pos) : null;
         cage.seal = seal;
         this.cages.push(cage);
@@ -352,28 +355,6 @@ export class Mission {
   }
 
   // ---------- cages ----------
-  // The unopened cage whose door is within reach of a Falconer at pos.
-  cageNear(pos) {
-    let best = null, bd = CAGE.REACH;
-    for (const c of this.cages || []) {
-      if (c.open || Math.abs(c.doorPos.y - pos.y) > 1.6) continue;
-      const d = dist2(c.doorPos, pos);
-      if (d < bd) { bd = d; best = c; }
-    }
-    return best;
-  }
-  // A Falconer prying a padlock (local progress; the host opens the door). Returns 0..1.
-  pryCage(c, dt) {
-    if (!c.gate().ok || c.pending) return c.pending ? 1 : 0;
-    const before = c.pry;
-    c.pry += dt;
-    if (Math.floor(before * 3) !== Math.floor(c.pry * 3)) { sfx.pry(); this.game.enemies?.noise?.(c.pos, 12); }
-    if (c.pry >= CAGE.PRY) {
-      if (this.isHost) this.openCage(c, 'player');
-      else { c.pending = true; this.game.net?.send({ t: 'cagep', i: c.i }); }
-    }
-    return Math.min(1, c.pry / CAGE.PRY);
-  }
   // Host: open a cage's door; its captive steps out after the swing.
   openCage(c, by) {
     if (c.open) return;
@@ -382,24 +363,8 @@ export class Mission {
     const s = this.survivors?.find((x) => x.cage === c);
     if (s) { s.freeAt = this.elapsed + 0.8; s.credit = by; }
   }
-  // Damage to a lock box (bolts, saw, ram, blast). Clients forward it to the host.
-  hitLock(c, d) {
-    if (!c || c.kind !== 'lockbox' || c.open || c.lockHp <= 0) return;
-    if (!this.isHost) { this.game.net?.send({ t: 'hitl', i: c.i, d: +d.toFixed(1) }); return; }
-    if (damageLock(c, d)) { c.lockDead(); this.game.hud?.toast('Lock box smashed: the cage door springs', 1600); this.openCage(c, 'player'); }
-  }
-  blastLocks(pos, radius, dmg) {
-    for (const c of this.cages || []) if (c.boxPos && c.lockHp > 0 && blastReachesLock(c.boxPos, pos, radius)) this.hitLock(c, dmg);
-  }
-  // A Sparrow's EMP close to a lock box shorts it open.
-  empLocks(pos, radius) {
-    for (const c of this.cages || []) {
-      if (!c.boxPos || c.lockHp <= 0 || c.boxPos.distanceTo(pos) > radius + CAGE.EMP_R) continue;
-      c.shortT = 1.2;
-      sfx.short();
-      this.hitLock(c, c.lockHp);
-    }
-  }
+  // Host: a hoist cage's chain is cut. Peers see it fall through state().cg.
+  dropCage(c) { c.snapChain(); }
 
   free(s) {
     if (s.npc) return;
@@ -423,7 +388,7 @@ export class Mission {
       } else if (c.state === 0) c.mesh.position.copy(c.home).setY(c.home.y + 0.25 + Math.sin(now * 2) * 0.05);
     }
     for (const seal of this.seals || []) if (!seal.broken) { seal.gem.rotation.y += dt * 1.6; seal.ring.rotation.z += dt * 0.7; seal.gem.position.y = Math.sin(now * 2) * 0.2; seal.pillar.visible = seal.seen; }
-    for (const c of this.cages || []) c.update(dt);
+    this.updateCages(dt);
     for (const s of this.survivors || []) {
       s.flare.intensity = s.freed ? 0 : 4 + Math.sin(now * 8) * 2;
       s.npc?.update(dt);
@@ -479,6 +444,8 @@ export class Mission {
       L.push(`Smallfolk freed: ${this.survivors.filter((s) => s.freed).length} / ${p.n}${hunt('survivors', 'smallfolk')}`);
       const lb = this.survivors.filter((s) => s.seen && !s.cage.open && s.cage.lockHp > 0).length;
       if (lb) L.push(`Lock boxes: ${lb} known — break each from above with a Sparrow`);
+      const hg = this.survivors.filter((s) => s.seen && !s.cage.open && s.cage.gate().why === 'hoist').length;
+      if (hg) L.push(`Hung cages: ${hg} known — saw or ram the chain with a Sparrow`);
     }
     return L;
   }
@@ -497,10 +464,7 @@ export class Mission {
     for (const seal of this.seals || []) if (!seal.broken && seal.seen) M.push({ pos: seal.pos.clone().setY(seal.pos.y + 1.5), label: seal.onRoof ? 'WARD-SEAL · ROOF' : 'WARD-SEAL · SKY', color: '#ff9f1c' });
     for (const s of this.survivors || []) {
       if (s.freed || !(s.seen || s.cage.pry > 0)) continue;
-      const c = s.cage, why = c.gate().why;
-      const label = why === 'lockbox' ? 'SMALLFOLK · LOCKED FROM ABOVE' : why === 'seal' ? 'SMALLFOLK · WARDED' : c.pry > 0 ? `FREEING ${Math.round(Math.min(1, c.pry / CAGE.PRY) * 100)}%` : 'SMALLFOLK · CAGED';
-      M.push({ pos: s.pos.clone().setY(s.pos.y + 2.6), label, color: Y });
-      if (why === 'lockbox') M.push({ pos: c.boxPos.clone().setY(c.boxPos.y + 1), label: 'LOCK BOX · SPARROW', color: '#ff4d5e' });
+      this.cageMarks(s.cage, M, Y);
     }
     return M;
   }
@@ -513,7 +477,7 @@ export class Mission {
       cr: this.crates?.map((c) => [c.state, c.carrier]), s: this.survivors?.map((s) => (s.freed ? -1 : +s.prog.toFixed(1))), sv: this.survivors?.map((s) => s.npc?.state() || 0),
       cp: this.commander ? this.commander.position.toArray().map((v) => Math.round(v)) : null,
       sl: this.seals?.map((x) => (x.broken ? 1 : 0)),
-      cg: this.cages?.map((c) => (c.open ? -1 : Math.round(c.lockHp))),
+      cg: this.cages?.map((c) => c.state()),
     };
   }
   applyState(s) {
@@ -526,12 +490,7 @@ export class Mission {
     s.sv?.forEach((st, i) => { if (st) this.survivors[i].npc?.applyState(st); });
     if (s.cp) this.cmdPos = new THREE.Vector3(...s.cp);
     s.sl?.forEach((b, i) => { if (b && this.seals?.[i]) this.breakSeal(this.seals[i]); });
-    s.cg?.forEach((v, i) => {
-      const c = this.cages?.[i];
-      if (!c) return;
-      if (v < 0 && !c.open) { if (c.kind === 'lockbox' && c.lockHp > 0) { c.lockHp = 0; c.lockDead(); } c.openDoor(); }
-      else if (v >= 0) c.lockHp = v;
-    });
+    s.cg?.forEach((v, i) => this.cages?.[i]?.applyState(v));
   }
 
   dispose() {
@@ -543,3 +502,5 @@ export class Mission {
     if (this.game.enemies) this.game.enemies.objective = null;
   }
 }
+
+Object.assign(Mission.prototype, CageOps);
