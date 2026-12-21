@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { wardFor } from '../../src/world/grid/ward.js';
-import { ANGLE_STEP, SEAM } from '../../src/world/grid/angled.js';
+import { ANGLE_STEP, SEAM, frame } from '../../src/world/grid/angled.js';
 import { T, TILE, isRoad } from '../../src/world/grid/constants.js';
 import { bakeGrid, wardSig } from '../../src/world/bake/bake.js';
 import { FramedDecks } from '../../src/ai/decks.js';
@@ -77,4 +77,21 @@ test('angled ward: bakes in world space, and the deck graph routes up a flight',
   assert.equal(d.layerAt({ x, y: n.y, z }), q.base + n.layer);
   const R = d.route({ x: x + 15, y: 0, z: z + 15 }, { x, y: n.y, z });
   assert.ok(R && R.some((p) => p.climb), 'a route that climbs');
+});
+
+test('overpasses join the deck graph: a walker on the street is routed up the ramp onto the deck', () => {
+  const F = frame(100, 50, -0.7), x0 = 37, len = 90, y = 8.9, wid = 9;
+  const o = { F, S: { kind: 'bridge', parts: [
+    { t: 'slab', x0, z0: -wid / 2 + 0.3, x1: x0 + len, z1: wid / 2 - 0.3, y },
+    { t: 'flight', x0: 0, z0: 0, x1: x0, z1: 0, y0: 0, y1: y, w: wid },
+    { t: 'flight', x0: x0 + len + 37, z0: 0, x1: x0 + len, z1: 0, y0: 0, y1: y, w: wid },
+  ] } };
+  const d = FramedDecks.forWorld({ ward: wards.get(1), overpasses: [o] });
+  const [mx, mz] = F.toWorld(x0 + len / 2, 0), [fx, fz] = F.toWorld(-5, 0);
+  const L = d.layerAt({ x: mx, y, z: mz });
+  assert.ok(L >= 0 && d.partOf(L).F === F, 'the deck is its own layer');
+  const R = d.route({ x: fx, y: 0, z: fz }, { x: mx, y, z: mz });
+  assert.ok(R && R.some((p) => p.climb && p.layer === L), 'climbs the ramp onto the deck');
+  const top = R.find((p) => p.climb), [lx, lz] = F.toLocal(top.x, top.z);
+  assert.ok(Math.abs(lz) < 0.01 && lx > x0 - 0.01 && lx < x0 + 2, 'the climb ends just onto the deck, at the near ramp');
 });
