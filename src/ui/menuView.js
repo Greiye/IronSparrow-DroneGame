@@ -99,6 +99,7 @@ export function mountMenu({ doc = document, state, actions = {}, remembered = {}
   for (const b of root.querySelectorAll('.ms-title [data-item]')) {
     const id = b.dataset.item;
     if (id === 'options' || id === 'codex') b.addEventListener('click', () => open(id));
+    else if (id === 'versions' || id === 'credits') b.addEventListener('click', () => open('about', id));
     else if (id === 'new') b.addEventListener('click', () => (actions.new ? actions.new() : open('prep')));
   }
   for (const s of screens) {

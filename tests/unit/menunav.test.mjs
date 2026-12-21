@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { SCREENS, screenOfPane, titleItems, defaultTitleItem, createNav, stepIndex, padCommand, PAD } from '../../src/ui/menuNav.js';
 
 const ids = (items) => items.map((i) => i.id);
-const ALL_PANES = ['operator', 'drone', 'mission', 'world', 'machines', 'mp', 'settings', 'graphics', 'controls', 'wiki', 'slate'];
+const ALL_PANES = ['operator', 'drone', 'mission', 'world', 'machines', 'mp', 'settings', 'graphics', 'controls', 'wiki', 'slate', 'versions', 'credits'];
 
 test('every one of the old menu sections lives on exactly one screen', () => {
   for (const p of ALL_PANES) assert.ok(screenOfPane(p), `${p} has no screen`);
@@ -15,21 +15,22 @@ test('every one of the old menu sections lives on exactly one screen', () => {
   assert.equal(screenOfPane('mission'), 'prep');
   assert.equal(screenOfPane('controls'), 'options');
   assert.equal(screenOfPane('slate'), 'codex');
+  assert.equal(screenOfPane('credits'), 'about');
 });
 
 test('title choices: first visit leads with New run', () => {
-  assert.deepEqual(ids(titleItems({})), ['new', 'options', 'codex']);
+  assert.deepEqual(ids(titleItems({})), ['new', 'options', 'codex', 'versions', 'credits']);
   assert.equal(defaultTitleItem({}), 'new');
 });
 
 test('title choices: a saved run leads with Continue, New run stays', () => {
-  assert.deepEqual(ids(titleItems({ hasRun: true })), ['continue', 'new', 'options', 'codex']);
+  assert.deepEqual(ids(titleItems({ hasRun: true })), ['continue', 'new', 'options', 'codex', 'versions', 'credits']);
   assert.equal(defaultTitleItem({ hasRun: true }), 'continue');
   assert.equal(titleItems({ hasRun: true }).filter((i) => i.primary).length, 1);
 });
 
-test('title choices: Back to Artheria only for hub arrivals, last', () => {
-  assert.deepEqual(ids(titleItems({ hub: true })), ['new', 'options', 'codex', 'hub']);
+test('title choices: Back to Artheria only for hub arrivals, Credits stays the bottom-most entry', () => {
+  assert.deepEqual(ids(titleItems({ hub: true })), ['new', 'options', 'codex', 'versions', 'hub', 'credits']);
   assert.ok(!ids(titleItems({ hub: true, running: true })).includes('hub'));
 });
 

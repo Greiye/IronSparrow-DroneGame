@@ -172,8 +172,10 @@
         <button type="button" class="ms-item" id="btn-new" data-item="new"><span class="ms-t">New run</span><small id="new-sub">Kit your Falconer and Sparrow, pick the ward, deploy</small></button>
         <button type="button" class="ms-item" id="btn-options" data-item="options"><span class="ms-t">Options</span><small id="sum-options"></small></button>
         <button type="button" class="ms-item" id="btn-codex" data-item="codex"><span class="ms-t">Codex</span><small>Lore of the Burgh, the scrying-slate, the prologue</small></button>
+        <button type="button" class="ms-item" id="btn-versions" data-item="versions"><span class="ms-t">Versions</span><small>What each update added, newest first</small></button>
         <button type="button" class="ms-item" id="btn-leave" data-item="leave" hidden><span class="ms-t">Leave run</span><small>Back to the title. A solo run stays saved to continue</small></button>
         <span id="hub-slot" class="ms-hub"></span>
+        <button type="button" class="ms-item" id="btn-credits" data-item="credits"><span class="ms-t">Credits</span><small>Who made Iron Sparrow, and who tested it</small></button>
       </nav>
       <footer class="ms-foot">
         <button id="btn-fs-menu" class="ms-chip" type="button">⛶ Full screen</button>
@@ -681,6 +683,27 @@
           </div>
       </div>
     </section>
+
+    <!-- Versions and credits (src/ui/changelog.js, rendered by src/ui/aboutView.js) -->
+    <section class="ms ms-screen panel" data-screen="about" aria-label="Versions and credits" hidden>
+        <header class="ms-head">
+          <button type="button" class="ms-back" aria-label="Back">‹ <span>Back</span> <kbd class="ms-key">Esc</kbd></button>
+          <div class="ms-heading"><small>Iron Sparrow</small><h2>Versions &amp; credits</h2></div>
+        </header>
+      <div class="ms-tabs ms-htabs" role="tablist" aria-label="Versions and credits">
+            <button type="button" class="ms-tab" role="tab" id="mt-versions" aria-controls="mp-versions" data-tab="versions" aria-selected="false" tabindex="-1"><span class="ms-tab-t">Versions</span></button>
+            <button type="button" class="ms-tab" role="tab" id="mt-credits" aria-controls="mp-credits" data-tab="credits" aria-selected="false" tabindex="-1"><span class="ms-tab-t">Credits</span></button>
+      </div>
+      <div class="ms-body ms-panes">
+          <div class="ms-pane" role="tabpanel" id="mp-versions" aria-labelledby="mt-versions" data-pane="versions" hidden>
+            <div class="wiki changelog"><p class="hint">Every update, newest first. Numbers link to the change on GitHub.</p><div id="cl-list"></div></div>
+          </div>
+          <div class="ms-pane" role="tabpanel" id="mp-credits" aria-labelledby="mt-credits" data-pane="credits" hidden>
+            <div class="credits"><h3>IRON <span>SPARROW</span></h3><p class="cr-sub">Sword of the Sky</p><div id="cr-list"></div></div>
+          </div>
+      </div>
+    </section>
+
 
     <p id="menu-msg" role="status"></p>
   </div>
