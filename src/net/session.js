@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { R, phys, GROUPS, own, removeBody } from '../core/physics.js';
 import { buildBotMesh } from '../bots/meshes.js';
 import { animateLoco } from '../bots/locomeshes.js';
+import { animateSparrow } from '../bots/sparrowAnim.js';
 import { RemoteHuman, worldGunKind } from '../game/human.js';
 import { sfx } from '../core/audio.js';
 import { BOLT_TRACER } from '../game/magazine.js';
@@ -48,6 +49,7 @@ class RemoteBot {
     this.mesh.group.visible = this.alive;
     this.mesh.group.position.copy(p);
     this.mesh.group.quaternion.copy(q);
+    if (this.mesh.rig) animateSparrow(this.mesh, { dt, level: last.lvl, alive: this.alive });
     this.body.setNextKinematicTranslation(this.alive ? p : { x: 0, y: -1000, z: 0 });
     this.body.setNextKinematicRotation(q);
     for (const pr of this.mesh.props) pr.rotation[this.mesh.spinAxis] += (this.alive ? 25 + 60 * last.lvl : 0) * dt;
