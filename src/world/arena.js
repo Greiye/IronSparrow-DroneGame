@@ -13,10 +13,11 @@ import { generateAngledWard, RING, frame as wardFrame } from './grid/angled.js';
 import { wardLayout } from './grid/ward.js';
 import { BUILDING_POOL } from './buildings/index.js';
 import { MAT_COL } from './gridward.js';
-import { bakeGrid, withPacks, wardSig, COLLIDER_TYPES } from './bake/bake.js';
+import { bakeGrid, withPacks, wardSig, COLLIDER_TYPES, VERTS_PER_BOX } from './bake/bake.js';
 import { buildOvergrowth } from './overgrowth.js';
 import { prefabVines } from './grid/vines.js';
-import { propGeo, propSize, paletteMaterial, kitGeo, kitSize, kitTexture } from '../game/models.js';
+import { LOD_LEAD, drawCount, lodSteps, midExtent, minPartSize, sizeClass, viewScale } from './lod.js';
+import { propGeo, farLampGeo, propSize, paletteMaterial, kitGeo, kitSize, kitTexture } from '../game/models.js';
 
 export function rng(seed) {
   return () => {
@@ -1570,13 +1571,18 @@ export function createArena(ctx, opts = {}) {
     // Visual boxes arrive merged per material and per 192 m tile; addMerged folds them in with the rest.
     const GRID_LIST = { concrete: concreteGeos, wood: woodGeos, metal: metalGeos, plaster: plasterGeos, roof: roofGeos };
     for (const [list, packs] of Object.entries(GB.packs)) for (const pk of packs) {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(pk.position, 3));
-      g.setAttribute('normal', new THREE.BufferAttribute(pk.normal, 3));
-      g.setAttribute('uv', new THREE.BufferAttribute(pk.uv, 2));
-      g.setAttribute('color', new THREE.BufferAttribute(pk.color, 3));
-      g.userData.uvDone = true;
-      (GRID_LIST[list] || concreteGeos).push(g);
+      // One geometry per size class (views into the pack's arrays), so addMerged can sort them for the LOD.
+      let from = 0;
+      for (const { size, end } of lodSteps(Array.from(pk.sizes, (s) => ({ size: s, count: VERTS_PER_BOX })))) {
+        const g = new THREE.BufferGeometry(), part = (a, n) => new THREE.BufferAttribute(a.subarray(from * n, end * n), n);
+        g.setAttribute('position', part(pk.position, 3));
+        g.setAttribute('normal', part(pk.normal, 3));
+        g.setAttribute('uv', part(pk.uv, 2));
+        g.setAttribute('color', part(pk.color, 3));
+        Object.assign(g.userData, { uvDone: true, bucket: pk.bucket, lodSize: size });
+        (GRID_LIST[list] || concreteGeos).push(g);
+        from = end;
+      }
     }
     // Colliders: 9 floats a box (x y z w h d yaw pitch type).
     const gq = new THREE.Quaternion(), ge = new THREE.Euler(0, 0, 0, 'YXZ'), CB = GB.colliders;
@@ -1681,7 +1687,23 @@ export function createArena(ctx, opts = {}) {
   });
   lampMesh.count = lampSpots.length;
   lampMesh.castShadow = true;
-  root.add(lampMesh);
+  lampMesh.computeBoundingSphere();
+  // Past a few dozen metres a lamp is three boxes (36 triangles for 136). The two instance lists are
+  // refilled as lamps change side; both keep the bounds of the whole set.
+  const farLamps = new THREE.InstancedMesh(farLampGeo(), paletteMaterial(), Math.max(1, lampSpots.length));
+  farLamps.count = 0; farLamps.castShadow = true; farLamps.boundingSphere = lampMesh.boundingSphere.clone();
+  root.add(farLamps);
+  const lampAll = lampMesh.instanceMatrix.array.slice(), lampFar = new Uint8Array(lampSpots.length);
+  const lampBoxes = lampSpots.map((L) => { const y = heightAt(L.x, L.z); return { min: { x: L.x, y, z: L.z }, max: { x: L.x, y: y + lampH, z: L.z } }; });
+  const LAMP_DETAIL = 0.05; // metres: how far the simple lamp's outline is off the model's
+  const updateLamps = (views) => {
+    let changed = false;
+    lampBoxes.forEach((b, i) => { const far = minPartSize(b, views) > LAMP_DETAIL ? 1 : 0; if (far !== lampFar[i]) { lampFar[i] = far; changed = true; } });
+    if (!changed) return;
+    const n = [0, 0], ims = [lampMesh, farLamps];
+    for (let i = 0; i < lampFar.length; i++) { const k = lampFar[i]; ims[k].instanceMatrix.array.set(lampAll.subarray(i * 16, i * 16 + 16), n[k]++ * 16); }
+    ims.forEach((im, k) => { im.count = n[k]; im.instanceMatrix.needsUpdate = true; });
+  };
 
   // Exits on every side: just an opening at the map edge between two large towers.
   const gates = [];
@@ -1897,6 +1919,12 @@ export function createArena(ctx, opts = {}) {
   // Static geometry is merged per material and per 192 m tile (128 m cost ~150 more draw calls for 6% fewer triangles), so off-screen parts of the city are culled.
   const TILE = 192;
   const cullMeshes = [...gridChunks]; // merged buckets + ground chunks distance-culled in update()
+  const partSize = (g) => {
+    if (g.userData.lodSize) return g.userData.lodSize;
+    g.computeBoundingBox();
+    const b = g.boundingBox;
+    return midExtent(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z);
+  };
   const addMerged = (geos, mat, shadow = true) => {
     if (!geos.length) return [];
     const buckets = new Map();
@@ -1906,13 +1934,16 @@ export function createArena(ctx, opts = {}) {
       if (!g.attributes.by) setBy(g, 0);
       if (!g.attributes.bid) g.setAttribute('bid', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
       g.computeBoundingSphere();
-      const key = `${Math.floor(g.boundingSphere.center.x / TILE)},${Math.floor(g.boundingSphere.center.z / TILE)}`;
+      const key = g.userData.bucket || `${Math.floor(g.boundingSphere.center.x / TILE)},${Math.floor(g.boundingSphere.center.z / TILE)}`;
       (buckets.get(key) || buckets.set(key, []).get(key)).push(g);
     }
     const out = [];
     for (const list of buckets.values()) {
-      const m = new THREE.Mesh(mergeGeometries(list), mat);
-      m.geometry.computeBoundingSphere();
+      // Largest parts first: far tiles draw only the front of the buffer (src/world/lod.js).
+      const parts = list.map((g) => ({ g, size: partSize(g), count: g.attributes.position.count })).sort((p, q) => sizeClass(q.size) - sizeClass(p.size));
+      const m = new THREE.Mesh(mergeGeometries(parts.map((p) => p.g)), mat);
+      m.geometry.computeBoundingSphere(); m.geometry.computeBoundingBox();
+      m.userData.lod = lodSteps(parts);
       m.userData.cullC = m.geometry.boundingSphere.center.clone();
       m.userData.cullR = m.geometry.boundingSphere.radius;
       cullMeshes.push(m);
@@ -2371,7 +2402,8 @@ export function createArena(ctx, opts = {}) {
   });
   const fireLights = Array.from({ length: 6 }, () => { const l = new THREE.PointLight('#ff8a3a', 0, 22, 1.6); root.add(l); return l; });
   let firesOn = false, fireT = 0, fireLightsOn = true;
-  let perfDist = 4000, cullT = 0, propTick = 0;
+  const cullAt = new THREE.Vector3(Infinity, 0, 0);
+  let perfDist = 4000, lodOn = true, cullT = 0, cullFov = 0, propTick = 0;
 
   // ---------- API ----------
   const TIMES = {
@@ -2437,6 +2469,7 @@ export function createArena(ctx, opts = {}) {
       if (o.detail !== undefined) for (const m of detailMeshes) { m.userData.perfVisible = o.detail; if (!o.detail) m.visible = false; }
       if (o.overgrowth !== undefined) for (const m of growMeshes) { m.userData.perfVisible = o.overgrowth; if (!o.overgrowth) m.visible = false; }
       if (o.dist !== undefined) perfDist = o.dist;
+      if (o.lod !== undefined && o.lod !== lodOn) { lodOn = o.lod; cullT = 0; }
       if (o.grass !== undefined) grass.visible = o.grass;
       if (o.grassDensity !== undefined && o.grassDensity !== grassFrac) { grassFrac = o.grassDensity; grassCenter = null; }
       if (o.fireLights !== undefined) { fireLightsOn = o.fireLights; if (!o.fireLights) fireLights.forEach((l) => { l.intensity = 0; }); }
@@ -2551,15 +2584,19 @@ export function createArena(ctx, opts = {}) {
       }
       return new THREE.Vector3(30, heightAt(30, 20), 20);
     },
-    update(dt, focus, camPos) {
+    // view: { fov, lines, eyes }: the main camera's field of view and pixel rows, and any other places the
+    // ward is being rendered from (machine feeds), for the LOD.
+    update(dt, focus, camPos, view = {}) {
       // Distance-cull merged city buckets / ground chunks beyond fog-effective range.
       // Day fog (0.0019) is ~99% opaque at 1,100 m, yet High renders to 4,000 m: in a huge
       // ward most of the 215 buckets + 484 ground chunks were vertex-processed invisibly.
       // Throttled to 4 Hz; a bucket shows if near camera OR focus (drone/PiP), with its
       // bounding radius as margin so nothing pops at the edge.
       cullT -= dt;
+      // A view switch, a teleport or a zoom does not wait for the next turn.
+      if (camPos && (camPos.distanceToSquared(cullAt) > LOD_LEAD * LOD_LEAD || Math.abs((view.fov || 75) - cullFov) > 5)) cullT = 0;
       if (cullT <= 0 && (camPos || focus)) {
-        cullT = 0.25;
+        cullT = 0.25; cullFov = view.fov || 75; if (camPos) cullAt.copy(camPos);
         const fogD = scene.fog?.density || 0;
         const viewR = fogD ? Math.min(Math.max(perfDist, 300), 2.3 / fogD) : perfDist;
         for (const m of cullMeshes) {
@@ -2567,6 +2604,15 @@ export function createArena(ctx, opts = {}) {
           const c = m.userData.cullC, lim = viewR + (m.userData.cullR || 0);
           m.visible = !!((camPos && Math.hypot(c.x - camPos.x, c.z - camPos.z) < lim) || (focus && Math.hypot(c.x - focus.x, c.z - focus.z) < lim));
         }
+        const scale = viewScale(view.fov || 75, view.lines), views = [];
+        if (lodOn) for (const pos of [camPos, focus, ...(view.eyes || [])]) if (pos) views.push({ pos, scale });
+        for (const m of cullMeshes) {
+          if (!m.visible || !m.userData.lod) continue;
+          const n = drawCount(m.userData.lod, minPartSize(m.geometry.boundingBox, views));
+          m.geometry.setDrawRange(0, n);
+          if (!n) m.visible = false; // nothing here shows from this far: skip the draw call too
+        }
+        updateLamps(views);
         // Fire sprites: one draw call each, hundreds at huge; only near ones burn on screen.
         if (firesOn) { const cp2 = camPos || focus; for (const f of fires) f.sprite.visible = Math.hypot(f.pos.x - cp2.x, f.pos.z - cp2.z) < 260; }
       }

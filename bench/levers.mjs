@@ -35,6 +35,7 @@ const VARIANTS = [
   ['base', 'High preset', {}],
   ['perf-dist', 'Draw distance Near (300 m)', { dist: 300 }],
   ['perf-dist-700', 'Draw distance Medium (700 m)', { dist: 700 }],
+  ['lod-off', 'Distant detail always full (no LOD)', { lod: false }],
   ['opt-shadows', 'Shadows off', { shadows: false }],
   ['perf-shadowq', 'Shadow quality low', { shadowQ: 1024 }],
   ['perf-pixel', 'Pixel-art textures off', { pixel: false }],

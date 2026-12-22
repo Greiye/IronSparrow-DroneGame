@@ -1,6 +1,7 @@
 /* Runtime side of tools/convert-models.mjs: decode the embedded, quantized model data into
    BufferGeometries, plus shared materials (soldier atlases with per-kit recolouring, palette atlas). */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import SOLDIER from '../assets/soldierModel.js';
 import TROOPER from '../assets/trooperModel.js';
 import PROPS from '../assets/propModels.js';
@@ -130,6 +131,17 @@ export function paletteMaterial() {
 const propGeos = {};
 export function propGeo(name) { return (propGeos[name] ||= decodeGeo(PROPS[name].g)); }
 export const propSize = (name) => PROPS[name].size;
+// The lamp post seen from afar: post, arm and lantern as boxes, in the model's own frame and colour.
+export function farLampGeo() {
+  const arm = Math.atan2(0.75, -1.1);
+  const g = mergeGeometries([
+    new THREE.BoxGeometry(0.13, 4.2, 0.13).translate(-0.45, 2.1, 0.63),
+    new THREE.BoxGeometry(0.1, 0.1, 1.33).rotateY(arm).translate(-0.07, 4.2, 0.08),
+    new THREE.BoxGeometry(0.24, 0.12, 0.34).rotateY(arm).translate(0.35, 4.09, -0.52),
+  ]);
+  const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.344, 0.024); // the palette swatch the model uses
+  return g;
+}
 
 // ---------- hand-made building kit (tools/cut-kit.py; one texture atlas) ----------
 const kitGeos = {};

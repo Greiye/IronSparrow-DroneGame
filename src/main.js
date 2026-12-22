@@ -1466,7 +1466,9 @@ function simStep(dt) {
       game.hangar.update(dt, game.atBench, inBase, game.controlMode !== 'drone');
     }
     game.combat.update(dt);
-    game.world.update(dt, game.getFocus(), camera.position);
+    lodView.fov = camera.fov; lodView.lines = renderer.domElement.height;
+    { const a = game.hackCam?.e, b = game.deck?.s?.e || game.deck?.aimE; lodView.eyes = a || b ? [a?.eye, b?.eye] : []; }
+    game.world.update(dt, game.getFocus(), camera.position, lodView);
     game.gates?.update(dt);
     if (game.director) {
       // Pacing: how hard the Falconer is being pushed decides when the next hunt wave may come.
@@ -2673,6 +2675,8 @@ function renderDroneCam(dt) {
   renderer.setViewport(0, 0, innerWidth, innerHeight);
 }
 
+// What world.update() needs to pick detail by distance: the main view, plus machine feeds rendered from elsewhere.
+const lodView = { fov: 75, lines: 1080, eyes: [] };
 function renderHackCam(dt) {
   const el = $('#hackcam');
   const hc = game.hackCam, e = hc?.e, h = game.human;
@@ -3668,7 +3672,7 @@ function applyPerf() {
   game.fxOn = p.fx; game.perfLow = p.preset === 'low';
   scene.environment = (p.preset === 'low' || p.preset === 'medium') ? null : envTex; // IBL fragment cost; hemi carries Low/Medium
   renderer.shadowMap.needsUpdate = true;
-  game.world?.setPerf?.({ pixel: p.pixel, detail: p.detail, overgrowth: p.grow, grass: p.grass, grassDensity: p.grassD, fireLights: p.fires, shadowSize: p.shadowQ, dist: p.dist, tileError: { 300: 32, 700: 18 }[p.dist] || 10 });
+  game.world?.setPerf?.({ pixel: p.pixel, detail: p.detail, overgrowth: p.grow, grass: p.grass, grassDensity: p.grassD, fireLights: p.fires, shadowSize: p.shadowQ, dist: p.dist, lod: p.lod !== false, tileError: { 300: 32, 700: 18 }[p.dist] || 10 });
   $('#fps-chip').hidden = !p.fps;
   capNext = 0;
   resLabel();

@@ -15,6 +15,7 @@
 import { groundChunks, structureBoxes, propBoxes, navLines, MAT_COL } from '../gridward.js';
 import { rng } from '../grid/rng.js';
 import { turnBoxes } from '../grid/angled.js';
+import { midExtent, sizeClass } from '../lod.js';
 
 // Bump when bakeGrid's output changes, so stale IndexedDB entries are ignored.
 export const BAKE_VERSION = 3; // 2: the city fills the whole ward (no park); 3: blockades
@@ -101,7 +102,8 @@ export function boxRows(boxes) {
 }
 
 /* Rows to merged geometry, per material list and per 192 m tile:
-   { concrete: [{ bucket, count, position, normal, uv, color }], ... }. */
+   { concrete: [{ bucket, count, position, normal, uv, color, sizes }], ... }. Boxes run from the
+   largest size class to the smallest, with each one's size in `sizes`, for the LOD (src/world/lod.js). */
 export function packBoxes(rows) {
   const groups = new Map();
   const n = rows.length / BOX_STRIDE;
@@ -113,12 +115,15 @@ export function packBoxes(rows) {
   const b = {};
   for (const [key, list] of groups) {
     const [mat, bucket] = key.split('|'), nv = list.length * VERTS_PER_BOX;
+    const sizeOf = (o) => midExtent(rows[o + 3], rows[o + 4], rows[o + 5]);
+    list.sort((p, q) => sizeClass(sizeOf(q)) - sizeClass(sizeOf(p)) || p - q);
+    const sizes = Float32Array.from(list, sizeOf);
     const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), C = new Float32Array(nv * 3);
     list.forEach((o, i) => {
       b.x = rows[o]; b.y = rows[o + 1]; b.z = rows[o + 2]; b.w = rows[o + 3]; b.h = rows[o + 4]; b.d = rows[o + 5]; b.yaw = rows[o + 6]; b.pitch = rows[o + 7];
       writeBox(b, P, N, U, C, i * VERTS_PER_BOX, [rows[o + 8], rows[o + 9], rows[o + 10]]);
     });
-    (packs[mat] ||= []).push({ bucket, count: nv, position: P, normal: N, uv: U, color: C });
+    (packs[mat] ||= []).push({ bucket, count: nv, position: P, normal: N, uv: U, color: C, sizes });
   }
   return packs;
 }
@@ -210,7 +215,7 @@ export function transferables(bake) {
   const add = (a) => { if (a && a.buffer && !out.includes(a.buffer)) out.push(a.buffer); };
   for (const c of bake.ground) { add(c.pos); add(c.col); add(c.paved); add(c.uv1); }
   add(bake.boxes);
-  for (const list of Object.values(bake.packs || {})) for (const p of list) { add(p.position); add(p.normal); add(p.uv); add(p.color); }
+  for (const list of Object.values(bake.packs || {})) for (const p of list) { add(p.position); add(p.normal); add(p.uv); add(p.color); add(p.sizes); }
   add(bake.colliders); add(bake.nav.block); add(bake.nav.open);
   return out;
 }
