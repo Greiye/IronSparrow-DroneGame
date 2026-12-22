@@ -59,6 +59,16 @@ function duct(r, mat, motor) {
 
 export function buildSparrowFrame(body, out, { heavy }) {
   const S = steel(heavy);
+  // Joints for sparrowAnim.js. hinge(x, y, z) is a pivot whose `.in` group keeps body coordinates, so
+  // parts are placed as if they were bolted straight to the body and still turn about the hinge.
+  const rig = out.rig = { wings: [], feathers: [], forks: [], fingers: [] };
+  const hinge = (x, y, z, parent = body) => {
+    const g = new THREE.Group(), inner = new THREE.Group();
+    g.position.set(x, y, z); inner.position.set(-x, -y, -z);
+    g.add(inner); parent.add(g); g.in = inner;
+    return g;
+  };
+  const neck = rig.head = hinge(0, 0.015, -0.33);
 
   // ---- fuselage: a lathed spindle, flattened into a bird's keel ----
   const prof = [[0, 0.5], [0.03, 0.46], [0.058, 0.38], [0.072, 0.25], [0.08, 0.12], [0.105, 0.0], [0.118, -0.09], [0.1, -0.2], [0.075, -0.32], [0.045, -0.4], [0, -0.43]];
@@ -72,16 +82,16 @@ export function buildSparrowFrame(body, out, { heavy }) {
   body.add(mesh(new THREE.BoxGeometry(0.035, 0.014, 0.44), joint(), 0, 0.052, -0.05));
   // Head: hooded skull and a dark beak.
   const head = mesh(new THREE.SphereGeometry(0.075, 14, 10), S, 0, 0.02, -0.4);
-  head.scale.set(1, 0.7, 1.25); body.add(head);
-  body.add(mesh(new THREE.ConeGeometry(0.035, 0.11, 10).rotateX(-Math.PI / 2), carbon(), 0, 0.012, -0.53));
-  for (const sx of [-1, 1]) body.add(mesh(new THREE.SphereGeometry(0.014, 8, 6), led('#ff2a2a'), sx * 0.045, 0.04, -0.45));
+  head.scale.set(1, 0.7, 1.25); neck.in.add(head);
+  neck.in.add(mesh(new THREE.ConeGeometry(0.035, 0.11, 10).rotateX(-Math.PI / 2), carbon(), 0, 0.012, -0.53));
+  for (const sx of [-1, 1]) neck.in.add(mesh(new THREE.SphereGeometry(0.014, 8, 6), led('#ff2a2a'), sx * 0.045, 0.04, -0.45));
   // Belly: eye camera, grippers, wiring.
   body.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 14), glass(), 0, -0.05, -0.2));
   body.add(mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.02, 12), glass(), 0, -0.05, 0.25));
   for (const sx of [-1, 1]) {
     const claw = new THREE.Group(); claw.position.set(sx * 0.055, -0.055, 0.02);
     claw.add(mesh(new THREE.BoxGeometry(0.02, 0.03, 0.1), joint()));
-    for (const k of [-1, 1]) { const f = mesh(new THREE.BoxGeometry(0.008, 0.008, 0.05), joint(), k * 0.012, -0.02, -0.06); f.rotation.x = 0.5; claw.add(f); }
+    for (const k of [-1, 1]) { const f = mesh(new THREE.BoxGeometry(0.008, 0.008, 0.05), joint(), k * 0.012, -0.02, -0.06); f.rotation.x = 0.5; claw.add(f); rig.fingers.push(f); }
     body.add(claw);
     body.add(mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.1, 6).rotateZ(Math.PI / 2), wire(), sx * 0.12, -0.01, 0.06));
   }
@@ -98,16 +108,20 @@ export function buildSparrowFrame(body, out, { heavy }) {
   for (const mirror of [false, true]) {
     const side = new THREE.Group();
     const sx = mirror ? 1 : -1;
+    // Shoulder: the wing, its big duct and the strut that carries them turn together.
+    const wingJ = hinge(sx * 0.08, 0, -0.18); wingJ.side = sx; rig.wings.push(wingJ);
     const w = plate(wing, 0.022, S, mirror); side.add(w);
-    const f = plate(feather, 0.016, S, mirror); f.position.y = -0.016; side.add(f);
+    const f = plate(feather, 0.016, S, mirror); f.position.y = -0.016;
+    const featherJ = hinge(sx * -ux(180), -0.016, uz(480), side); featherJ.side = sx; featherJ.in.add(f); rig.feathers.push(featherJ);
     const p = plate(panel, 0.006, carbon(), mirror); p.position.y = 0.016; side.add(p);
     side.rotation.z = sx * -0.14; // dihedral
-    body.add(side);
+    wingJ.in.add(side);
     body.add(plate(tailWing, 0.018, S, mirror, [[300, 745, 62]]));
-    const fork = plate(tailFork, 0.016, S, mirror); fork.position.y = 0.006; body.add(fork);
-    const forkPanel = plate([[420, 860], [380, 950], [400, 945], [432, 880]], 0.005, carbon(), mirror); forkPanel.position.y = 0.02; body.add(forkPanel);
+    const fork = plate(tailFork, 0.016, S, mirror); fork.position.y = 0.006;
+    const forkJ = hinge(sx * 0.02, 0, 0.3); forkJ.side = sx; forkJ.in.add(fork); rig.forks.push(forkJ);
+    const forkPanel = plate([[420, 860], [380, 950], [400, 945], [432, 880]], 0.005, carbon(), mirror); forkPanel.position.y = 0.02; forkJ.in.add(forkPanel);
     // Struts from the keel out to the ducts.
-    body.add(mesh(new THREE.BoxGeometry(0.16, 0.025, 0.04), joint(), sx * 0.13, 0, -0.18));
+    wingJ.in.add(mesh(new THREE.BoxGeometry(0.16, 0.025, 0.04), joint(), sx * 0.13, 0, -0.18));
     body.add(mesh(new THREE.BoxGeometry(0.14, 0.02, 0.03), joint(), sx * 0.16, -0.005, -0.02));
     body.add(mesh(new THREE.BoxGeometry(0.1, 0.02, 0.03), joint(), sx * 0.11, -0.005, 0.22));
   }
@@ -125,11 +139,13 @@ export function buildSparrowFrame(body, out, { heavy }) {
   for (const f of fans) {
     const { g, prop } = duct(f.r, S, f.motor);
     g.position.set(ux(f.x), f.y0, uz(f.y));
-    body.add(g);
+    // The two big ducts ride on the wings; the rest are bolted to the body.
+    const mount = f.motor < 2 ? rig.wings[ux(f.x) < 0 ? 0 : 1].in : body;
+    mount.add(g);
     out.props.push(prop);
     // Running lights on the duct lips: blue to port, red to starboard.
     const c = ux(f.x) < 0 ? '#3b82f6' : '#ff3b4a';
-    body.add(mesh(new THREE.SphereGeometry(0.011, 8, 6), led(c), ux(f.x) + (ux(f.x) < 0 ? f.r * 0.7 : -f.r * 0.7), f.y0 + 0.01, uz(f.y) + f.r * 0.75));
+    mount.add(mesh(new THREE.SphereGeometry(0.011, 8, 6), led(c), ux(f.x) + (ux(f.x) < 0 ? f.r * 0.7 : -f.r * 0.7), f.y0 + 0.01, uz(f.y) + f.r * 0.75));
   }
 
   return { half: new THREE.Vector3(0.48, 0.07, 0.5), top: 0.07, front: -0.47, bottom: -0.07 };

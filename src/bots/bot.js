@@ -4,6 +4,7 @@ import { R, phys, GROUPS, own, disown, removeBody, v3, quat, raycast } from '../
 import { resolve, computeStats, motorPower, RHO_AIR, G, AIR_TYPES } from './parts.js';
 import { Rider, Avian } from './locos.js';
 import { animateLoco } from './locomeshes.js';
+import { animateSparrow } from './sparrowAnim.js';
 import { buildBotMesh } from './meshes.js';
 import { createTool } from './tools.js';
 import { sfx } from '../core/audio.js';
@@ -625,6 +626,7 @@ export class Bot {
     const lvl = this.alive && this.powered ? (this.loco.level ?? 0.5) : 0;
     const spin = (this.alive && this.powered ? 25 + 60 * lvl : 0) * dt;
     for (const p of this.mesh.props) p.rotation[this.mesh.spinAxis] += spin;
+    if (this.mesh.rig) animateSparrow(this.mesh, { dt, level: lvl, alive: this.alive && this.powered, agl: this.agl });
     if (this.loco.visual) this.loco.visual();
     if (this.mesh.legs) animateLoco(this.mesh, { dt, speed: this.loco.speed ?? this.preVel.length(), signedSpeed: this.loco.signed ?? 0, turn: this.loco.turn ?? 0, level: this.loco.level ?? 0, air: this.air || !this.loco.grounded, sting: this.loco.sting || 0, compress: this.loco.compress || 0 });
     this.transformT = Math.max(0, this.transformT - dt);

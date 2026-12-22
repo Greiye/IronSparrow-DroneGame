@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { SLOTS, PARTS, computeStats, newDesignId, part, loadDesigns } from '../bots/parts.js';
 import { buildBotMesh } from '../bots/meshes.js';
+import { animateSparrow } from '../bots/sparrowAnim.js';
 
 const KEY = 'skydrone.designs';
 const store = {
@@ -313,6 +314,7 @@ export class Builder {
     this.camera.position.set(Math.sin(this.turn) * Math.cos(this.pitch) * r, Math.sin(this.pitch) * r, Math.cos(this.turn) * Math.cos(this.pitch) * r);
     this.camera.lookAt(0, 0, 0);
     for (const p of this.mesh.props) p.rotation[this.mesh.spinAxis] += 0.05;
+    if (this.mesh.rig) animateSparrow(this.mesh, { dt: 1 / 60, level: 0.3, alive: true });
     this.renderer.render(this.scene, this.camera);
     this.mesh.group.updateMatrixWorld(true);
     this.layoutCallouts(w, h);
