@@ -2,7 +2,7 @@
    kamikaze FPV drones. The host runs the AI; other peers show interpolated proxies. */
 import * as THREE from 'three';
 import { R, phys, GROUPS, GROUP, groups, own, removeBody, raycast } from '../core/physics.js';
-import { buildHumanoid, buildWeapon, poseHumanoid, HEAT } from '../game/humanoid.js';
+import { buildHumanoid, buildWeapon, poseHumanoid, idleScan, HEAT } from '../game/humanoid.js';
 import { FEEL, freshFeel, feelTick, feelPose, feelRoll, feelReset } from '../game/bodyFeel.js';
 import { EnemyFire } from './fire.js';
 import { sfx } from '../core/audio.js';
@@ -1292,6 +1292,9 @@ class Enemy {
     a.run = false; // machines don't run: a faster stride, same gait
     a.phase += dt * Math.min(speed, 8) * (a.run ? 2.2 : 3.4);
     a.swing = Math.max(0, a.swing - dt * 4);
+    // Standing guard, the head sweeps for targets; it eases back to the front to walk or shoot.
+    this.scanT = (this.scanT || 0) + dt;
+    a.look = (a.look || 0) + (idleScan(this.scanT, this.id, a) - (a.look || 0)) * Math.min(1, dt * 6);
     // Footfalls you can place: a Siegebreaker's thud carries, a Fetch's step barely does.
     const n = stepIndex(a.phase);
     if (n !== this.stepN) {
