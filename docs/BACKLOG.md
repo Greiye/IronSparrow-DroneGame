@@ -217,7 +217,10 @@ Lore in [LORE.md](LORE.md): "When a Falconer falls", "Eyrie stops on the road", 
      sets and posts a before/after table on the PR. An AI reviewer reads the images and the bundles with the diff.
    - Order: (1) photo + bundle + `t.shot`; (2) play-shots workflow; (3) rolling clips + share; (4) game-time clips
      in CI; (5) the same bundle format in the engine edition (item 7).
-   - Open: key binding; HUD in photos on or off by default; clip length.
+   - Decided: **P** on keyboard; **hold View 0.6 s** on the pad (a tap still flies or parks the Sparrow); a camera
+     button in the pause menu on phones. When clips are on, the same input also saves the clip. Photos are
+     **clean by default** (world + footer); a setting adds the HUD. Clips **default to 15 s**, with a setting for
+     10 / 15 / 30.
 7. **Two editions: browser (Three.js) and engine (Godot 4, GDScript).** There is no export path: it is a rewrite
    (about 30k lines of JS; only about 6.4k have no tie to three, Rapier or the DOM). First, name the limit being hit:
    phone GPU, main thread (move the sim to workers), memory and load, maintainability (`main.js` is 3.5k lines), or
