@@ -794,7 +794,7 @@ html body.hud-min #hud #bird-orders.hot { border-left-color: #ff4d5e; }
 .pf-who i { color: var(--accent); font-style: italic; }
 .pf-who small { display: block; color: var(--muted); font-size: .78rem; letter-spacing: .04em; }
 .pf-tag { display: inline-block; margin-left: 4px; padding: 1px 6px; border: 1px solid #c9a227; border-radius: 4px; color: #e7c65a; font-size: .72rem; }
-#pf-hint.err { color: #ff8a6b; }
+#pf-hint.err, #lore-hint.err { color: #ff8a6b; }
 .builder.maker { display: flex; flex-direction: column; }
 .maker .mk-host { flex: 1; min-height: 0; overflow: auto; padding: 12px 16px; }
 .maker .mk-host label { text-transform: none; letter-spacing: 0; }

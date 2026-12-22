@@ -60,6 +60,7 @@ import { mountHubReturn } from './ui/hubReturn.js';
 import { mountMenu } from './ui/menuView.js';
 import { createPadNav } from './ui/padNav.js';
 import { Relics } from './game/relics.js';
+import { mountLoreShelf } from './ui/loreShelf.js';
 import { Loom } from './game/loom.js';
 import { Hints } from './ui/hints.js';
 import { pickRoad, roadById } from './game/roads.js';
@@ -3357,6 +3358,7 @@ try {
 } catch { /* storage blocked */ }
 $('#btn-prologue')?.addEventListener('click', () => showPrologue());
 mountHubReturn();   // Mike 2026-12-16: "Back to Artheria" when the hub's game portal sent us here
+mountLoreShelf();   // Codex > Shared lore: lore file export and import (src/ui/loreShelf.js)
 // The prologue plays once, the first time the menu comes up.
 {
   const w = setInterval(() => {
