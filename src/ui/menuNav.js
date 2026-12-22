@@ -1,7 +1,7 @@
 // Main menu structure and navigation, kept free of the DOM so it can be unit tested.
 // Mike 2026-12-16: the old menu "feels outdated now and doesn't seem to flow well". The flat list of
 // eleven sections becomes a title screen with a few big choices, and three focused screens behind it:
-//   Title    Continue / New run / Options / Codex / Back to Artheria   (paused: Resume / Options / Codex / Leave)
+//   Title    Continue / New run / Options / Codex / Test a building / Back to Artheria   (paused: Resume / Options / Codex / Leave)
 //   Prepare  Falconer · Sparrow · Mission · World · Machines · Co-op, then Deploy
 //   Options  Game · Controls · Display · Graphics · Audio
 //   Codex    Codex · Scrying-slate (and the Prologue)
@@ -74,6 +74,7 @@ export function titleItems({ running = false, hasRun = false, hub = false, intro
   if (hasRun) items.push({ id: 'continue', label: 'Continue', primary: true });
   items.push({ id: 'new', label: 'New run', primary: !hasRun });
   items.push({ id: 'options', label: 'Options' }, { id: 'codex', label: 'Codex' });
+  items.push({ id: 'building', label: 'Test a building' });
   items.push({ id: 'versions', label: 'Versions' });
   if (hub) items.push({ id: 'hub', label: 'Back to Artheria' });
   items.push({ id: 'credits', label: 'Credits' }); // Mike: credits are the bottom-most entry

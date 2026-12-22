@@ -8,7 +8,8 @@
        "front": "-z",                            // the side with the door, faces the street ("-z" "+z" "-x" "+x")
        "weight": 1,                              // relative pick chance in its pool
        "vines": 1,                               // how overgrown (0 none, 1 normal, 2 heavy; omit: 1), see grid/vines.js
-       "world": { ...BuildWorld.serialize({ terrain: false }) }   // format "build-world", version 3
+       "world": { ...BuildWorld.serialize({ terrain: false }) },  // format "build-world", version 3
+       "fittings": { colors, parts, solids }     // optional: furniture baked to primitives, see parseFittings
      }
    A bare BuildWorld save ({ format: "build-world", ... }) also loads, as front "-z", any district.
 
@@ -43,6 +44,34 @@ function mergeCells(cells) {
     out.push([x, y, z, nx, ny, nz]);
   }
   return out;
+}
+
+/* Furniture, baked by the BuildingModule into coloured primitives (its adapters/three/bakeFittings.js):
+     parts  [shape, colour index, glow 0|1, x, y, z, qx, qy, qz, qw, ...dims]   b box w,h,d; c cylinder
+            rTop,rBottom,h; s sphere r; t torus R,tube
+     solids [x, y, z, w, h, d, yaw]   boxes to bump into
+   Moved into the prefab's frame by `place` (x, z) -> [x, z], the ground offset and the turn `a` about y.
+   Malformed rows are dropped, so a hand-edited file can't break the ward. */
+const FIT_DIMS = { b: 3, c: 3, s: 1, t: 2 }, MAX_FITTINGS = 6000;
+function parseFittings(f, place, y0, a) {
+  const colors = Array.isArray(f?.colors) ? f.colors : [], num = (v) => v.every(Number.isFinite);
+  const ay = Math.sin(a / 2), aw = Math.cos(a / 2), parts = [], solids = [];
+  for (const row of (Array.isArray(f?.parts) ? f.parts : []).slice(0, MAX_FITTINGS)) {
+    if (!Array.isArray(row)) continue;
+    const [shape, ci, glow, x, y, z, qx, qy, qz, qw, ...dims] = row;
+    if (!Object.hasOwn(FIT_DIMS, shape) || dims.length !== FIT_DIMS[shape] || !num([x, y, z, qx, qy, qz, qw, ...dims]) || dims.some((d) => d < 0 || d > 50)) continue;
+    const [px, pz] = place(x, z);
+    parts.push({
+      shape, dims, glow: !!glow, color: /^#[0-9a-f]{6}$/i.test(colors[ci]) ? colors[ci] : '#888888', x: px, y: y - y0, z: pz,
+      q: [aw * qx + ay * qz, aw * qy + ay * qw, aw * qz - ay * qx, aw * qw - ay * qy], // the turn, then the part's own rotation
+    });
+  }
+  for (const row of (Array.isArray(f?.solids) ? f.solids : []).slice(0, MAX_FITTINGS)) {
+    if (!Array.isArray(row) || row.length !== 7 || !num(row) || row.slice(3, 6).some((d) => !(d > 0 && d < 50))) continue;
+    const [px, pz] = place(row[0], row[2]);
+    solids.push({ x: px, y: row[1] - y0, z: pz, w: row[3], h: row[4], d: row[5], yaw: row[6] + a });
+  }
+  return { parts, solids };
 }
 
 export function parseBuildingFile(json, { id = null } = {}) {
@@ -103,6 +132,7 @@ export function parseBuildingFile(json, { id = null } = {}) {
   const markers = (world.markers || []).map((m) => { const [x, z] = rot(m.x - ox, m.z - oz); return { ...m, x, z, y: (m.y ?? 0) - Y0 }; });
   const sw = fy % Math.PI ? Z1 - Z0 : X1 - X0, sd = fy % Math.PI ? X1 - X0 : Z1 - Z0;
   const height = Y1 - Y0;
+  const fittings = wrapped && file.fittings ? parseFittings(file.fittings, (x, z) => rot(x - ox, z - oz), Y0, -fy) : null;
   return {
     id: id ?? (wrapped && file.name) ?? 'building',
     name: (wrapped && file.name) || id || 'building',
@@ -112,7 +142,7 @@ export function parseBuildingFile(json, { id = null } = {}) {
     w: sw, d: sd, h: height,
     tw: Math.max(1, Math.ceil((sw + 0.85) / TILE)), td: Math.max(1, Math.ceil((sd + 0.85) / TILE)), // tiles, keeping most of the 0.5 m inset each side
     floors: Math.max(1, Math.round((height - 1) / 3)), // 3 m storeys, less a parapet
-    boxes, markers,
+    boxes, markers, ...(fittings ? { fittings } : {}),
     counts: { cells: world.cells?.length || 0, walls: world.walls?.length || 0, pieces: world.pieces?.length || 0, decor: world.decor?.length || 0 },
   };
 }

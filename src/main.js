@@ -23,6 +23,7 @@ import { stepNoiseR } from './game/stamina.js';
 import { createArena, rng } from './world/arena.js';
 import { snapSpan, spanAreaScale, wardSpan } from './world/grid/ward.js';
 import { mountCostBars, fmtSpan } from './ui/perfCost.js';
+import { readBuilding, findTestWard, receiveFromOpener, TEST_WARD } from './game/testBuilding.js';
 import { prebake, takeBake, hasBake } from './world/bake/prebake.js';
 import { PLACES } from './world/places.js'; // google.js (3d-tiles) loads on demand, only for Real world
 import { Mercs } from './game/mercs.js';
@@ -962,7 +963,7 @@ function goggles(mode) {
 function spawnHuman(intro = false) {
   $('#dead').hidden = true;
   game.human?.dispose();
-  let sp = game.world.humanSpawn(Math.floor(Math.random() * 4));
+  let sp = (game.testing && game.world.showcaseSpawn()) || game.world.humanSpawn(Math.floor(Math.random() * 4));
   const fd = game.side === 'machine' && game.warfront?.factoryDoor;
   if (fd) { const p = fd.clone().add(new THREE.Vector3((Math.random() - 0.5) * 6, 0, 2 + Math.random() * 3)); p.y = game.world.groundAt(p.x, p.z) + 0.1; sp = { pos: p, yaw: Math.atan2(game.world.home.x - p.x, game.world.home.z - p.z) + Math.PI }; intro = false; }
   game.human = new Human(game, sp.pos, sp.yaw);
@@ -1377,7 +1378,7 @@ function physicsFault(e) {
   try { sessionStorage.setItem('skydrone.physfault', JSON.stringify(fault)); } catch { /* ignore */ }
   console.error(`[physics] world poisoned, reloading: ${fault.msg}\n${fault.stack}`);
   try { if (game.running && !game.net) saveRun(); } catch { /* best effort */ }
-  try { sessionStorage.setItem('skydrone.autoresume', game.running && !game.net && loadRun(true) ? '1' : '0'); } catch { /* ignore */ }
+  try { sessionStorage.setItem('skydrone.autoresume', game.running && !game.testing && !game.net && loadRun(true) ? '1' : '0'); } catch { /* ignore */ }
   try { loading('The physics engine faulted — rebuilding the ward…'); } catch { /* ignore */ }
   setTimeout(() => location.reload(), 600);
 }
@@ -1930,7 +1931,7 @@ const EXIT_TIME = 90;  // seconds the postern stays open before the hunt begins
 // entered, cleared when the run ends. Standing, loadout and Counter-Hexes already live in settings.
 const RUN_KEY = 'skydrone.run';
 function saveRun() {
-  if (game.net || game.side === 'machine' || game.world?.kind === 'google' || game.runOver) return;
+  if (game.testing || game.net || game.side === 'machine' || game.world?.kind === 'google' || game.runOver) return;
   const st = { ...game.stats, start: performance.now() - game.stats.start }; // elapsed ms, rebased on resume
   try { localStorage.setItem(RUN_KEY, JSON.stringify({ v: 1, ward: game.mapIndex || 0, money: game.money, stats: st, bb: game.bb, road: game.road?.id || null, pack: currentPack(), runId: game.runlog.run?.id || null, mode: game.mode, size: game.wardMode?.key || normalizeWardSize(settings.citySize), route: game.route || null, at: Date.now() })); } catch { /* storage full / private mode: no save */ }
   syncContinue();
@@ -1961,7 +1962,7 @@ function putOnPack(h, entering) {
   game.pack = {}; game.packReady = false;
   if (h.machine || isEmpty(pack)) return;
   const left = applyPack(h, pack, packCtx(h));
-  if (!isEmpty(left)) deposit(left);
+  if (!isEmpty(left) && !game.testing) deposit(left);
   const carried = describePack(addPack({}, Object.fromEntries(Object.entries(pack).map(([id, n]) => [id, n - (left[id] || 0)]))));
   if (carried) setTimeout(() => hud.toast(`${entering ? 'Your pack comes with you' : 'Your pack is still on you'}: ${carried}${isEmpty(left) ? '' : ' (the rest went to the stash)'}`, 3000), entering ? 3000 : 400);
 }
@@ -2064,8 +2065,8 @@ async function buildZone(cfg) {
   } else {
     await step('Raising the ward · streets, halls, water');
     const bc = arenaBakeCfg(cfg);
-    const pb = hasBake(bc) ? await takeBake(bc) : null; // baked ahead in a worker, else the arena bakes it here
-    game.world = createArena(game, { seed: cfg.seed, size: cfg.size, span: snapSpan(cfg.span), layout: cfg.layout || 'organic', vegetation: cfg.vegetation, entry: cfg.entry, interiors: cfg.interiors ?? INTERIORS, lite: bc.lite, bake: pb?.bake, bakeSource: pb && `${pb.source}, ${Math.round(pb.ms)} ms` });
+    const pb = !cfg.showcase && hasBake(bc) ? await takeBake(bc) : null; // baked ahead in a worker, else the arena bakes it here
+    game.world = createArena(game, { seed: cfg.seed, size: cfg.size, span: snapSpan(cfg.span), layout: cfg.layout || 'organic', vegetation: cfg.vegetation, entry: cfg.entry, interiors: cfg.interiors ?? INTERIORS, lite: bc.lite, bake: pb?.bake, bakeSource: pb && `${pb.source}, ${Math.round(pb.ms)} ms`, showcase: cfg.showcase });
     if (game.world.stats) console.info('[ward]', JSON.stringify(game.world.stats));
   }
   applyPerf();
@@ -2124,9 +2125,9 @@ async function buildZone(cfg) {
   game.exitOpen = false; game.huntOn = false;
   game.sideMissions = 0;
   game.mapStart = performance.now();
-  spawnHuman(true);
+  spawnHuman(!game.testing);
   game.enemies.targets = game.machineTargets();
-  if (isAuthority) {
+  if (isAuthority && !game.testing) {
     // Close Ward fields dense patrols; a ward-size setting scales them with the ward's area (clamped)
     const areaK = Math.min(1.6, Math.max(0.35, spanAreaScale(game.worldConfig?.size, game.worldConfig?.span)));
     game.enemies.populate(Math.max(1, Math.round(game.enemyCfg.count * game.wardMode.patrols * areaK)));
@@ -2788,7 +2789,9 @@ async function startGame() {
   if (game.running) return;
   initAudio();
   readMenu();
-  const mode = game._resume ? 'solo' : settings.mp || 'solo';
+  const test = game._testBuilding || null; game._testBuilding = null; game.testing = !!test;
+  if (test) game.side = 'human'; // the menu's side comes back with the next readMenu
+  const mode = test || game._resume ? 'solo' : settings.mp || 'solo';
   const btn = $('#btn-play');
   btn.disabled = true;
   loading('Starting…');
@@ -2844,22 +2847,25 @@ async function startGame() {
       Object.assign(game.stats, resume.stats || {}, { start: performance.now() - (resume.stats?.start || 0) });
       Object.assign(game.bb, resume.bb || {});
       game.road = roadById(resume.road);
+    } else if (test) {
+      game.route = null; game.mode = 'skirmish';
+      worldConfig = { kind: 'arena', ...TEST_WARD, seed: test.seed, showcase: test.prefab, vegetation: (settings.veg ?? 60) / 100, interiors: INTERIORS, mapIndex: 0, mode: game.mode };
     } else if (mode === 'solo') clearRun(true); // a fresh run replaces the old save (its pack goes to the stash)
     game.runOver = false;
-    game.pack = game.side === 'machine' ? {} : resume ? cleanPack(resume.pack) : takeOutbound(); game.packReady = true;
-    applyCounterHexes(false);
+    game.pack = game.side === 'machine' || test ? {} : resume ? cleanPack(resume.pack) : takeOutbound(); game.packReady = true;
+    if (!test) applyCounterHexes(false);
     await buildZone(worldConfig);
     for (const i of game._wrecks || []) game.wreckBuilding(i, true); // late join: buildings already down
     game._wrecks = null;
     const isAuthority = !game.net || game.net.isHost;
     game.scores.set(game.selfId, { name: game.pilotName, kills: game.scores.get(game.selfId)?.kills || 0 });
     game.firstRun = false; game.guide?.dispose(); game.guide = null; // forcedMission sets it on the very first run
-    if (isAuthority) {
+    if (isAuthority && !test) {
       const forced = forcedMission();
       missionCfg = generateMission(benchSeed() != null ? benchSeed() * 7 + 1 : Math.floor(Math.random() * 1e9), forced);
     }
-    game.runlog.begin(game, resume?.runId);
-    game.startMission(missionCfg);
+    if (test) startBuildingTest(test.prefab);
+    else { game.runlog.begin(game, resume?.runId); game.startMission(missionCfg); }
     loading('Warming the forge-shaders…');
     await warmShaders(); // the mission's own props compile behind the loading screen too
     if (game.net?.isHost) game.net.announce();
@@ -2886,9 +2892,30 @@ async function startGame() {
   }
 }
 
+// ---------- testing a building (src/game/testBuilding.js) ----------
+// Stands in for startMission: a time of day and fog, but no writ.
+function startBuildingTest(prefab) {
+  const tod = settings.timeOfDay || 'day', time = tod === 'random' ? 'day' : tod;
+  game.missionCfg = { type: null, time, dark: settings.nightDark || 'dark', mods: [] };
+  game.world.setTime?.(time, game.missionCfg.dark);
+  game.world.setFog?.(settings.fogOn !== false, settings.fogMult || 1);
+  game.rangeScale = 1; game.stats.start = performance.now();
+  if (game.human) game.human.flashlight = time === 'night';
+  setTimeout(() => { if (game.testing && game.running) hud.toast(`Testing "${prefab.name}" · ${prefab.floors} floor${prefab.floors > 1 ? 's' : ''} · ${prefab.w.toFixed(1)} × ${prefab.d.toFixed(1)} × ${prefab.h.toFixed(1)} m`, 5000); }, 800);
+}
+async function testBuilding(json) {
+  try {
+    const prefab = readBuilding(json);
+    if (game.running) { if (!game.testing) throw new Error('Leave the current run first, then test the building.'); leaveGame(); }
+    game._testBuilding = { prefab, seed: findTestWard(prefab).seed };
+  } catch (err) { msg(err.message || String(err), true); hud.toast(err.message || String(err), 4000); return; }
+  await startGame();
+}
+game.testBuilding = testBuilding;
+
 function leaveGame() {
   game.runlog.end(game, 'left');
-  game.running = false; setTimeout(syncContinue, 0);
+  game.running = false; game.testing = false; setTimeout(syncContinue, 0);
   teardownZone();
   game.hangar = null;
   game.net?.close(); game.net = null;
@@ -3348,6 +3375,18 @@ async function deploy() {
 }
 $('#btn-play').addEventListener('click', deploy);
 $('#btn-continue').addEventListener('click', () => { const r = loadRun(); if (!r) { syncContinue(); return; } game._resume = r; startGame(); });
+{
+  const pick = $('#building-file');
+  $('#btn-building').addEventListener('click', () => pick.click());
+  pick.addEventListener('change', async () => { const f = pick.files[0]; pick.value = ''; if (f) testBuilding(await f.text()); });
+  addEventListener('dragover', (e) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); });
+  addEventListener('drop', async (e) => {
+    const f = e.dataTransfer?.files?.[0]; if (!f || e.defaultPrevented) return; // the profile card takes its own drops
+    e.preventDefault();
+    if (/\.json$/i.test(f.name)) testBuilding(await f.text());
+  });
+  receiveFromOpener((file) => { const go = () => (document.getElementById('loading').hidden && window.__game ? testBuilding(file) : setTimeout(go, 200)); go(); });
+}
 syncContinue();
 // Back from a physics-fault reload: continue the saved run as soon as the menu is ready.
 try {

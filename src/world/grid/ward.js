@@ -35,13 +35,13 @@ export function wardLayout(H, { park = false } = {}) {
   };
 }
 
-export function wardFor(seed, size = 'medium', { prefabs = [], park = false, span = 0, layout = 'grid' } = {}) {
+export function wardFor(seed, size = 'medium', { prefabs = [], park = false, span = 0, layout = 'grid', showcase = null } = {}) {
   const S = wardSpan(size, span), H = S / 2 - WARD_MARGIN;
   const L = wardLayout(H, { park });
   // Angled: districts turned in 15 degree steps, seam roads between (src/world/grid/angled.js). No park.
   if (layout === 'angled') return generateAngledWard({ r: rng(seed + 7), prefabs, x0: L.x0, x1: L.x1, z0: L.z0, z1: L.z1, gates: L.gates, reserved: L.reserved });
   return generateGridWard({
     r: rng(seed + 7), propRng: rng(seed + 8), prefabRng: rng(seed + 9), blockRng: rng(seed + 10), prefabs,
-    x0: L.x0, x1: L.x1, z0: L.z0, z1: L.z1, gates: L.gates, reserved: L.reserved, park,
+    x0: L.x0, x1: L.x1, z0: L.z0, z1: L.z1, gates: L.gates, reserved: L.reserved, park, showcase,
   });
 }

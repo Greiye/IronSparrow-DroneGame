@@ -98,7 +98,7 @@ export function createArena(ctx, opts = {}) {
     gates: LAYOUT.gates, reserved: LAYOUT.reserved,
   };
   // Same streams as src/world/grid/ward.js (wardFor), so the CI ward snapshots are this exact ward.
-  const city = ANGLED ? generateAngledWard({ ...cityOpts, prefabs: BUILDING_POOL }) : GRID ? generateGridWard({ ...cityOpts, park: PARK, propRng: rng(seed + 8), prefabRng: rng(seed + 9), blockRng: rng(seed + 10), prefabs: BUILDING_POOL }) : generateCity(cityOpts);
+  const city = ANGLED ? generateAngledWard({ ...cityOpts, prefabs: BUILDING_POOL }) : GRID ? generateGridWard({ ...cityOpts, park: PARK, propRng: rng(seed + 8), prefabRng: rng(seed + 9), blockRng: rng(seed + 10), prefabs: BUILDING_POOL, showcase: opts.showcase || null }) : generateCity(cityOpts);
   const GX0 = GRID ? city.gx0 : 0, GZ0 = GRID ? city.gz0 : 0, GX1 = GRID ? city.gx0 + city.nx * city.TILE : 0, GZ1 = GRID ? city.gz0 + city.nz * city.TILE : 0;
   const inGridRect = (x, z) => GRID && x >= GX0 && x < GX1 && z >= GZ0 && z < GZ1;
   // The ward's bake (src/world/bake): ground chunks, merged box geometry, colliders, nav lines,
@@ -520,7 +520,7 @@ export function createArena(ctx, opts = {}) {
   const buildings = [], lotProps = [], ladders = [], blocks = [];
   const STORY = 4, WHITE = new THREE.Color(1, 1, 1), METAL = new THREE.Color('#9aa0a4'), ROOFT = new THREE.Color(1, 1, 1);
   const padGeos = [], helipads = [];
-  const plasterGeos = [], woodGeos = [], interiorSpots = [], kitGeos = [];
+  const plasterGeos = [], woodGeos = [], interiorSpots = [], kitGeos = [], fitGeos = [], fitGlowGeos = [];
   // Facade variant (layer of the facade texture array) and weathering, set per building before its walls
   // are built. Their own rng stream so street-level dressing doesn't reshuffle the city layout.
   const vr = rng(seed + 23);
@@ -544,7 +544,7 @@ export function createArena(ctx, opts = {}) {
   const setRise = (g, t) => { g.setAttribute('rise', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(t), 1)); return g; };
   const LOCAL_UV = new Map([[roofGeos, 4], [concreteGeos, 2], [metalGeos, 2], [detailMetal, 2], [detailConcrete, 2], [plasterGeos, 3], [woodGeos, 1]]); // box-projected UVs, computed before rotating
   function inFrame(f, fn) {
-    const lists = [cityGeos, roofGeos, concreteGeos, metalGeos, ironGeos, railGeos, vineGeos, tuftGeos, detailMetal, detailConcrete, padGeos, plasterGeos, woodGeos, kitGeos];
+    const lists = [cityGeos, roofGeos, concreteGeos, metalGeos, ironGeos, railGeos, vineGeos, tuftGeos, detailMetal, detailConcrete, padGeos, plasterGeos, woodGeos, kitGeos, fitGeos, fitGlowGeos];
     const lens = lists.map((l) => l.length), nL = ladders.length, nB = blocks.length, nP = helipads.length;
     const nW = winInst.length, nD = doorInst.length, nS = interiorSpots.length, nN = npcDoorLocal.length;
     FR = f;
@@ -1045,7 +1045,7 @@ export function createArena(ctx, opts = {}) {
   // Building files (src/world/buildings): designed in the BuildingModule, placed by the grid ward
   // generator in a building slot. Their boxes go into the same material lists as everything else;
   // they stand on a footing like any building, block the nav grid and can collapse.
-  const PREFABS = new Map(BUILDING_POOL.map((p) => [p.id, p]));
+  const PREFABS = new Map([...BUILDING_POOL, ...(opts.showcase ? [opts.showcase] : [])].map((p) => [p.id, p]));
   const PREFAB_LIST = { concrete: concreteGeos, wood: woodGeos, metal: metalGeos, plaster: plasterGeos, roof: roofGeos };
   // Vines hanging off wall tops, slab rims and roof edges, and short ones under ceilings inside
   // (src/world/grid/vines.js). Their own rng stream, so they never move the rest of the ward; they go
@@ -1067,11 +1067,25 @@ export function createArena(ctx, opts = {}) {
       vineGeos.push(tinted(g, VINE_GREEN.setHSL(0.23 + (n - Math.floor(n)) * 0.05, 0.28, 0.66 + (n * 7 - Math.floor(n * 7)) * 0.3)));
     }
   }
+  // Furniture baked into a building file: plain coloured shapes, merged per tile like everything else.
+  function prefabFittings({ parts, solids }) {
+    const q = new THREE.Quaternion(), col = new THREE.Color();
+    for (const p of parts) {
+      const [a, b, c] = p.dims;
+      const g = p.shape === 'b' ? new THREE.BoxGeometry(a, b, c) : p.shape === 'c' ? new THREE.CylinderGeometry(a, b, c, 8)
+        : p.shape === 's' ? new THREE.SphereGeometry(a, 8, 6) : new THREE.TorusGeometry(a, b, 4, 16);
+      g.applyQuaternion(q.fromArray(p.q).normalize()); g.translate(p.x, p.y, p.z);
+      (p.glow ? fitGlowGeos : fitGeos).push(tinted(g, col.set(p.color)));
+    }
+    for (const s of solids) addStatic(R.ColliderDesc.cuboid(s.w / 2, s.h / 2, s.d / 2).setTranslation(s.x, s.y, s.z).setRotation({ x: 0, y: Math.sin(s.yaw / 2), z: 0, w: Math.cos(s.yaw / 2) }), 'building');
+  }
   function buildPrefab(spec, P, tint, rise) {
     const { cx, cz, w, d, yaw } = spec;
     const ft = footing(cx, cz, yaw - Math.PI / 2, d, w), base = ft.base;
     if (ft.plinth) inFrame(frame(cx, cz, yaw - Math.PI / 2, rise, base), () => buildFooting(d, w, ft));
-    const fk = frame(cx, cz, yaw, rise, base);
+    // Sunk a little below the footing: a BuildingModule floor slab is 0.5 m thick, the most the operator can
+    // step up (human.js autostep), so standing on top of the footing (0.08 m) would shut every door.
+    const sit = base - 0.12, fk = frame(cx, cz, yaw, rise, sit);
     fk.bid = buildings.length + 1;
     const r0 = { col: statics.length };
     const shade = 0.85 + vr() * 0.3;
@@ -1082,16 +1096,17 @@ export function createArena(ctx, opts = {}) {
         (PREFAB_LIST[q.mat] || concreteGeos).push(tinted(g, new THREE.Color(MAT_COL[q.mat] || MAT_COL.concrete).multiplyScalar(shade)));
         addStatic(R.ColliderDesc.cuboid(q.w / 2, q.h / 2, q.d / 2).setTranslation(q.x, q.y, q.z).setRotation(rq), 'building');
       }
+      if (P.fittings) prefabFittings(P.fittings);
       prefabVineQuads(P);
     });
     const parts = { cols: statics.slice(r0.col), lads: [], window: [winInst.length, winInst.length], door: [doorInst.length, doorInst.length] };
     const box = obbRect(fk, -w / 2, -d / 2, w / 2, d / 2);
     buildings.push({
       ax: box.x0, bx: box.x1, az: box.z0, bz: box.z1, cx, cz, w, d, hx: w / 2, hz: d / 2, yaw, c: fk.c, s: fk.s,
-      h: P.h, hp: Math.min(P.h, 9), y0: base, front: ft.T, style: 'prefab', prefab: P.id, frame: fk, rise, hollow: false,
+      h: P.h, hp: Math.min(P.h, 9), y0: sit, front: ft.T, style: 'prefab', prefab: P.id, frame: fk, rise, hollow: false,
       i: buildings.length, tint, parts, wrecked: false, canCollapse: true, integrity: 200 + w * d * 2.5,
-      markers: P.markers.map((m) => ({ ...m, pos: new THREE.Vector3(cx + m.x * fk.c + m.z * fk.s, base + m.y, cz - m.x * fk.s + m.z * fk.c) })),
-      toWorld: (lx, lz, y = 0) => new THREE.Vector3(cx + lx * fk.c + lz * fk.s, y + base, cz - lx * fk.s + lz * fk.c),
+      markers: P.markers.map((m) => ({ ...m, pos: new THREE.Vector3(cx + m.x * fk.c + m.z * fk.s, sit + m.y, cz - m.x * fk.s + m.z * fk.c) })),
+      toWorld: (lx, lz, y = 0) => new THREE.Vector3(cx + lx * fk.c + lz * fk.s, y + sit, cz - lx * fk.s + lz * fk.c),
     });
   }
   const down = city.centres[0];
@@ -2108,6 +2123,8 @@ export function createArena(ctx, opts = {}) {
   const alphaMat = (map) => riseify(new THREE.MeshStandardMaterial({ map, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }));
   addMerged(plasterGeos, pm(PT.concrete, { roughness: 0.92 }));
   addMerged(woodGeos, pm(PT.crate, { roughness: 0.9 }));
+  addMerged(fitGeos, flatMat);
+  addMerged(fitGlowGeos, riseify(new THREE.MeshBasicMaterial({ vertexColors: true })), false);
   addMerged(kitGeos, riseify(new THREE.MeshStandardMaterial({ map: kitTexture(), vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })));
   // Window frames and doors (CC0 models, palette atlas), shown once the city has risen.
   const modelInst = [];
@@ -2535,6 +2552,12 @@ export function createArena(ctx, opts = {}) {
       root.remove(v.mesh);
       disown(v.collider);
       world.removeCollider(v.collider, false);
+    },
+    // In front of a building under test, facing its door (src/game/testBuilding.js).
+    showcaseSpawn() {
+      const b = buildings.find((q) => q.prefab && q.prefab === opts.showcase?.id); if (!b) return null;
+      const pos = b.toWorld(0, -b.hz - 9); pos.y = heightAt(pos.x, pos.z) + 0.1;
+      return { pos, yaw: b.yaw + Math.PI };
     },
     humanSpawn(i = 0) {
       const side = new THREE.Vector3(insertion.inward.z, 0, -insertion.inward.x);
