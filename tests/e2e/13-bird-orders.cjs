@@ -1,7 +1,8 @@
 // "Sparrow · awaiting orders": on foot with a bird out, a box says what the parked Sparrow is doing and which
-// orders it takes. O (or a tap on the box) toggles Sentry; flying hides the box.
+// orders it takes. O (or a tap on the box) toggles Sentry; flying hides the box. This is the Classic HUD:
+// the default Field HUD keeps the screen blank on foot and leaves the box out (src/ui/fieldHud.css).
 module.exports = async (t) => {
-  const { page, errors } = await t.open({ mobile: !!process.env.MOBILE }); // MOBILE=1 runs it on the phone profile
+  const { page, errors } = await t.open({ mobile: !!process.env.MOBILE, storage: { 'skydrone.settings': { hudStyle: 'classic' } } }); // MOBILE=1 runs it on the phone profile
   await t.startGame(page);
   const box = () => page.evaluate(() => { const el = document.querySelector('#bird-orders'); return { shown: !el.hidden && getComputedStyle(el).display !== 'none', text: el.textContent, cls: el.className }; });
   const b0 = await box();
@@ -27,5 +28,8 @@ module.exports = async (t) => {
     const b4 = await box();
     t.check(/on sentry|engaging/i.test(b4.text), 'a click on the box puts it back on sentry', b4);
   }
+  // The class is reset every frame, so read the box in the same call that sets it.
+  const inField = await page.evaluate(() => { document.body.classList.add('field'); return getComputedStyle(document.querySelector('#bird-orders')).display; });
+  t.check(inField === 'none', 'the Field HUD leaves the box out', inField);
   t.noErrors(errors);
 };
