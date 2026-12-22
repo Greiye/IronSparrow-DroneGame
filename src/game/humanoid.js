@@ -346,6 +346,12 @@ export function poseHumanoid(h, a) {
   const arm = h.arms[0];
   for (const w of h.hand.children) if (w.userData.weapon) w.rotation.x = -(arm.sh.rotation.x + arm.el.rotation.x + h.chest.rotation.x + h.pelvis.rotation.x + (a.rootX || 0)) * (a.pilot ? 0 : 1);
 }
+// Head yaw of a machine scanning while it stands: a slow sweep that lingers at each side, offset by id
+// so a squad does not turn in step. Zero when walking or aiming.
+export function idleScan(t, id, a) {
+  const s = Math.sin(t * 0.9 + id * 1.7);
+  return 0.7 * s * (1.5 - 0.5 * s * s) * (1 - (a.move || 0)) * (1 - (a.aim || 0));
+}
 const clamp1 = (x) => Math.max(-1, Math.min(1, x));
 // Thigh = hip to knee pivot; shin = knee pivot to the sole when standing (pelvis at 0.98).
 function legLengths(h) {
