@@ -2421,8 +2421,6 @@ export function createArena(ctx, opts = {}) {
     root.add(s);
     return { pos: p, sprite: s, phase: r() * 10 };
   });
-  const fireLights = Array.from({ length: 6 }, () => { const l = new THREE.PointLight('#ff8a3a', 0, 22, 1.6); root.add(l); return l; });
-  let firesOn = false, fireT = 0, fireLightsOn = true;
   // The same six lights serve the fires and the lamps of powered buildings (api.lamps, src/game/buildingPower.js):
   // they go to the nearest sources. No light is ever added, so lamps cost no extra shading and no recompile.
   const lamps = [], LAMP_R = 60, FIRE = new THREE.Color('#ff8a3a');
@@ -2441,6 +2439,8 @@ export function createArena(ctx, opts = {}) {
       if (src.color) { l.color.copy(src.color); l.distance = src.reach; l.decay = 1.4; } else { l.position.y += 0.8; l.color.copy(FIRE); l.distance = 22; l.decay = 1.6; }
     }
   }
+  const fireLights = Array.from({ length: 6 }, () => { const l = new THREE.PointLight('#ff8a3a', 0, 22, 1.6); root.add(l); return l; });
+  let firesOn = false, fireT = 0, fireLightsOn = true;
   let perfDist = 4000, cullT = 0, propTick = 0;
 
   // ---------- API ----------
