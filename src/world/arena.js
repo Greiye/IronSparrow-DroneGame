@@ -520,7 +520,7 @@ export function createArena(ctx, opts = {}) {
   const buildings = [], lotProps = [], ladders = [], blocks = [];
   const STORY = 4, WHITE = new THREE.Color(1, 1, 1), METAL = new THREE.Color('#9aa0a4'), ROOFT = new THREE.Color(1, 1, 1);
   const padGeos = [], helipads = [];
-  const plasterGeos = [], woodGeos = [], interiorSpots = [], kitGeos = [], fitGeos = [], fitGlowGeos = [];
+  const plasterGeos = [], woodGeos = [], interiorSpots = [], kitGeos = [], fitGeos = [], fitGlowGeos = [], liveGeos = [];
   // Facade variant (layer of the facade texture array) and weathering, set per building before its walls
   // are built. Their own rng stream so street-level dressing doesn't reshuffle the city layout.
   const vr = rng(seed + 23);
@@ -544,7 +544,7 @@ export function createArena(ctx, opts = {}) {
   const setRise = (g, t) => { g.setAttribute('rise', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(t), 1)); return g; };
   const LOCAL_UV = new Map([[roofGeos, 4], [concreteGeos, 2], [metalGeos, 2], [detailMetal, 2], [detailConcrete, 2], [plasterGeos, 3], [woodGeos, 1]]); // box-projected UVs, computed before rotating
   function inFrame(f, fn) {
-    const lists = [cityGeos, roofGeos, concreteGeos, metalGeos, ironGeos, railGeos, vineGeos, tuftGeos, detailMetal, detailConcrete, padGeos, plasterGeos, woodGeos, kitGeos, fitGeos, fitGlowGeos];
+    const lists = [cityGeos, roofGeos, concreteGeos, metalGeos, ironGeos, railGeos, vineGeos, tuftGeos, detailMetal, detailConcrete, padGeos, plasterGeos, woodGeos, kitGeos, fitGeos, fitGlowGeos, liveGeos];
     const lens = lists.map((l) => l.length), nL = ladders.length, nB = blocks.length, nP = helipads.length;
     const nW = winInst.length, nD = doorInst.length, nS = interiorSpots.length, nN = npcDoorLocal.length;
     FR = f;
@@ -1068,13 +1068,15 @@ export function createArena(ctx, opts = {}) {
     }
   }
   // Furniture baked into a building file: plain coloured shapes, merged per tile like everything else.
-  function prefabFittings({ parts, solids }) {
-    const q = new THREE.Quaternion(), col = new THREE.Color();
-    for (const p of parts) {
+  // Parts that follow the power stay out of the merge: they go in the building's own small mesh (liveParts).
+  function prefabFittings({ parts, solids, live }) {
+    const q = new THREE.Quaternion(), col = new THREE.Color(), follows = new Set(live.map((l) => l.part));
+    for (const [i, p] of parts.entries()) {
       const [a, b, c] = p.dims;
       const g = p.shape === 'b' ? new THREE.BoxGeometry(a, b, c) : p.shape === 'c' ? new THREE.CylinderGeometry(a, b, c, 8)
         : p.shape === 's' ? new THREE.SphereGeometry(a, 8, 6) : new THREE.TorusGeometry(a, b, 4, 16);
       g.applyQuaternion(q.fromArray(p.q).normalize()); g.translate(p.x, p.y, p.z);
+      if (follows.has(i)) { for (const l of live) if (l.part === i) liveGeos.push(tinted(g, col.set(l.off || l.on || p.color))); continue; }
       (p.glow ? fitGlowGeos : fitGeos).push(tinted(g, col.set(p.color)));
     }
     for (const s of solids) addStatic(R.ColliderDesc.cuboid(s.w / 2, s.h / 2, s.d / 2).setTranslation(s.x, s.y, s.z).setRotation({ x: 0, y: Math.sin(s.yaw / 2), z: 0, w: Math.cos(s.yaw / 2) }), 'building');
@@ -1087,7 +1089,7 @@ export function createArena(ctx, opts = {}) {
     // step up (human.js autostep), so standing on top of the footing (0.08 m) would shut every door.
     const sit = base - 0.12, fk = frame(cx, cz, yaw, rise, sit);
     fk.bid = buildings.length + 1;
-    const r0 = { col: statics.length };
+    const r0 = { col: statics.length, live: liveGeos.length };
     const shade = 0.85 + vr() * 0.3;
     inFrame(fk, () => {
       for (const q of P.boxes) {
@@ -1096,14 +1098,14 @@ export function createArena(ctx, opts = {}) {
         (PREFAB_LIST[q.mat] || concreteGeos).push(tinted(g, new THREE.Color(MAT_COL[q.mat] || MAT_COL.concrete).multiplyScalar(shade)));
         addStatic(R.ColliderDesc.cuboid(q.w / 2, q.h / 2, q.d / 2).setTranslation(q.x, q.y, q.z).setRotation(rq), 'building');
       }
-      if (P.fittings) prefabFittings(P.fittings);
+      if (P.fittings) prefabFittings(P.power ? P.fittings : { ...P.fittings, live: [] });
       prefabVineQuads(P);
     });
     const parts = { cols: statics.slice(r0.col), lads: [], window: [winInst.length, winInst.length], door: [doorInst.length, doorInst.length] };
     const box = obbRect(fk, -w / 2, -d / 2, w / 2, d / 2);
     buildings.push({
       ax: box.x0, bx: box.x1, az: box.z0, bz: box.z1, cx, cz, w, d, hx: w / 2, hz: d / 2, yaw, c: fk.c, s: fk.s,
-      h: P.h, hp: Math.min(P.h, 9), y0: sit, front: ft.T, style: 'prefab', prefab: P.id, frame: fk, rise, hollow: false,
+      h: P.h, hp: Math.min(P.h, 9), y0: sit, front: ft.T, style: 'prefab', prefab: P.id, power: P.power || null, live: P.power && P.fittings?.live.length ? { rows: P.fittings.live, geos: liveGeos.slice(r0.live) } : null, frame: fk, rise, hollow: false,
       i: buildings.length, tint, parts, wrecked: false, canCollapse: true, integrity: 200 + w * d * 2.5,
       markers: P.markers.map((m) => ({ ...m, pos: new THREE.Vector3(cx + m.x * fk.c + m.z * fk.s, sit + m.y, cz - m.x * fk.s + m.z * fk.c) })),
       toWorld: (lx, lz, y = 0) => new THREE.Vector3(cx + lx * fk.c + lz * fk.s, y + sit, cz - lx * fk.s + lz * fk.c),
@@ -2124,7 +2126,40 @@ export function createArena(ctx, opts = {}) {
   addMerged(plasterGeos, pm(PT.concrete, { roughness: 0.92 }));
   addMerged(woodGeos, pm(PT.crate, { roughness: 0.9 }));
   addMerged(fitGeos, flatMat);
-  addMerged(fitGlowGeos, riseify(new THREE.MeshBasicMaterial({ vertexColors: true })), false);
+  const glowMat = riseify(new THREE.MeshBasicMaterial({ vertexColors: true }));
+  addMerged(fitGlowGeos, glowMat, false);
+  // Lamp bulbs, status lights and levers of a powered building: one lit mesh and one unlit mesh over the same
+  // shapes. showLive() picks which shapes each draws, so a switch rewrites a few index entries and nothing else.
+  for (const b of buildings) {
+    if (!b.live) continue;
+    const { rows, geos } = b.live, order = [...rows.keys()].sort((x, y) => rows[x].part - rows[y].part); // the order prefabFittings pushed them in
+    const ranges = [], list = geos.map((g) => (g.index ? g.toNonIndexed() : g));
+    let n = 0; list.forEach((g, k) => { ranges.push({ row: rows[order[k]], from: n, to: n += g.attributes.position.count }); });
+    const unlit = mergeGeometries(list), lit = new THREE.BufferGeometry(), on = new Float32Array(n * 3), c = new THREE.Color();
+    for (const { row, from, to } of ranges) { c.set(row.on || '#000000'); for (let v = from; v < to; v++) c.toArray(on, v * 3); }
+    for (const [k, a] of Object.entries(unlit.attributes)) lit.setAttribute(k, k === 'color' ? new THREE.BufferAttribute(on, 3) : a);
+    unlit.computeBoundingSphere(); lit.boundingSphere = unlit.boundingSphere.clone();
+    const meshes = [lit, unlit].map((g, k) => {
+      g.setIndex(new THREE.BufferAttribute(new Uint32Array(n), 1)); g.setDrawRange(0, 0);
+      const m = new THREE.Mesh(g, k ? flatMat : glowMat);
+      m.userData = { cullC: g.boundingSphere.center.clone(), cullR: g.boundingSphere.radius, cullMax: 120, perfVisible: false };
+      m.receiveShadow = true; cullMeshes.push(m); root.add(m);
+      return m;
+    });
+    b.live = { ranges, meshes };
+    for (const g of geos) g.dispose();
+  }
+  // state(id, what) -> true / false, what = 'powered' | 'closed'.
+  function showLive(b, state) {
+    if (!b.live) return;
+    const n = [0, 0], idx = b.live.meshes.map((m) => m.geometry.index);
+    for (const { row, from, to } of b.live.ranges) {
+      const yes = state(row.id, row.what), k = yes && row.what === 'powered' ? 0 : 1;
+      if (!(yes ? row.on : row.off)) continue;
+      for (let v = from; v < to; v++) idx[k].array[n[k]++] = v;
+    }
+    b.live.meshes.forEach((m, k) => { idx[k].needsUpdate = true; m.geometry.setDrawRange(0, n[k]); m.userData.perfVisible = n[k] > 0; m.visible = n[k] > 0; });
+  }
   addMerged(kitGeos, riseify(new THREE.MeshStandardMaterial({ map: kitTexture(), vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })));
   // Window frames and doors (CC0 models, palette atlas), shown once the city has risen.
   const modelInst = [];
@@ -2388,6 +2423,24 @@ export function createArena(ctx, opts = {}) {
   });
   const fireLights = Array.from({ length: 6 }, () => { const l = new THREE.PointLight('#ff8a3a', 0, 22, 1.6); root.add(l); return l; });
   let firesOn = false, fireT = 0, fireLightsOn = true;
+  // The same six lights serve the fires and the lamps of powered buildings (api.lamps, src/game/buildingPower.js):
+  // they go to the nearest sources. No light is ever added, so lamps cost no extra shading and no recompile.
+  const lamps = [], LAMP_R = 60, FIRE = new THREE.Color('#ff8a3a');
+  let lightT = 0;
+  function pickLights(cp) {
+    const all = [], add = (src, r) => { const d = src.pos.distanceToSquared(cp); if (d < r * r) all.push([d, src]); };
+    if (firesOn && fireLightsOn) for (const f of fires) add(f, Infinity);
+    for (const l of lamps) if (l.on) add(l, LAMP_R);
+    const near = new Set(all.sort((a, b) => a[0] - b[0]).slice(0, fireLights.length).map((e) => e[1]));
+    for (const l of fireLights) { if (near.has(l.userData.src)) near.delete(l.userData.src); else l.userData.src = null; }
+    const rest = [...near];
+    for (const l of fireLights) {
+      if (l.userData.src || !rest.length) continue;
+      const src = l.userData.src = rest.shift();
+      l.position.copy(src.pos); l.userData.k = 0;
+      if (src.color) { l.color.copy(src.color); l.distance = src.reach; l.decay = 1.4; } else { l.position.y += 0.8; l.color.copy(FIRE); l.distance = 22; l.decay = 1.6; }
+    }
+  }
   let perfDist = 4000, cullT = 0, propTick = 0;
 
   // ---------- API ----------
@@ -2512,7 +2565,7 @@ export function createArena(ctx, opts = {}) {
       }
       return down;
     },
-    collapse,
+    collapse, showLive, lamps, relight() { lightT = 0; },
     wrecked: () => buildings.filter((b) => b.wrecked).map((b) => b.i),
     replayRise() { if (riseT.value >= riseEnd) { riseT.value = 0; } },
     // 0..1 concealment at a point: bushes and tall grass.
@@ -2587,7 +2640,7 @@ export function createArena(ctx, opts = {}) {
         const viewR = fogD ? Math.min(Math.max(perfDist, 300), 2.3 / fogD) : perfDist;
         for (const m of cullMeshes) {
           if (m.userData.perfVisible === false) { m.visible = false; continue; }
-          const c = m.userData.cullC, lim = viewR + (m.userData.cullR || 0);
+          const c = m.userData.cullC, lim = Math.min(viewR, m.userData.cullMax ?? Infinity) + (m.userData.cullR || 0);
           m.visible = !!((camPos && Math.hypot(c.x - camPos.x, c.z - camPos.z) < lim) || (focus && Math.hypot(c.x - focus.x, c.z - focus.z) < lim));
         }
         // Fire sprites: one draw call each, hundreds at huge; only near ones burn on screen.
@@ -2625,13 +2678,14 @@ export function createArena(ctx, opts = {}) {
       if (firesOn && cp && fireLightsOn) {
         fireT += dt;
         for (const f of fires) { const k = 0.85 + Math.sin(fireT * 9 + f.phase) * 0.1 + Math.sin(fireT * 23 + f.phase) * 0.05; f.sprite.scale.set(2 * k, 2.6 * k, 1); }
-        if (Math.floor(fireT * 2) !== Math.floor((fireT - dt) * 2)) {
-          const near = [...fires].sort((a, b) => a.pos.distanceToSquared(cp) - b.pos.distanceToSquared(cp)).slice(0, fireLights.length);
-          fireLights.forEach((l, i) => { const f = near[i]; if (f) { l.position.copy(f.pos).add(new THREE.Vector3(0, 0.8, 0)); l.userData.base = 14; } else l.userData.base = 0; });
-        }
-        fireLights.forEach((l, i) => { l.intensity = (l.userData.base || 0) * (0.8 + Math.sin(fireT * 11 + i) * 0.2); });
         if (Math.random() < dt * 4 && ctx.combat) { const f = fires[Math.floor(Math.random() * fires.length)]; if (f && f.pos.distanceTo(cp) < 120) ctx.combat.puff(f.pos.clone().add(new THREE.Vector3(0, 1.2, 0))); }
-      } else fireLights.forEach((l) => { l.intensity = 0; });
+      }
+      if (cp && (lightT -= dt) <= 0) { lightT = 0.5; pickLights(cp); }
+      fireLights.forEach((l, i) => {
+        const src = l.userData.src, lit = src && (src.color ? src.on : firesOn && fireLightsOn);
+        l.userData.k = lit ? Math.min(1, (l.userData.k || 0) + dt * 6) : 0;
+        l.intensity = !lit ? 0 : l.userData.k * (src.color ? src.power : 14 * (0.8 + Math.sin(fireT * 11 + i) * 0.2));
+      });
     },
     fires,
     dispose() {

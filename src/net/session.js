@@ -137,7 +137,7 @@ export class Session {
         if (r && !isNew) { r.name = m.name; this.humans.get(from).name = m.name; if (JSON.stringify(r.design) !== JSON.stringify(m.design)) r.build(m.design); }
         if (isNew) g.toast(`${m.name || 'A pilot'} joined`);
         this.t.sendTo(from, { t: 'player', name: g.pilotName, design: g.design });
-        if (this.isHost) this.t.sendTo(from, { t: 'welcome', world: g.worldConfig, ff: g.friendlyFire, scores: [...g.scores], mission: g.missionCfg, enemyCfg: g.enemyCfg, wrecks: g.world?.wrecked?.() || [] });
+        if (this.isHost) this.t.sendTo(from, { t: 'welcome', world: g.worldConfig, ff: g.friendlyFire, scores: [...g.scores], mission: g.missionCfg, enemyCfg: g.enemyCfg, wrecks: g.world?.wrecked?.() || [], power: g.power?.snapshots() });
         break;
       }
       case 'player': {
@@ -205,6 +205,7 @@ export class Session {
       case 'lamprey': g.lampreys?.onMsg(m); break;
       case 'vault': g.vaults?.onMsg(m); break;
       case 'bwreck': if (!this.isHost) g.wreckBuilding(m.i); break;
+      case 'pw': g.power?.onMsg(m); break;
       case 'hackm': if (this.isHost) g.enemies?.applyHack(g.enemies.byId(m.id), m.p, from); break;
       case 'intr': g.onIntrusion?.(m.h, m.eta); break;
       case 'intrx': g.endIntrusion?.(m.w); break;

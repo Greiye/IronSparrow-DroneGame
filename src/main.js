@@ -23,6 +23,7 @@ import { stepNoiseR } from './game/stamina.js';
 import { createArena, rng } from './world/arena.js';
 import { snapSpan, spanAreaScale, wardSpan } from './world/grid/ward.js';
 import { mountCostBars, fmtSpan } from './ui/perfCost.js';
+import { BuildingPower } from './game/buildingPower.js';
 import { readBuilding, findTestWard, receiveFromOpener, TEST_WARD } from './game/testBuilding.js';
 import { prebake, takeBake, hasBake } from './world/bake/prebake.js';
 import { PLACES } from './world/places.js'; // google.js (3d-tiles) loads on demand, only for Real world
@@ -676,7 +677,7 @@ const game = {
     const b = game.world?.collapse?.(i, instant);
     if (!b) return;
     if (game.net?.isHost) game.net.send({ t: 'bwreck', i });
-    game.loot?.settle(b);
+    game.loot?.settle(b); game.power?.wreck(i);
     if (instant) return;
     const cam = game.camera.position, dist = Math.hypot(cam.x - b.cx, cam.z - b.cz);
     sfx.explosion(dist * 0.5);
@@ -1506,6 +1507,7 @@ function simStep(dt) {
   game.ladderLocks?.update(dt);
   game.drains?.update(dt);
   game.voids?.update(dt);
+  game.power?.update(dt);
   if (game.bot) {
     game.bot.syncMesh(dt);
     if (hud.frame % 4 === 0) {
@@ -1650,7 +1652,14 @@ function interactions(dt, hin) {
     if (hin.heal) h.useMedkit();
     return;
   }
-  if (phone) {
+  const wired = h.weapon === 'hack' ? null : game.power?.near(h.eye, h.aimDir);
+  if (wired) {
+    prompt = `${key} ${wired.verb}`;
+    if (tap && game.power.use(wired)) {
+      sfx.ui();
+      if (wired.kind === 'breaker' && !wired.on && !wired.site.run.closed(wired.id)) hud.toast('The breaker trips again: too much load behind it', 1800);
+    }
+  } else if (phone) {
     prompt = `${key} Call supply drop (${SUPPLY_COST} silver) · you have ${game.money}`;
     if (hin.interactPressed) {
       if (game.money >= SUPPLY_COST) { game.money -= SUPPLY_COST; game.runlog.spend(SUPPLY_COST); callSupply(phone.pos); }
@@ -2102,6 +2111,11 @@ async function buildZone(cfg) {
   game.ladderLocks = new LadderLocks(game, game.world);
   game.drains = new Drains(game, game.world);
   game.voids = new Voids(game, game.world);
+  game.power = game.world.buildings?.some((b) => b.power) ? new BuildingPower(game.world, {
+    send: (m) => game.net?.send(m),
+    seen: (from, to, slack) => { const d = to.clone().sub(from), len = d.length(), hit = raycast(from, d.divideScalar(len), len, { groups: pgroups(0xffff, GROUP.STATIC) }); return !hit || hit.distance > len - slack; },
+    fx: { spark: (p) => { game.combat?.sparks(p.clone(), new THREE.Vector3(0, 1, 0), 10); sfx.short(); }, out: (site, d) => { if (d.kind === 'source' && game.human && game.human.pos.distanceTo(site.at.get(d.id)) < 60) hud.toast('The generator is dead', 1600); } },
+  }) : null;
   game.hangar ||= new Hangar(game, game.design);
   game.deck ||= new HackDeck(game);
   game.deck.input = input;
@@ -2283,6 +2297,7 @@ function teardownZone() {
   game.combat?.clear(); game.combat = null;
   for (const d of game.drops) scene.remove(d.g);
   game.drops = [];
+  game.power = null;
   game.gates?.dispose(); game.gates = null; game.nav = null;
   game.warfront?.dispose(); game.warfront = null;
   game.loot?.dispose(); game.loot = null;
@@ -2822,7 +2837,7 @@ async function startGame() {
         if (w.enemyCfg) game.enemyCfg = w.enemyCfg;
         game.friendlyFire = !!w.ff;
         for (const [id, s] of w.scores || []) game.scores.set(id, s);
-        game._wrecks = w.wrecks;
+        game._wrecks = w.wrecks; game._power = w.power;
       } else game.friendlyFire = $('#ff').checked;
     } else game.selfId = 'local';
 
@@ -2857,6 +2872,8 @@ async function startGame() {
     await buildZone(worldConfig);
     for (const i of game._wrecks || []) game.wreckBuilding(i, true); // late join: buildings already down
     game._wrecks = null;
+    if (game._power) game.power?.restore(game._power);
+    game._power = null;
     const isAuthority = !game.net || game.net.isHost;
     game.scores.set(game.selfId, { name: game.pilotName, kills: game.scores.get(game.selfId)?.kills || 0 });
     game.firstRun = false; game.guide?.dispose(); game.guide = null; // forcedMission sets it on the very first run
