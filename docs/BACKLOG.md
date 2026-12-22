@@ -192,6 +192,47 @@ Lore in [LORE.md](LORE.md): "When a Falconer falls", "Eyrie stops on the road", 
    takes over the Link-Loss Perch Counter-Hex). Vigil: a roosted bird scans a cone and tallies machines to the glass,
    the orders box ("roosting · 2 Ironclads seen") and the drone-cam PiP. Orders: roost, keep vigil, sentry, come home.
    Rename the six-fan frame to Shrike.
+6. **In-game photo and clip sharing.** Purpose: faster iteration. A capture shows the exact state, so a bug report, an
+   AI-assisted PR review or a test failure arrives with a picture rather than a description.
+   - *Photo:* a key (pad: View/Back; phone: a pause-menu button) grabs the composed frame right after it renders
+     (`canvas.toBlob` in the same frame, so no `preserveDrawingBuffer` cost). A footer is stamped in: build commit,
+     ward and seed, mission, side, time of day and FPS. Whether to include the DOM HUD is an option; it is redrawn
+     onto the canvas, not captured with html2canvas.
+   - *Clip:* opt-in rolling replay of the last 15 s, off on the Low preset. WebCodecs `VideoEncoder` keeps a ring
+     of encoded chunks with a keyframe every second, muxed to WebM/MP4 on save; game audio comes through a
+     `MediaStreamDestination`. Fallback where WebCodecs is missing: two staggered `MediaRecorder`s on
+     `canvas.captureStream(30)`.
+   - *Debug bundle:* a JSON sidecar saved with each capture. It holds settings, device and GPU, `__errLog`,
+     `__game.lateShaders`, the run-log tail, the player's position and facing, the frame time spread and
+     renderer.info. `?repro=<bundle>` reloads the same ward, seed and mission at that spot. Stripped: pilot name,
+     room code, peer ids.
+   - *Sharing:* Web Share (files) on phones; download, or copy-to-clipboard for photos, elsewhere. "Report a bug"
+     opens a prefilled GitHub issue (bundle summary in the body; the player attaches the image). There is no upload
+     server: nothing leaves the device unless the player shares it.
+   - *Tests and CI:* `t.shot(name)` and `t.clip(name, s)` in `tests/lib.cjs` use the same capture path. A fixed-dt
+     mode (`?fixeddt`) records clips in game time, frame by frame, because SwiftShader runs at 1-2 FPS; ffmpeg turns
+     the frames into an MP4 in CI. The soak saves a shot and a bundle at every hitch, error and late shader.
+   - *PR review:* generalize `menu-shots.yml` into "play shots". It runs a scripted tour on a bench seed (on foot,
+     in flight, the PiP, night, the hack slate, the phone HUD) for the live site and for the branch, uploads both
+     sets and posts a before/after table on the PR. An AI reviewer reads the images and the bundles with the diff.
+   - Order: (1) photo + bundle + `t.shot`; (2) play-shots workflow; (3) rolling clips + share; (4) game-time clips
+     in CI; (5) the same bundle format in the engine edition (item 7).
+   - Open: key binding; HUD in photos on or off by default; clip length.
+7. **Two editions: browser (Three.js) and engine (Godot 4, GDScript).** There is no export path: it is a rewrite
+   (about 30k lines of JS; only about 6.4k have no tie to three, Rapier or the DOM). First, name the limit being hit:
+   phone GPU, main thread (move the sim to workers), memory and load, maintainability (`main.js` is 3.5k lines), or
+   scale and platforms (only this one argues for Godot).
+   - *Browser:* feature-frozen at today's set; gets fixes, performance work and data-driven content.
+   - *Godot:* the full game; new systems land here. GDScript, not C#, keeps Godot's web export possible; it would
+     not replace the Three.js build (download size, startup, phone browsers).
+   - Phases: (0) a parity sheet of which features go in which edition; (1) shared `data/*.json` (machine kinds,
+     weapons, loadout, Counter-Hexes, route nodes, Eyries, loot, strings) and one save schema; (2) seed test
+     vectors so city and route generation match across editions; (3) a Godot vertical slice (one ward, Falconer,
+     Sparrow and tether, one machine kind, crossbow, city-rise; 60 FPS on a mid-range phone is the go/no-go);
+     (4) port city/grid, AI (NavigationServer for A*), physics (Jolt for Rapier), hacking, water, the run loop
+     and the HUD; (5) co-op over Godot networking, no cross-play at first; (6) planned items 1-5 built in Godot.
+   - Risks: every fix is done twice (hence the freeze); the editions drift (the shared data and vectors catch it);
+     no playable Godot build until phase 3.
 
 ## Investigations
 - **Freeze after ~20 min play** (done: root cause was a removed Rapier body used again in the same update, by an enemy dying from a hard landing and by a drone destroyed by flooding. Both fixed, `removeBody` is safe to call twice, unit tests cover both, and a nightly soak in CI fails on any physics fault. See docs/postmortem-20-minute-freeze.md.)
