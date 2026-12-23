@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { R, phys, GROUPS, own, disown } from '../core/physics.js';
 import { rng } from '../world/arena.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FORGE_SHOPS, FORGE_CORE, forgeMods, forgeAmmo, rescaleHp, nearestForge, layoutShops, shopById, NO_MODS, HATCH, hatchOpen, inHatch, MAST, jamAt } from './forgeworks.js';
 
 export class Warfront {
@@ -157,9 +158,12 @@ export class Warfront {
     const y = world.groundAt(spot.x, spot.z);
     const g = new THREE.Group(); g.position.set(spot.x, y, spot.z);
     const add = (geo, m, x, yy, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, yy, z); o.castShadow = true; g.add(o); return o; };
-    for (const [x, z] of [[-0.5, -0.5], [0.5, -0.5], [0, 0.55]]) { const leg = add(new THREE.CylinderGeometry(0.07, 0.1, 14, 5), M.rust, x * 0.6, 7, z * 0.6); leg.rotation.set(z * -0.06, 0, x * 0.06); }
-    for (const yy of [3, 6.5, 10]) add(new THREE.TorusGeometry(0.42, 0.05, 4, 6), M.dark, 0, yy, 0).rotation.x = Math.PI / 2;
-    for (const yy of [11.5, 12.6, 13.5]) add(new THREE.BoxGeometry(2.2 - (yy - 11.5) * 0.5, 0.08, 0.08), M.dark, 0, yy, 0);
+    // One merged lattice (one draw call) and the lamp.
+    const parts = [];
+    for (const [x, z] of [[-0.5, -0.5], [0.5, -0.5], [0, 0.55]]) parts.push(new THREE.CylinderGeometry(0.07, 0.1, 14, 5).rotateZ(x * 0.06).rotateX(z * -0.06).translate(x * 0.6, 7, z * 0.6));
+    for (const yy of [3, 6.5, 10]) parts.push(new THREE.TorusGeometry(0.42, 0.05, 4, 6).rotateX(Math.PI / 2).translate(0, yy, 0));
+    for (const yy of [11.5, 12.6, 13.5]) parts.push(new THREE.BoxGeometry(2.2 - (yy - 11.5) * 0.5, 0.08, 0.08).translate(0, yy, 0));
+    add(mergeGeometries(parts.map((q) => (q.index ? q.toNonIndexed() : q))), M.rust, 0, 0, 0);
     const lamp = add(new THREE.SphereGeometry(0.28, 8, 6), M.red, 0, 14.3, 0);
     this.root.add(g);
     this.game.thermal?.add(lamp, 1);
