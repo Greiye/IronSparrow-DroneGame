@@ -9,6 +9,7 @@ import { sfx } from '../core/audio.js';
 import { stepIndex, nextTell } from '../core/audiomath.js';
 import { zoneAt, localHit, freshPlates, strike, PLATE_BIT, PLATE_TOAST, SHIELD, hasShield, shieldBlocks, POD, podHit, cookOff } from './weakpoints.js';
 import { freeTree } from '../core/dispose.js';
+import { MACHINE_BUDGET, pickUpdates } from '../ai/budget.js';
 import { sel, seq, cond, act, SUCCESS, FAILURE, RUNNING } from '../ai/bt.js';
 import { Blackboard } from '../ai/blackboard.js';
 import { navSteer } from '../ai/nav.js';
@@ -1384,6 +1385,7 @@ export class Enemies {
     this.bb = new Blackboard();
     this.cover = game.cover || null;
     this.coverBudget = 0;
+    this.budget = cfg.budget || MACHINE_BUDGET.desktop; // crowd size and AI updates per step (ai/budget.js)
     Instanced.scene = game.scene;
     Instanced.thermal = game.thermal;
     this.controller = phys.world.createCharacterController(0.05);
@@ -1433,6 +1435,7 @@ export class Enemies {
   }
 
   populate(count) {
+    count = Math.min(count, this.budget.ambient);
     this.targetCount = count;
     for (let i = 0; this.list.length < count && i < count * 4; i++) this.spawnRandom();
     this.applyDormancy();
@@ -1473,7 +1476,12 @@ export class Enemies {
     return e;
   }
 
+  // Room left under the crowd limit. Only the random spawns below heed it: what a mission places
+  // with spawn() (its boss, its guards) always arrives.
+  get room() { return Math.max(0, this.budget.maxMachines - this.list.length); }
+
   spawnRandom(type = this.pickType(), opts = {}) {
+    if (!this.room) return null;
     let p = null;
     for (let i = 0; i < 10 && !p; i++) {
       const c = opts.near ? opts.near.clone().add(new THREE.Vector3().setFromCylindricalCoords(opts.rMin + rand() * (opts.rMax - opts.rMin), rand() * Math.PI * 2, 0)) : null;
@@ -1499,7 +1507,7 @@ export class Enemies {
       }
     }
     if (T.group) {
-      const n = T.group[0] + Math.floor(rand() * (T.group[1] - T.group[0] + 1));
+      const n = Math.min(this.room, T.group[0] + Math.floor(rand() * (T.group[1] - T.group[0] + 1)));
       let first = null;
       for (let i = 0; i < n; i++) { const e = this.spawn(type, p.clone().add(new THREE.Vector3((rand() - 0.5) * 6, 0, (rand() - 0.5) * 6)), opts); first ||= e; }
       return first;
@@ -1540,6 +1548,11 @@ export class Enemies {
     this.bb.advance(dt);
     if (this.tick % 600 === 0) this.bb.sweep();
     this.coverBudget = 6;
+    // Stagger AI: nearby machines run at 15 Hz, distant ones at 5 Hz, spread across steps. A machine the
+    // budget turned away stays due (late) until its turn comes.
+    const isDue = (e) => e.late || (this.tick + e.id) % (near(e) ? 2 : 6) === 0;
+    const picked = pickUpdates(this.list.filter((e) => e.alive && !e.proxy && !e.dormant && isDue(e)), this.budget.updatesPerStep);
+    let ran = 0;
     for (const e of [...this.list]) {
       if (!e.alive) continue;
       // Audio tells: each machine kind makes its own noise now and then, so you can hear what is near.
@@ -1552,10 +1565,11 @@ export class Enemies {
         if ((this.tick + e.id) % 30 === 0 && this.targets.some((t) => t.pos.distanceToSquared(e.position) < 55 * 55)) this.wake(e);
         continue;
       }
-      // Stagger AI: nearby machines run at 30 Hz, distant ones at 10 Hz, spread across steps.
       e.acc = (e.acc || 0) + dt;
-      const every = near(e) ? 2 : 6;
-      if ((this.tick + e.id) % every) continue;
+      if (!isDue(e)) continue;
+      e.late = picked ? !picked.has(e) : ran >= this.budget.updatesPerStep; // ran: sleepers woken this very step
+      if (e.late) continue;
+      ran++;
       this.step(e, Math.min(e.acc, 0.12), e.acc);
       e.acc = 0;
     }

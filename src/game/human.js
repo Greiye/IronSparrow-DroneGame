@@ -208,12 +208,14 @@ export class Human {
   }
 
   // Pick up a captured Host weapon: a fresh charge, slotted after your own guns.
-  takeCaptured(k) {
-    if (this.machine || !HUMAN_WEAPONS[k]?.captured) return false;
+  takeCaptured(k) { return HUMAN_WEAPONS[k]?.captured ? this.giveWeapon(k) : false; }
+  // Put any weapon in hand with a full issue of bolts (captured ones, and debug mode's Give).
+  giveWeapon(k) {
+    if (this.machine || !HUMAN_WEAPONS[k]) return false;
     if (!this.weapons.includes(k)) this.weapons.push(k);
-    this.ammo[k] = { mag: HUMAN_WEAPONS[k].mag, reserve: 0 };
-    if (!this.vms[k]) { const v = buildViewModel(k); this.vms[k] = v; this.vmGroup.add(v); }
-    this.weapon = k; this.reloading = 0; this.swapT = 0.35 * (HUMAN_WEAPONS[k].swap || 1); this.showWeapon();
+    this.ammo[k] = newAmmo(HUMAN_WEAPONS[k], this.W(k).mag);
+    if (!this.vms[k]) { const v = buildViewModel(k); this.vms[k] = v; applyModVisuals(v, this.game.mods?.[k]); this.vmGroup.add(v); }
+    this.weapon = k; this.reloading = 0; this.plan = null; this.swapT = 0.35 * (HUMAN_WEAPONS[k].swap || 1); this.showWeapon();
     return true;
   }
   // A captured weapon ran dry: it burns out and is only scrap now.

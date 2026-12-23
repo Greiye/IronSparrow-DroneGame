@@ -47,6 +47,7 @@ import { Ambient } from './world/ambient.js';
 import { soldierMaterial, SOLDIER_MODELS } from './game/models.js';
 import { snapshot as photoSnapshot, encode as photoEncode, save as photoSave } from './ui/photo.js';
 import { scrub, vec, photoName } from './core/bundle.js';
+import { MACHINE_BUDGET, machineBudget } from './ai/budget.js';
 import { CoverMap } from './ai/cover.js';
 import { NavGrid } from './ai/nav.js';
 import { AlertMap, ALERT_NAMES } from './ai/alert.js';
@@ -101,6 +102,8 @@ import { ScreenFx } from './ui/screenFx.js';
 import { ActionWheel } from './ui/actionWheel.js';
 import { AiDebug } from './ui/aiDebug.js';
 import { DevDebug } from './ui/devDebug.js';
+import { placesOf, yawTo, DEV_PLACES } from './game/devPlaces.js';
+import { KIT, KIT_MAX } from './game/kit.js';
 import { ISSUE, surplus, apply as applyPack, fit as fitPack, deposit, loadStash, saveStash, takeOutbound, clean as cleanPack, add as addPack, isEmpty, describe as describePack, total as packTotal } from './game/stash.js';
 import { openStash } from './ui/stashScreen.js';
 import { modStats } from './game/gunsmith.js';
@@ -311,13 +314,73 @@ function devTeleport(where) {
   if (where === 'home') ({ x, z } = w.home);
   else if (where === 'random') { const p = w.randomGroundPoint?.(); if (!p) return; ({ x, z } = p); }
   else { const yaw = who === game.human ? who.yaw : Math.atan2(-camera.getWorldDirection(_devV).x, -_devV.z); x = who.pos.x - Math.sin(yaw) * 30; z = who.pos.z - Math.cos(yaw) * 30; }
-  const y = w.groundAt(x, z);
+  devPlace(who, x, z);
+}
+// Put whoever you control on the ground at (x, z), or 3 m over it for a Sparrow. False if they can't move.
+function devPlace(who, x, z) {
+  const y = game.world.groundAt(x, z);
   if (who === game.human) {
-    if (who.vehicle) return hud.toast('Leave the vehicle first', 1200);
+    if (who.vehicle) { hud.toast('Leave the vehicle first', 1200); return false; }
     who.body.setTranslation({ x, y: y + who.S.center + 0.1, z }, true); who.pos.set(x, y, z); who.vel.set(0, 0, 0); who.vy = 0;
   } else {
     who.body.setTranslation({ x, y: y + 3, z }, true); who.body.setLinvel({ x: 0, y: 0, z: 0 }, true); who.pos?.set(x, y + 3, z);
   }
+  return true;
+}
+// Go: the next place of a kind in this ward, facing it. Pressing again moves on to the following one.
+const devNext = {};
+function devGo(id) {
+  const who = devFocus(); if (!who || !game.running) return;
+  if (game.loom?.active) return hud.toast('Leave the Loom first', 1200);
+  const name = DEV_PLACES.find((p) => p.id === id).name, list = placesOf(game, id);
+  if (!list.length) return hud.toast(`No ${name.toLowerCase()} left in this ward`, 1600);
+  const i = (devNext[id] ?? 0) % list.length, p = list[i];
+  if (!devPlace(who, p.at.x, p.at.z)) return;
+  devNext[id] = i + 1;
+  if (who === game.human) {
+    who.yaw = yawTo(p.at, p.look); who.pitch = 0;
+    if (id === 'loom') who.giveWeapon('hack'); // the junction only answers the hack deck
+  }
+  hud.toast(`${name} ${i + 1} of ${list.length}${p.note ? ` · ${p.note}` : ''}`, 1800);
+}
+function devGive(what) {
+  const h = game.human; if (!game.running || !h?.alive) return;
+  if (what === 'silver') return game.earn(500, 'debug');
+  if (h.machine) return hud.toast('Free Folk gear: Falconers only', 1400);
+  if (what === 'supplies') {
+    h.resupply(10); // plates, limbs, dressings, bolts, grenades, health
+    for (const k of h.weapons) if (HUMAN_WEAPONS[k].mag) h.ammo[k].mag = h.W(k).mag;
+    if (h.kit) for (const k of Object.keys(KIT)) h.kit[k] = KIT_MAX;
+    h.medkits = 3; h.spareParts = Math.max(h.spareParts, 20);
+    game.hangar?.chargeAll(1);
+    if (game.bot) { game.bot.energy = game.bot.stats.energy; game.bot.tools.forEach((t) => t.refill?.()); }
+    hud.toast('Full ammo, kit, scrap and Sparrow batteries', 1600);
+  } else if (what === 'sparrow') {
+    if (game.hangar.count >= MAX_DRONES) return hud.toast(`You carry ${MAX_DRONES} Sparrows already`, 1400);
+    game.hangar.drones.push(game.hangar.fresh(game.design));
+    hud.toast(`Sparrow added (${game.hangar.count}/${MAX_DRONES})`, 1400);
+  } else if (what === 'fittings') openGunsmith(true);
+  else if (what === 'builder') openRedesign(true);
+}
+// Writs: the host decides, and a building test has none.
+function devWritOk() {
+  if (!game.running || !game.mission) { if (game.testing) hud.toast('No writs in a building test', 1400); return false; }
+  if (game.net && !game.net.isHost) { hud.toast('Only the host can change the writ', 1400); return false; }
+  return true;
+}
+function devMission(type) {
+  if (!devWritOk() || game.traveling || game.runOver) return;
+  if (game.side === 'machine') return hud.toast('Free Folk writs only', 1400);
+  game.exitOpen = false; game.huntOn = false;
+  const cfg = { ...generateMission(Math.floor(Math.random() * 1e9), type), mods: [] }; // no random trials
+  game.startMission(cfg);
+  game.net?.send({ t: 'mnew', mission: cfg });
+  hud.toast(`Writ started: ${game.mission.name}`, 1600);
+}
+function devEndMission(win) {
+  if (!devWritOk()) return;
+  if (game.mission.done) return hud.toast('This writ is already over: start another', 1600);
+  game.mission.finish(win, win ? 'Won from debug mode.' : 'Lost from debug mode.');
 }
 const _devV = new THREE.Vector3();
 const devDebug = new DevDebug({
@@ -332,6 +395,14 @@ const devDebug = new DevDebug({
     hud.toast(e ? `Spawned ${e.T?.name || type}` : 'Machine cap reached', 900);
   },
   teleport: devTeleport,
+  go: devGo,
+  give: devGive,
+  weapon: (k) => {
+    if (!game.running || !game.human?.alive) return;
+    hud.toast(game.human.giveWeapon(k) ? `${HUMAN_WEAPONS[k].name} in hand` : 'Free Folk gear: Falconers only', 1400);
+  },
+  mission: devMission,
+  endMission: devEndMission,
   clear: () => { for (const e of [...(game.enemies?.list || [])]) game.enemies.kill(e, null, null, true); },
   readout: () => {
     const who = devFocus(), p = who?.pos;
@@ -1097,8 +1168,10 @@ function switchDrone() {
 // In-game redesign: opens the Bot Builder over the game (paused in solo, live in multiplayer).
 // ---------- gunsmith (workbench) ----------
 let gsWeapon = null;
-function openGunsmith() {
+let gsFree = false; // opened from debug mode: every fitting is free, and nothing is bought or saved
+function openGunsmith(free = false) {
   if (!game.running || !$('#gunsmith').hidden) return;
+  gsFree = free;
   game.paused = !game.net; input.enabled = false; document.exitPointerLock?.(); silenceMotor();
   const h = game.human;
   const carried = (h?.weapons || []).filter((w) => MODDABLE.includes(w));
@@ -1118,7 +1191,7 @@ function renderGunsmith() {
   $('#gs-tabs').innerHTML = carried.map((w) => `<button type="button" data-w="${w}" aria-pressed="${w === gsWeapon}">${HUMAN_WEAPONS[w].name}</button>`).join('');
   const fit = game.mods[gsWeapon];
   $('#gs-slots').innerHTML = !fit ? '' : Object.entries(MOD_SLOTS).map(([sk, S]) => `<section><label>${S.name}</label><div class="gs-opts">${
-    Object.entries(S.opts).map(([ok, o]) => { const id = `${gsWeapon}.${sk}.${ok}`, have = !o.cost || owned.has(id);
+    Object.entries(S.opts).map(([ok, o]) => { const id = `${gsWeapon}.${sk}.${ok}`, have = gsFree || !o.cost || owned.has(id);
       return `<button type="button" class="gs-opt${fit[sk] === ok ? ' on' : ''}" data-s="${sk}" data-o="${ok}"><b>${o.name}</b><small>${have ? (fit[sk] === ok ? 'fitted' : 'owned') : `${o.cost} silver`}</small>${o.info ? `<i>${o.info}</i>` : ''}</button>`; }).join('')
   }</div></section>`).join('') + `<p class="hint">Silver: ${game.money}</p>`;
 }
@@ -1127,16 +1200,16 @@ $('#gs-slots').addEventListener('click', (e) => {
   const b = e.target.closest('.gs-opt'); if (!b || !gsWeapon) return;
   const sk = b.dataset.s, ok = b.dataset.o, o = MOD_SLOTS[sk].opts[ok], id = `${gsWeapon}.${sk}.${ok}`;
   const owned = new Set(game.mods._owned || []);
-  if (o.cost && !owned.has(id)) {
+  if (o.cost && !owned.has(id) && !gsFree) {
     if (game.money < o.cost) { $('#gs-msg').textContent = `${o.name} costs ${o.cost} silver; you have ${game.money}. Strip salvage (◈) for more.`; return; }
     game.money -= o.cost; game.runlog.spend(o.cost); owned.add(id); game.mods._owned = [...owned];
   }
-  game.mods[gsWeapon][sk] = ok; saveMods(game.mods);
+  game.mods[gsWeapon][sk] = ok; if (!gsFree) saveMods(game.mods);
   game.human?.refitMods(); sfx.click?.();
   $('#gs-msg').textContent = `${HUMAN_WEAPONS[gsWeapon].name}: ${o.name} ${MOD_SLOTS[sk].name.toLowerCase()} fitted.`;
   renderGunsmith();
 });
-game.openGunsmith = openGunsmith;
+game.openGunsmith = () => openGunsmith();
 $('#gs-close').addEventListener('click', () => closeGunsmith());
 $('#gs-mews').addEventListener('click', () => { closeGunsmith(false); openRedesign(true); });
 
@@ -3074,7 +3147,8 @@ function enemyConfig() {
   document.querySelectorAll('#enemy-types input').forEach((c) => { types[c.dataset.k] = c.checked; });
   document.querySelectorAll('#enemy-weapons input').forEach((c) => { weapons[c.dataset.k] = c.checked; });
   const count = +$('#enemy-count').value;
-  return { v2: true, count, maxCount: Math.max(100, count), behavior: $('#enemy-behavior').value, difficulty: $('#enemy-difficulty').value, types, weapons, npc: { on: $('#npc-on').checked, squads: +$('#npc-squads').value } };
+  const budget = machineBudget({ phone: COARSE, unlock: $('#enemy-unlock').checked, count });
+  return { v2: true, count, maxCount: Math.max(100, count), budget, behavior: $('#enemy-behavior').value, difficulty: $('#enemy-difficulty').value, types, weapons, npc: { on: $('#npc-on').checked, squads: +$('#npc-squads').value } };
 }
 
 function buildEnemyChecks() {
@@ -3085,7 +3159,8 @@ function buildEnemyChecks() {
   w.innerHTML = '<h4>Machine weapons</h4>' + Object.entries(ENEMY_WEAPONS).filter(([, W]) => !W.always)
     .map(([k, W]) => `<label class="check"><input type="checkbox" data-k="${k}" ${saved.weapons?.[k] === false ? '' : 'checked'}> ${W.name}</label>`).join('');
   $('#enemy-unlock').checked = !!saved.unlock;
-  $('#enemy-count').max = saved.unlock ? 250 : 100;
+  $('#enemy-unlock').closest('label').hidden = COARSE; // a phone keeps to its budget
+  $('#enemy-count').max = maxMachines(saved.unlock);
   // Fewer, tougher-feeling machines: the default fell from 40 to 24 once hits started to shove them. A saved 40 was the old default.
   $('#enemy-count').value = saved.count == null || (saved.count === 40 && !saved.v2) ? 24 : saved.count;
   $('#enemy-behavior').value = saved.behavior || 'patrol';
@@ -3094,9 +3169,11 @@ function buildEnemyChecks() {
   $('#enemy-difficulty').value = saved.difficulty || 'veteran';
   syncCountLabel();
 }
+// Top of the machine-count slider: what this device's AI budget (ai/budget.js) can field.
+function maxMachines(unlock) { return machineBudget({ phone: COARSE, unlock, count: 250 }).ambient; }
 function syncCountLabel() {
   const n = +$('#enemy-count').value;
-  $('#enemy-count-label').textContent = n > 100 ? `${n} (heavy load)` : n === 0 ? '0 (mission machines only)' : n;
+  $('#enemy-count-label').textContent = n > MACHINE_BUDGET.desktop.ambient ? `${n} (heavy load)` : n === 0 ? '0 (mission machines only)' : n;
 }
 
 function designs() { return loadDesigns(); }
@@ -3248,8 +3325,7 @@ document.querySelectorAll('#mp-seg button').forEach((b) => b.addEventListener('c
   settings.mp = b.dataset.mp; saveSettings(); syncMenu();
 }));
 $('#enemy-unlock').addEventListener('change', (e) => {
-  $('#enemy-count').max = e.target.checked ? 250 : 100;
-  if (!e.target.checked && +$('#enemy-count').value > 100) $('#enemy-count').value = 100;
+  $('#enemy-count').max = maxMachines(e.target.checked); // the browser pulls the value down with it
   syncCountLabel(); readMenu();
 });
 $('#enemy-count').addEventListener('input', syncCountLabel);
