@@ -1,15 +1,23 @@
 #!/usr/bin/env node
-// Print the debug bundle saved inside an Iron Sparrow photo: node tools/bundle.cjs photo.png [--json]
+// Print the debug bundle saved inside an Iron Sparrow photo: node tools/bundle.cjs photo.png [--json | --link [base]]
+// --link prints a ?repro= link that opens the photo's ward at the same spot (default base: the live site).
 // (The bundle is an iTXt chunk, keyword "ironsparrow-bundle"; see src/core/pngText.js.)
 const fs = require('node:fs');
 (async () => {
   const file = process.argv[2];
-  if (!file) { console.error('usage: node tools/bundle.cjs <photo.png> [--json]'); process.exit(2); }
+  if (!file) { console.error('usage: node tools/bundle.cjs <photo.png> [--json | --link [base]]'); process.exit(2); }
   const { readTextChunks, BUNDLE_KEY } = await import('../src/core/pngText.js');
   const text = readTextChunks(new Uint8Array(fs.readFileSync(file)))[BUNDLE_KEY];
   if (!text) { console.error('no Iron Sparrow bundle in this file'); process.exit(1); }
   const b = JSON.parse(text);
   if (process.argv.includes('--json')) { console.log(JSON.stringify(b, null, 2)); return; }
+  const li = process.argv.indexOf('--link');
+  if (li > 0) {
+    const { reproLink } = await import('../src/core/repro.js');
+    const link = reproLink(b, process.argv[li + 1] || 'https://greiye.github.io/IronSparrow-DroneGame/');
+    if (!link) { console.error('this photo has no ward to reopen (a building test or the real-world map)'); process.exit(1); }
+    console.log(link); return;
+  }
   const w = b.ward || {}, p = b.perf || {};
   console.log(`Iron Sparrow v${b.version} ${b.commit || ''} · ${b.time}`);
   console.log(`ward ${w.index + 1} · seed ${w.seed} · ${w.size} · ${w.mission} · ${w.time} · side ${b.side} · ${b.net}`);
