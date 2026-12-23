@@ -9,6 +9,7 @@
 /* ---------- title ---------- */
 .ms-title { display: grid; gap: var(--ms-gap); width: min(500px, 100%); }
 .ms-brand h1 { font-size: clamp(2rem, min(6vw, 8vh), 3.6rem); letter-spacing: .1em; white-space: nowrap; }
+.ms-emblem { display: block; height: clamp(48px, 13vh, 104px); width: auto; margin: 0 0 10px -2px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6)); }
 .ms-era { margin: 0 0 6px; font-family: var(--f-meta); font-size: .72rem; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); }
 .ms-sub { margin: 6px 0 0; font-family: var(--f-caps); font-size: 1.05rem; letter-spacing: .3em; color: var(--gild); }
 .ms-sub::before { content: "✦ "; color: var(--frame-dim); letter-spacing: 0; }
