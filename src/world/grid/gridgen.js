@@ -43,7 +43,7 @@ const TERRACE = { downtown: 0.3, market: 0.22, industrial: 0.18, residential: 0.
 const FACADE = { downtown: 'mid', market: 'old', industrial: 'mid', residential: 'mid', ruined: 'old' };
 
 export function generateGridWard(o) {
-  const { r, x0, x1, z0, z1, gates = [], reserved = () => false, maxLevel = MAX_LEVEL, seedSalt = 0, prefabs = [], prefabShare = PREFAB_SHARE, park = false } = o;
+  const { r, x0, x1, z0, z1, gates = [], reserved = () => false, maxLevel = MAX_LEVEL, seedSalt = 0, prefabs = [], prefabShare = PREFAB_SHARE, park = false, showcase = null } = o;
   const pr = o.prefabRng || rng(0x5eed ^ Math.floor(x0 * 131 + z0 * 7)); // its own stream: the pool never moves the layout
   // ---------- tile grid ----------
   const gx0 = Math.ceil(x0 / TILE) * TILE, gz0 = Math.ceil(z0 / TILE) * TILE;
@@ -419,7 +419,7 @@ export function generateGridWard(o) {
     return 9 + r() * 12 + dens * 26 * r();
   };
   // A footprint of tiles [i0..i1] x [j0..j1] facing direction (fx, fz) (toward its street).
-  function place(i0, i1, j0, j1, fx, fz, dk, tower) {
+  function place(i0, i1, j0, j1, fx, fz, dk, tower, fixed = null) {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const t = id(i, j); if (t < 0 || kind[t] !== T.LOT || bld[t] >= 0 || ramp[t]) return null; }
     const x = (tx(i0) + tx(i1 + 1)) / 2, z = (tz(j0) + tz(j1 + 1)) / 2;
     const ext = (i1 - i0 + 1) * TILE - 1, dep = (j1 - j0 + 1) * TILE - 1;
@@ -433,8 +433,8 @@ export function generateGridWard(o) {
     };
     // Now and then, a building designed in the BuildingModule (a building file) takes the slot.
     const tw = alongX ? i1 - i0 + 1 : j1 - j0 + 1, td = alongX ? j1 - j0 + 1 : i1 - i0 + 1;
-    if (!tower && prefabs.length && pr() < prefabShare) {
-      const p = choosePrefab(prefabs, { district: dk, tw, td, r: pr });
+    if (fixed || (!tower && prefabs.length && pr() < prefabShare)) {
+      const p = fixed || choosePrefab(prefabs, { district: dk, tw, td, r: pr });
       if (p) {
         // Centred along the frontage, pushed up to the street side of the slot.
         const push = (b.d - p.d) / 2, fx2 = -Math.sin(yaw), fz2 = -Math.cos(yaw);
@@ -452,6 +452,28 @@ export function generateGridWard(o) {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) bld[id(i, j)] = buildings.length;
     buildings.push(b);
     return b;
+  }
+  // A building under test (src/game/testBuilding.js) goes in before the rest, in the middle of the best
+  // block side for it; the ordinary buildings then fill in around it.
+  const shown = showcase ? placeShowcase(showcase) : null;
+  function placeShowcase(p) {
+    let best = null;
+    for (const b of blocks) {
+      if (b.plaza || reserved(b.x, b.z, 30)) continue;
+      const li0 = b.i0 + 1, li1 = b.i1 - 1, lj0 = b.j0 + 1, lj1 = b.j1 - 1;
+      for (const [fx, fz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+        const ni = fz ? p.tw : p.td, nj = fz ? p.td : p.tw;
+        if (li1 - li0 + 1 < ni || lj1 - lj0 + 1 < nj) continue;
+        const i0 = fx < 0 ? li0 : fx > 0 ? li1 - ni + 1 : li0 + ((li1 - li0 + 1 - ni) >> 1), j0 = fz < 0 ? lj0 : fz > 0 ? lj1 - nj + 1 : lj0 + ((lj1 - lj0 + 1 - nj) >> 1);
+        // The way up to the door: the street tiles in front, flat and level with the block, above the flood.
+        const di = i0 + (ni >> 1), dj = j0 + (nj >> 1);
+        const st = id(fx < 0 ? b.i0 - 1 : fx > 0 ? b.i1 + 1 : di, fz < 0 ? b.j0 - 1 : fz > 0 ? b.j1 + 1 : dj);
+        if (st < 0 || !isRoad(kind[st])) continue;
+        const score = Math.abs(level[st] - b.level) * 10 + (ramp[st] ? 5 : 0) + (b.level < 1 ? 20 : 0) + Math.hypot(b.x - (x0 + x1) / 2, b.z - (z0 + z1) / 2) / 100;
+        if (!best || score < best.score) best = { score, args: [i0, i0 + ni - 1, j0, j0 + nj - 1, fx, fz, b.district] };
+      }
+    }
+    return best && place(...best.args, false, p);
   }
   for (const b of blocks) {
     if (b.plaza) continue;
@@ -524,7 +546,7 @@ export function generateGridWard(o) {
     kind: 'grid', TILE, LEVEL, gx0, gz0, nx, nz, tiles: { kind, level, ramp, dist, flags, block, bld, roadW, tun }, id, tileAt, tileOf, inGrid,
     segments, junctions, blocks, walls, surf, heightAt, field, tunnels,
     deckAt: (x, z) => { for (const q of tunnels) if (x >= q.deck.x0 && x <= q.deck.x1 && z >= q.deck.z0 && z <= q.deck.z1) return q.y; return null; },
-    centres, buildings, lots, arterials, density,
+    centres, buildings, lots, arterials, density, ...(showcase ? { showcase: shown } : {}),
     isStreet, roadKind, roadDir, occupied: inBuilding, district: (x, z) => { const t = tileOf(x, z); return t < 0 ? null : DISTRICTS[dist[t]]; },
   };
   // Vertical structures (stairs, towers, outside stairs, bridges) before sockets, so props keep off them.

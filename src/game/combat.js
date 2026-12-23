@@ -167,6 +167,7 @@ export class Combat {
     if (hit) { this.sparks(hit.point, hit.normal, 8); sfx.hit(); }
     this.game.enemies?.suppress(origin, end);
     if (remote) return null;
+    this.game.power?.shot(origin, end, damage);
     { const mn = this.game.mines?.near(end, 0.9); if (mn) this.game.mines.detonate(mn, true); }
     this.game.enemies?.noise(origin, noiseR);
     let headshot = false;
@@ -212,6 +213,7 @@ export class Combat {
       return true;
     });
     if (this.game.bot) this.game.bot.blastT = 0.4;
+    this.game.power?.blast(pos, radius, power);
     // Buildings: facade damage everywhere, integrity on the authority (which announces collapses).
     const net = this.game.net;
     for (const i of this.game.world?.blastBuildings?.(pos, radius, power, !net || net.isHost) || []) this.game.wreckBuilding?.(i);

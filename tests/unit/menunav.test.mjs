@@ -19,18 +19,18 @@ test('every one of the old menu sections lives on exactly one screen', () => {
 });
 
 test('title choices: first visit leads with New run', () => {
-  assert.deepEqual(ids(titleItems({})), ['new', 'options', 'codex', 'versions', 'credits']);
+  assert.deepEqual(ids(titleItems({})), ['new', 'options', 'codex', 'building', 'versions', 'credits']);
   assert.equal(defaultTitleItem({}), 'new');
 });
 
 test('title choices: a saved run leads with Continue, New run stays', () => {
-  assert.deepEqual(ids(titleItems({ hasRun: true })), ['continue', 'new', 'options', 'codex', 'versions', 'credits']);
+  assert.deepEqual(ids(titleItems({ hasRun: true })), ['continue', 'new', 'options', 'codex', 'building', 'versions', 'credits']);
   assert.equal(defaultTitleItem({ hasRun: true }), 'continue');
   assert.equal(titleItems({ hasRun: true }).filter((i) => i.primary).length, 1);
 });
 
 test('title choices: Back to Artheria only for hub arrivals, Credits stays the bottom-most entry', () => {
-  assert.deepEqual(ids(titleItems({ hub: true })), ['new', 'options', 'codex', 'versions', 'hub', 'credits']);
+  assert.deepEqual(ids(titleItems({ hub: true })), ['new', 'options', 'codex', 'building', 'versions', 'hub', 'credits']);
   assert.ok(!ids(titleItems({ hub: true, running: true })).includes('hub'));
 });
 

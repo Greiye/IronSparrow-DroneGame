@@ -8,7 +8,8 @@
        "front": "-z",                            // the side with the door, faces the street ("-z" "+z" "-x" "+x")
        "weight": 1,                              // relative pick chance in its pool
        "vines": 1,                               // how overgrown (0 none, 1 normal, 2 heavy; omit: 1), see grid/vines.js
-       "world": { ...BuildWorld.serialize({ terrain: false }) }   // format "build-world", version 3
+       "world": { ...BuildWorld.serialize({ terrain: false }) },  // format "build-world", version 3
+       "fittings": { colors, parts, solids }     // optional: furniture baked to primitives, see parseFittings
      }
    A bare BuildWorld save ({ format: "build-world", ... }) also loads, as front "-z", any district.
 
@@ -43,6 +44,62 @@ function mergeCells(cells) {
     out.push([x, y, z, nx, ny, nz]);
   }
   return out;
+}
+
+/* Furniture, baked by the BuildingModule into coloured primitives (its adapters/three/bakeFittings.js):
+     parts  [shape, colour index, glow 0|1, x, y, z, qx, qy, qz, qw, ...dims]   b box w,h,d; c cylinder
+            rTop,rBottom,h; s sphere r; t torus R,tube
+     solids [x, y, z, w, h, d, yaw]   boxes to bump into
+   Moved into the prefab's frame by `place` (x, z) -> [x, z], the ground offset and the turn `a` about y.
+   Malformed rows are dropped, so a hand-edited file can't break the ward. */
+const FIT_DIMS = { b: 3, c: 3, s: 1, t: 2 }, MAX_FITTINGS = 6000;
+function parseFittings(f, place, y0, a) {
+  const colors = Array.isArray(f?.colors) ? f.colors : [], num = (v) => v.every(Number.isFinite);
+  const ay = Math.sin(a / 2), aw = Math.cos(a / 2), parts = [], solids = [], live = [], at = new Map(); // at: row in the file -> part
+  const hex = (i) => (/^#[0-9a-f]{6}$/i.test(colors[i]) ? colors[i] : null);
+  for (const [i, row] of (Array.isArray(f?.parts) ? f.parts : []).slice(0, MAX_FITTINGS).entries()) {
+    if (!Array.isArray(row)) continue;
+    const [shape, ci, glow, x, y, z, qx, qy, qz, qw, ...dims] = row;
+    if (!Object.hasOwn(FIT_DIMS, shape) || dims.length !== FIT_DIMS[shape] || !num([x, y, z, qx, qy, qz, qw, ...dims]) || dims.some((d) => d < 0 || d > 50)) continue;
+    const [px, pz] = place(x, z);
+    at.set(i, parts.length);
+    parts.push({
+      shape, dims, glow: !!glow, color: hex(ci) || '#888888', x: px, y: y - y0, z: pz,
+      q: [aw * qx + ay * qz, aw * qy + ay * qw, aw * qz - ay * qx, aw * qw - ay * qy], // the turn, then the part's own rotation
+    });
+  }
+  for (const row of (Array.isArray(f?.solids) ? f.solids : []).slice(0, MAX_FITTINGS)) {
+    if (!Array.isArray(row) || row.length !== 7 || !num(row) || row.slice(3, 6).some((d) => !(d > 0 && d < 50))) continue;
+    const [px, pz] = place(row[0], row[2]);
+    solids.push({ x: px, y: row[1] - y0, z: pz, w: row[3], h: row[4], d: row[5], yaw: row[6] + a });
+  }
+  // Parts that follow the power: on / off are colours, null hides the part in that state.
+  for (const row of (Array.isArray(f?.live) ? f.live : []).slice(0, MAX_FITTINGS)) {
+    if (!Array.isArray(row) || !at.has(row[0]) || !Number.isInteger(row[1])) continue;
+    live.push({ part: at.get(row[0]), id: row[1], what: ['powered', 'closed', 'panel'][row[2]] || 'powered', on: hex(row[3]), off: hex(row[4]) });
+  }
+  return { parts, solids, live };
+}
+
+// The circuit table (BuildingModule PowerGrid.circuits(), run by powerRuntime.js), positions in the building's frame.
+const POWER_KINDS = new Set(['source', 'solar', 'mains', 'battery', 'load', 'switch', 'button', 'breaker', 'junction']), MAX_DEVICES = 400;
+function parsePower(t, place, y0, a) {
+  const pos = (v) => (Number.isFinite(v) && v > 0 ? Math.min(v, 1e9) : 0), list = (v) => (Array.isArray(v) ? v.slice(0, MAX_DEVICES) : []);
+  const devices = [], ids = new Set();
+  for (const d of list(t?.devices)) {
+    if (!d || !Number.isInteger(d.id) || ids.has(d.id) || !POWER_KINDS.has(d.kind) || ![d.pos?.x, d.pos?.y, d.pos?.z].every(Number.isFinite)) continue;
+    const [x, z] = place(d.pos.x, d.pos.z), size = Array.isArray(d.size) && d.size.length === 3 && d.size.every((v) => v > 0 && v < 20) ? [...d.size] : [0.3, 0.3, 0.2];
+    ids.add(d.id);
+    devices.push({
+      id: d.id, type: String(d.type).slice(0, 40), kind: d.kind, net: d.net, on: d.on !== false, light: d.light === true, door: d.door === true,
+      watts: pos(d.watts), rating: pos(d.rating), rate: pos(d.rate), hold: Math.min(pos(d.hold) || 6, 600),
+      pos: { x, y: d.pos.y - y0, z }, yaw: (Number.isFinite(d.yaw) ? d.yaw : 0) + a, mount: ['floor', 'ceiling'].includes(d.mount) ? d.mount : 'wall', size,
+    });
+  }
+  if (!devices.length) return null;
+  const controls = list(t.controls).filter((c) => ids.has(c?.id)).map((c) => ({ id: c.id, kind: c.kind, cuts: list(c.cuts).filter((i) => ids.has(i)) }));
+  const nets = list(t.nets).filter((n) => n && Number.isInteger(n.id)).map((n) => ({ id: n.id, supply: pos(n.supply), demand: pos(n.demand) }));
+  return { devices, controls, nets };
 }
 
 export function parseBuildingFile(json, { id = null } = {}) {
@@ -103,6 +160,8 @@ export function parseBuildingFile(json, { id = null } = {}) {
   const markers = (world.markers || []).map((m) => { const [x, z] = rot(m.x - ox, m.z - oz); return { ...m, x, z, y: (m.y ?? 0) - Y0 }; });
   const sw = fy % Math.PI ? Z1 - Z0 : X1 - X0, sd = fy % Math.PI ? X1 - X0 : Z1 - Z0;
   const height = Y1 - Y0;
+  const fittings = wrapped && file.fittings ? parseFittings(file.fittings, (x, z) => rot(x - ox, z - oz), Y0, -fy) : null;
+  const power = wrapped && file.power ? parsePower(file.power, (x, z) => rot(x - ox, z - oz), Y0, -fy) : null;
   return {
     id: id ?? (wrapped && file.name) ?? 'building',
     name: (wrapped && file.name) || id || 'building',
@@ -112,7 +171,7 @@ export function parseBuildingFile(json, { id = null } = {}) {
     w: sw, d: sd, h: height,
     tw: Math.max(1, Math.ceil((sw + 0.85) / TILE)), td: Math.max(1, Math.ceil((sd + 0.85) / TILE)), // tiles, keeping most of the 0.5 m inset each side
     floors: Math.max(1, Math.round((height - 1) / 3)), // 3 m storeys, less a parapet
-    boxes, markers,
+    boxes, markers, ...(fittings ? { fittings } : {}), ...(power ? { power } : {}),
     counts: { cells: world.cells?.length || 0, walls: world.walls?.length || 0, pieces: world.pieces?.length || 0, decor: world.decor?.length || 0 },
   };
 }
