@@ -78,3 +78,29 @@ export function layoutShops(x, z, free = () => true, turn = 0) {
   });
   return out;
 }
+
+/* Production hatches: each shop's roof hatch swings open while it builds (HATCH.open seconds of every
+   HATCH.cycle, staggered by shop), glowing. A blast on an open hatch (a Sparrow's bomb, a grenade)
+   drops into the works and kills the shop outright. */
+export const HATCH = { cycle: 30, open: 9, r: 2.4, below: 1.5, above: 3 };
+/** Is shop k's hatch open at sim time t (seconds)? */
+export const hatchOpen = (t, k) => (((t + k * 7.5) % HATCH.cycle) + HATCH.cycle) % HATCH.cycle < HATCH.open;
+/** Does a blast at pos land in a hatch at h ({ x, y, z } of the hatch mouth)? */
+export const inHatch = (h, pos) => Math.hypot(pos.x - h.x, pos.z - h.z) < HATCH.r && pos.y > h.y - HATCH.below && pos.y < h.y + HATCH.above;
+
+/* Hush-masts: each forge raises a lattice mast that floods the air round it. Near it a Sparrow's feed
+   breaks up; inside `inner` the tether is lost and the bird falls back on its failsafe. A fibre tether
+   has no radio to jam. Fell the mast on foot (it is a shop: shots and blasts hurt it), and the
+   forge's air is clear again. */
+export const MAST = { id: 'mast', name: 'Hush-mast', hp: 260, inner: 25, outer: 60, dist: 45, fell: 'the air round its forge is clear: Sparrows fly there again' };
+/** Jamming at (x, z): 0 clear, rising to 1 at the inner ring and inside it. masts: [{ x, z }] standing. */
+export function jamAt(masts, x, z) {
+  let j = 0;
+  for (const m of masts || []) {
+    const d = Math.hypot(x - m.x, z - m.z);
+    j = Math.max(j, d <= MAST.inner ? 1 : d >= MAST.outer ? 0 : (MAST.outer - d) / (MAST.outer - MAST.inner));
+  }
+  return j;
+}
+/** The tether figure a jam level forces (bot.js signalRatio: over 1 is lost). */
+export const jamSignal = (j) => (j >= 1 ? 1.05 : j > 0 ? 0.55 + 0.4 * j : 0);
