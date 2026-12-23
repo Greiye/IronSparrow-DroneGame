@@ -44,6 +44,29 @@ Each test starts from a clean `localStorage`. The first-time hints are marked as
 - `window.__launch()`
 - `window.__errLog`
 
+## Machine AI budget
+
+`src/ai/budget.js` caps what the machines' brains may cost. The aim is about a fifth of a frame in a full fight.
+
+| | Phone | Desktop |
+|---|---|---|
+| Machines in the ward, waves included | 40 | 100 |
+| Machines at the start, and refilled to | 30 | 90 |
+| AI updates per 30 Hz step | 12 | 30 |
+| Average AI time that buys | about 6.5 ms of a 33 ms frame (30 FPS) | about 3.5 ms of a 16.7 ms frame (60 FPS) |
+
+- The game enforces the counts, never the measured time, so replays stay deterministic. `tests/unit/aibudget.test.mjs` checks them.
+- Machines a mission places itself (its boss, its guards) arrive even in a full ward. The updates-per-step cap still holds.
+- "Raise the limit to 250" grows the desktop budget with the count. Phones don't offer it.
+- If a feature makes machines think harder, run `npm run build && npm run bench:ai` and check the time per update (`us/update`) is still about 120–150. If it isn't, lower `updatesPerStep`, and `maxMachines` with it.
+
+Measured Dec 23, 2026, mean ms per step with every machine hunting the player (phone = measured time × 4, an estimate and not a real phone):
+
+| Machines | No cap | With the cap |
+|---|---|---|
+| 40, phone | 9.3 | 6.2 |
+| 100, desktop | 7.8 | 3.3 |
+
 ## Soak test
 
 A long unattended run that watches memory, GPU resources and frame hitches: `tools/soak.cjs` (`npm run soak`). It runs for 30–50 minutes, so it isn't part of `npm test`. Serve a build first:
