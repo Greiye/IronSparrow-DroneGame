@@ -4,7 +4,7 @@
    (src/ui/clipMux.js, loaded only once clips are on) writes the MP4 or WebM. Browsers without WebCodecs get two staggered
    MediaRecorders instead. Performance first: a capped size, 30 fps at most, frames are skipped when the
    encoder falls behind, 15 fps when the copy itself is slow, and nothing runs while the option is off. */
-import { ClipRing, ClipClock, clipSize } from '../core/clipRing.js';
+import { ClipRing, ClipClock, SoundClock, clipSize } from '../core/clipRing.js';
 import { audioTap } from '../core/audio.js';
 import { drawFooter, drawHud } from './photo.js';
 
@@ -26,7 +26,7 @@ const TAP = `registerProcessor('clip-tap', class extends AudioWorkletProcessor {
     const l = inp[0], r = inp[1] || l;
     const k = l ? l.length : 128;
     if (l) { this.b.set(l, this.n); this.b.set(r, 2048 + this.n); } else { this.b.fill(0, this.n, this.n + k); this.b.fill(0, 2048 + this.n, 2048 + this.n + k); }
-    if ((this.n += k) >= 2048) { this.port.postMessage(this.b, [this.b.buffer]); this.b = new Float32Array(4096); this.n = 0; }
+    if ((this.n += k) >= 2048) { this.port.postMessage({ b: this.b, end: currentTime + k / sampleRate }, [this.b.buffer]); this.b = new Float32Array(4096); this.n = 0; }
     return true;
   }
 })`;
@@ -152,14 +152,12 @@ export class Clips {
     enc.configure(pick.config); this.audioPick = pick;
     const node = new AudioWorkletNode(tap.ctx, 'clip-tap', { channelCount: 2, channelCountMode: 'explicit' });
     tap.node.connect(node); node.connect(tap.ctx.destination);
-    let t = null; // sample time; follows the clip's clock again after a pause or a stall
-    node.port.onmessage = ({ data }) => {
-      const now = this.clock.at(performance.now());
-      if (now == null || enc.state !== 'configured') return;
-      const len = 2048e6 / rate;
-      if (t == null || Math.abs(now - len - t) > 150e3) t = Math.max(t ?? 0, now - len);
-      const d = new AudioData({ format: 'f32-planar', sampleRate: rate, numberOfFrames: 2048, numberOfChannels: 2, timestamp: Math.round(t), data });
-      enc.encode(d); d.close(); t += len;
+    const when = new SoundClock(this.clock, 2048, rate);
+    node.port.onmessage = ({ data: { b, end } }) => {
+      const timestamp = when.place(end, performance.now());
+      if (timestamp == null || enc.state !== 'configured') return;
+      const d = new AudioData({ format: 'f32-planar', sampleRate: rate, numberOfFrames: 2048, numberOfChannels: 2, timestamp, data: b });
+      enc.encode(d); d.close();
     };
     this.tap = { off() { node.port.onmessage = null; try { tap.node.disconnect(node); node.disconnect(); } catch { /* already gone */ } } };
   }

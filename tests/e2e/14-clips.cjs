@@ -1,6 +1,6 @@
 // Rolling clips: off by default and free then; on, the ring gives a playable file with sound and the
 // bundle inside, P saves it next to the photo, the Low preset turns it off, and a browser without
-// WebCodecs records through MediaRecorder. CI's Chromium has no H.264, so the files here are WebM.
+// WebCodecs records through MediaRecorder.
 const fs = require('node:fs');
 
 module.exports = async (t) => {

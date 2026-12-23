@@ -57,3 +57,21 @@ export class ClipClock {
   /** Microseconds at `now` without moving the clock, or null while it is held or stalled. */
   at(now) { return this.heldAt != null || this.last == null || now - this.last > this.maxGap ? null : Math.round((now - this.skip) * 1000); }
 }
+
+/** Puts blocks of sound on the clip's clock. They arrive in bursts after a slow frame, so each is placed
+    by when it was played (its end on the audio clock, in seconds), not by when it was handled. */
+export class SoundClock {
+  constructor(clock, frames, rate) { this.clock = clock; this.len = (frames / rate) * 1e6; this.off = null; this.t = null; }
+  /** Start of the block in microseconds, or null for a block played while the clip was not running. */
+  place(end, now) {
+    // The quickest delivery seen gives the gap between the two clocks; it may creep up to follow drift.
+    const off = now - end * 1000;
+    this.off = this.off == null ? off : Math.min(this.off + 0.05, off);
+    const at = this.clock.at(end * 1000 + this.off - this.len / 1000);
+    if (at == null || (this.t != null && at < this.t - 100e3)) return null;
+    if (this.t == null || at - this.t > 100e3) this.t = at; // otherwise blocks follow each other without a seam
+    const ts = Math.round(this.t);
+    this.t += this.len;
+    return ts;
+  }
+}
