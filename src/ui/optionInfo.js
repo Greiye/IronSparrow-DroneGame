@@ -13,7 +13,7 @@ export const INFO = {
   'opt-intro': 'Plays the crash-landing intro at the start of your next new run.',
   'opt-fs': 'Goes full screen when a run starts (browsers need a click or tap to allow it).',
   'opt-blackhot': 'Thermal view shows heat as black instead of white.',
-  'opt-devdebug': 'For testing: god mode, spawning and teleporting. F9 toggles it in a run.',
+  'opt-devdebug': 'For testing: jump to cages, forges and the Loom, take any gear, start or end writs, god mode. F9 toggles it; tap DEBUG in a run to open it on a phone.',
   'btn-runlog-csv': 'Every ward attempt is logged (time, kills, losses, silver) for balancing. Export it as CSV or JSON, or clear it.',
   'net-kind': 'How co-op connects. P2P needs no server. A WebSocket relay needs its address. Leave this alone unless you run a relay.',
   'opt-sens': 'Mouse and touch look speed.',
