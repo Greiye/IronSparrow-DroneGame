@@ -65,6 +65,7 @@ export function titleItems({ running = false, hasRun = false, hub = false, intro
     return [
       { id: 'resume', label: 'Resume', primary: true },
       { id: 'photo', label: 'Photo' },                          // the world behind the menu
+      { id: 'repro', label: 'Copy link to this spot' },         // ?repro= (src/core/repro.js)
       ...(intro ? [{ id: 'skip', label: 'Skip intro' }] : []),   // only while the cold open plays
       { id: 'options', label: 'Options' },
       { id: 'codex', label: 'Codex' },

@@ -36,12 +36,12 @@ test('title choices: Back to Artheria only for hub arrivals, Credits stays the b
 
 test('pause menu: Resume first, Leave last, no New run', () => {
   const st = { running: true, hasRun: true };
-  assert.deepEqual(ids(titleItems(st)), ['resume', 'photo', 'options', 'codex', 'leave']);
+  assert.deepEqual(ids(titleItems(st)), ['resume', 'photo', 'repro', 'options', 'codex', 'leave']);
   assert.equal(defaultTitleItem(st), 'resume');
 });
 
 test('pause menu during the intro: Skip intro right after Resume, and only then', () => {
-  assert.deepEqual(ids(titleItems({ running: true, intro: true })), ['resume', 'photo', 'skip', 'options', 'codex', 'leave']);
+  assert.deepEqual(ids(titleItems({ running: true, intro: true })), ['resume', 'photo', 'repro', 'skip', 'options', 'codex', 'leave']);
   assert.equal(defaultTitleItem({ running: true, intro: true }), 'resume');
   assert.ok(!ids(titleItems({ intro: true })).includes('skip'), 'no Skip intro on the title screen');
 });

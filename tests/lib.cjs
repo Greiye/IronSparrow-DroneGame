@@ -13,7 +13,7 @@ const HINTS_SEEN = ['start', 'drone', 'signal', 'seen', 'slate', 'trace', 'junct
 class AssertionError extends Error {}
 function check(cond, msg, data) { if (!cond) throw new AssertionError(`${msg}${data !== undefined ? ` — got ${JSON.stringify(data)}` : ''}`); }
 
-async function openPage(url, { mobile = false, storage = {}, browser, init } = {}) {
+async function openPage(url, { mobile = false, storage = {}, browser, init, query = '' } = {}) {
   const ctx = await browser.newContext(mobile ? { ...devices['Pixel 7 landscape'] } : { viewport: { width: 960, height: 540 } });
   const page = await ctx.newPage();
   const errors = [];
@@ -30,7 +30,7 @@ async function openPage(url, { mobile = false, storage = {}, browser, init } = {
     for (const [k, v] of Object.entries(st)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
   }, [storage, HINTS_SEEN]);
   if (init) await (Array.isArray(init) ? page.addInitScript(init[0], init[1]) : page.addInitScript(init)); // e.g. stub browser APIs (a fake gamepad) before the game loads; [fn, arg] passes an argument
-  await page.goto(url);
+  await page.goto(url + query);
   await page.waitForFunction(() => window.__game && document.querySelector('#loading').hidden, null, { timeout: 120000 });
   return { page, ctx, errors };
 }
@@ -54,9 +54,9 @@ async function startGame(page, { button = '#btn-play', before } = {}) {
 
 // In-game photo through the game's own capture path (window.__photo): the composed frame with its
 // footer, written as PNG to $SHOTS (default test-shots/). Returns the debug bundle for checks.
-// hud: true redraws the HUD onto it, as the "HUD in photos" option does.
-async function shot(page, name, { hud = false, dir = process.env.SHOTS || 'test-shots' } = {}) {
-  const r = await page.evaluate((o) => window.__photo(o), { hud });
+// hud: true redraws the HUD onto it, as the "HUD in photos" option does. embed: true keeps the bundle inside the file, as a saved photo has it.
+async function shot(page, name, { hud = false, embed = false, dir = process.env.SHOTS || 'test-shots' } = {}) {
+  const r = await page.evaluate((o) => window.__photo(o), { hud, embed });
   check(r && /^data:image\/png;base64,/.test(r.dataUrl), `t.shot(${name}): the game gave no photo`, r && Object.keys(r));
   const fs = require('node:fs'), path = require('node:path');
   fs.mkdirSync(dir, { recursive: true });

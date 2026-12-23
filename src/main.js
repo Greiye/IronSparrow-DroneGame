@@ -47,6 +47,8 @@ import { Ambient } from './world/ambient.js';
 import { soldierMaterial, SOLDIER_MODELS } from './game/models.js';
 import { snapshot as photoSnapshot, encode as photoEncode, save as photoSave } from './ui/photo.js';
 import { scrub, vec, photoName } from './core/bundle.js';
+import { readTextChunks, BUNDLE_KEY } from './core/pngText.js';
+import { reproOf, reproLink, decodeRepro } from './core/repro.js';
 import { physicsBudget, SETTLE_STEPS } from './core/physicsBudget.js';
 import { MACHINE_BUDGET, machineBudget } from './ai/budget.js';
 import { CoverMap } from './ai/cover.js';
@@ -913,7 +915,7 @@ const game = {
     $('#me-awards').innerHTML = awardsHtml();
     const canNext = !game.net || game.net.isHost;
     $('#btn-next').hidden = !canNext;
-    $('#btn-next').textContent = 'New run';
+    $('#btn-next').textContent = game.repro ? 'Leave' : 'New run';
     $('#me-wait').hidden = canNext;
     el.hidden = false;
     input.enabled = false;
@@ -936,7 +938,7 @@ const game = {
     input.enabled = !game.paused;
     // Time of day: the host's / solo player's menu choice overrides the mission's (clients get it in the cfg).
     const tod = settings.timeOfDay || (settings.nightRun ? 'night' : 'day');
-    if ((!game.net || game.net.isHost) && tod !== 'random') cfg.time = tod;
+    if ((!game.net || game.net.isHost) && tod !== 'random' && !game.repro) cfg.time = tod; // a repro link keeps the photo's
     cfg.dark ??= settings.nightDark || 'dark'; // the host's choice travels with the mission
     game.missionCfg = cfg;
     game.world.setTime?.(cfg.time, cfg.dark);
@@ -1351,7 +1353,7 @@ function applyCounterHexes(crossed) {
   game.upg = new Set(normalizeCounterHexes(game.loadout?.upg));
   game.role = normalizeRole(game.loadout?.role);
   const daggers = [...game.upg].filter((id) => counterHex(id).dagger);
-  if (daggers.length && !isUnbound()) {
+  if (daggers.length && !isUnbound() && !game.repro) {
     const v = addStanding(-5 * daggers.length);
     setTimeout(() => hud.toast(`The Eyrie marks your ${daggers.map((id) => counterHex(id).name).join(', ')}: standing ${v} (${standingName(v)})`, 2600), 3500);
   } else if (crossed) setTimeout(() => hud.toast(`Ward crossed · Eyrie standing ${getStanding()}`, 1800), 3500);
@@ -1460,7 +1462,7 @@ function physicsFault(e) {
   try { sessionStorage.setItem('skydrone.physfault', JSON.stringify(fault)); } catch { /* ignore */ }
   console.error(`[physics] world poisoned, reloading: ${fault.msg}\n${fault.stack}`);
   try { if (game.running && !game.net) saveRun(); } catch { /* best effort */ }
-  try { sessionStorage.setItem('skydrone.autoresume', game.running && !game.testing && !game.net && loadRun(true) ? '1' : '0'); } catch { /* ignore */ }
+  try { sessionStorage.setItem('skydrone.autoresume', game.running && !game.testing && !game.repro && !game.net && loadRun(true) ? '1' : '0'); } catch { /* ignore */ }
   try { loading('The physics engine faulted — rebuilding the ward…'); } catch { /* ignore */ }
   setTimeout(() => location.reload(), 600);
 }
@@ -2022,13 +2024,14 @@ const EXIT_TIME = 90;  // seconds the postern stays open before the hunt begins
 // entered, cleared when the run ends. Standing, loadout and Counter-Hexes already live in settings.
 const RUN_KEY = 'skydrone.run';
 function saveRun() {
-  if (game.testing || game.net || game.side === 'machine' || game.world?.kind === 'google' || game.runOver) return;
+  if (game.testing || game.repro || game.net || game.side === 'machine' || game.world?.kind === 'google' || game.runOver) return;
   const st = { ...game.stats, start: performance.now() - game.stats.start }; // elapsed ms, rebased on resume
   try { localStorage.setItem(RUN_KEY, JSON.stringify({ v: 1, ward: game.mapIndex || 0, money: game.money, stats: st, bb: game.bb, road: game.road?.id || null, pack: currentPack(), runId: game.runlog.run?.id || null, mode: game.mode, size: game.wardMode?.key || normalizeWardSize(settings.citySize), route: game.route || null, at: Date.now() })); } catch { /* storage full / private mode: no save */ }
   syncContinue();
 }
 function loadRun(anyWard = false) { try { const r = JSON.parse(localStorage.getItem(RUN_KEY) || 'null'); return r?.v === 1 && (r.ward > 0 || anyWard) ? r : null; } catch { return null; } }
 function clearRun(bank = false) {
+  if (game.repro) return; // off the record
   // An abandoned run's pack is not lost: it goes into the stash.
   if (bank) { const r = loadRun(true), p = cleanPack(r?.pack); if (!isEmpty(p)) deposit(p); }
   try { localStorage.removeItem(RUN_KEY); } catch { /* ignore */ }
@@ -2053,14 +2056,14 @@ function putOnPack(h, entering) {
   game.pack = {}; game.packReady = false;
   if (h.machine || isEmpty(pack)) return;
   const left = applyPack(h, pack, packCtx(h));
-  if (!isEmpty(left) && !game.testing) deposit(left);
+  if (!isEmpty(left) && !game.testing && !game.repro) deposit(left);
   const carried = describePack(addPack({}, Object.fromEntries(Object.entries(pack).map(([id, n]) => [id, n - (left[id] || 0)]))));
   if (carried) setTimeout(() => hud.toast(`${entering ? 'Your pack comes with you' : 'Your pack is still on you'}: ${carried}${isEmpty(left) ? '' : ' (the rest went to the stash)'}`, 3000), entering ? 3000 : 400);
 }
 function bankPack(why) {
   const p = currentPack();
   game.pack = {}; game.packReady = true;
-  if (isEmpty(p)) return;
+  if (isEmpty(p) || game.repro) return;
   deposit(p);
   hud.toast(`${why}: ${describePack(p)}`, 3500);
 }
@@ -2106,6 +2109,7 @@ function checkGates() {
 // The road between wards: pick it at the postern (host or solo), then cross.
 async function roadTravel(side) {
   if (game.roadOpen || game.traveling) return;
+  if (game.repro) { if (!game._gateMsg || performance.now() - game._gateMsg > 4000) { game._gateMsg = performance.now(); hud.toast('This ward was opened from a photo: the road ends here', 2400); } return; }
   if (game.side === 'machine') { travel(Math.floor(Math.random() * 1e9), OPPOSITE[side]); return; }
   game.roadOpen = true; input.enabled = false; document.exitPointerLock?.();
   let r, size = settings.citySize;
@@ -2222,7 +2226,7 @@ async function buildZone(cfg) {
   game.exitOpen = false; game.huntOn = false;
   game.sideMissions = 0;
   game.mapStart = performance.now();
-  spawnHuman(!game.testing);
+  spawnHuman(!game.testing && !game.repro);
   game.enemies.targets = game.machineTargets();
   if (isAuthority && !game.testing) {
     // Close Ward fields dense patrols; a ward-size setting scales them with the ward's area (clamped)
@@ -2335,6 +2339,7 @@ function flushPhoto() {
 // What the game was doing when the photo was taken. scrub() drops the pilot name, room code and peer ids.
 function debugBundle() {
   const h = game.human, b = game.bot, ri = renderer.info, gl = renderer.getContext();
+  const wc = game.worldConfig || {}, f = b?.forward;
   let gpu = null;
   try { const x = gl.getExtension('WEBGL_debug_renderer_info'); gpu = x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch { /* not exposed */ }
   return scrub({
@@ -2344,10 +2349,10 @@ function debugBundle() {
     time: new Date().toISOString(),
     page: location.origin + location.pathname,
     side: game.side, mode: game.mode, net: game.net ? (game.net.isHost ? 'host' : 'client') : 'solo',
-    ward: { index: game.mapIndex || 0, seed: game.world?.seed, size: game.world?.size, mission: MISSION_TYPES[game.missionCfg?.type]?.name || game.missionCfg?.type || null, missionCfg: game.missionCfg, time: game.missionCfg?.time || game.world?.time, road: game.road?.id || null },
-    view: { control: game.controlMode, camera: { pos: vec(camera.position), quat: camera.quaternion.toArray().map((x) => Math.round(x * 1e4) / 1e4), fov: camera.fov } },
-    human: h ? { pos: vec(h.pos), yaw: h.yaw, hp: h.hp, alive: h.alive, machine: !!h.machine } : null,
-    bot: b ? { type: b.type, pos: vec(b.pos), energy: b.energy, alive: b.alive, lost: !!b.lost, sentry: b.sentry !== false } : null,
+    ward: { kind: wc.kind, index: game.mapIndex || 0, seed: game.world?.seed, size: game.world?.size, span: wc.span || 0, layout: wc.layout, veg: wc.vegetation, entry: wc.entry, mission: MISSION_TYPES[game.missionCfg?.type]?.name || game.missionCfg?.type || null, missionCfg: game.missionCfg, time: game.missionCfg?.time || game.world?.time, road: game.road?.id || null },
+    view: { control: game.controlMode, cam: game.camMode, third: !!game.thirdPerson, gimbal: game.gimbal, camera: { pos: vec(camera.position), quat: camera.quaternion.toArray().map((x) => Math.round(x * 1e4) / 1e4), fov: camera.fov } },
+    human: h ? { pos: vec(h.pos), yaw: h.yaw, pitch: h.pitch, hp: h.hp, alive: h.alive, machine: !!h.machine } : null,
+    bot: b ? { type: b.type, pos: vec(b.pos), yaw: f ? Math.atan2(-f.x, -f.z) : 0, energy: b.energy, alive: b.alive, lost: !!b.lost, sentry: b.sentry !== false } : null,
     enemies: game.enemies ? { alive: game.enemies.list.filter((e) => e.alive).length, kinds: [...new Set(game.enemies.list.filter((e) => e.alive).map((e) => e.type))] } : null,
     perf: { fps: game.fps ?? fpsAvg, preset: perf().preset, pixelRatio: renderer.getPixelRatio(), size: [renderer.domElement.width, renderer.domElement.height], calls: ri.render.calls, triangles: ri.render.triangles, programs: ri.programs?.length, geometries: ri.memory.geometries, textures: ri.memory.textures, heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null },
     device: { input: input.device, ua: navigator.userAgent, platform: navigator.platform, dpr: devicePixelRatio, screen: [screen.width, screen.height], viewport: [innerWidth, innerHeight], cores: navigator.hardwareConcurrency, memGB: navigator.deviceMemory, gpu, body: document.body.className },
@@ -2948,8 +2953,10 @@ async function startGame() {
   initAudio();
   readMenu();
   const test = game._testBuilding || null; game._testBuilding = null; game.testing = !!test;
+  const rep = test ? null : game._repro || null; game._repro = null; game.repro = rep; // a repro link: a real writ, off the record
   if (test) game.side = 'human'; // the menu's side comes back with the next readMenu
-  const mode = test || game._resume ? 'solo' : settings.mp || 'solo';
+  if (rep) { game.side = rep.side; game._resume = null; game._coldOpenNext = false; }
+  const mode = test || rep || game._resume ? 'solo' : settings.mp || 'solo';
   const btn = $('#btn-play');
   btn.disabled = true;
   loading('Starting…');
@@ -3008,9 +3015,13 @@ async function startGame() {
     } else if (test) {
       game.route = null; game.mode = 'skirmish';
       worldConfig = { kind: 'arena', ...TEST_WARD, seed: test.seed, showcase: test.prefab, vegetation: (settings.veg ?? 60) / 100, interiors: INTERIORS, mapIndex: 0, mode: game.mode };
+    } else if (rep) {
+      game.route = null; game.mode = rep.mode; game.road = roadById(rep.road);
+      const w = rep.ward;
+      worldConfig = { kind: 'arena', seed: w.seed, size: w.size, span: snapSpan(w.span), layout: w.layout, vegetation: w.veg, interiors: INTERIORS, entry: w.entry, mapIndex: w.index, mode: game.mode };
     } else if (mode === 'solo') clearRun(true); // a fresh run replaces the old save (its pack goes to the stash)
     game.runOver = false;
-    game.pack = game.side === 'machine' || test ? {} : resume ? cleanPack(resume.pack) : takeOutbound(); game.packReady = true;
+    game.pack = game.side === 'machine' || test || rep ? {} : resume ? cleanPack(resume.pack) : takeOutbound(); game.packReady = true;
     if (!test) applyCounterHexes(false);
     await buildZone(worldConfig);
     for (const i of game._wrecks || []) game.wreckBuilding(i, true); // late join: buildings already down
@@ -3020,12 +3031,17 @@ async function startGame() {
     const isAuthority = !game.net || game.net.isHost;
     game.scores.set(game.selfId, { name: game.pilotName, kills: game.scores.get(game.selfId)?.kills || 0 });
     game.firstRun = false; game.guide?.dispose(); game.guide = null; // forcedMission sets it on the very first run
-    if (isAuthority && !test) {
+    if (rep) missionCfg = { ...rep.writ, mods: rep.writ.mods.filter((k) => Object.hasOwn(MODIFIERS, k)) };
+    else if (isAuthority && !test) {
       const forced = forcedMission();
       missionCfg = generateMission(benchSeed() != null ? benchSeed() * 7 + 1 : Math.floor(Math.random() * 1e9), forced);
     }
     if (test) startBuildingTest(test.prefab);
-    else { game.runlog.begin(game, resume?.runId); game.startMission(missionCfg); }
+    else {
+      if (rep) { game.runlog.run = null; game.runlog.ward = null; } else game.runlog.begin(game, resume?.runId);
+      game.startMission(missionCfg);
+      if (rep) placeRepro(rep);
+    }
     loading('Warming the forge-shaders…');
     await warmShaders(); // the mission's own props compile behind the loading screen too
     if (game.net?.isHost) game.net.announce();
@@ -3073,9 +3089,61 @@ async function testBuilding(json) {
 }
 game.testBuilding = testBuilding;
 
+// ---------- repro links (src/core/repro.js) ----------
+// ?repro=…, or a photo dropped on the page: the ward the photo was taken in, with the same writ, standing
+// where it was taken. Off the record like a building test: no save, stash, standing or run log. The
+// machines start from their posts, and the Sparrow is the one in this player's own kit.
+const REPRO_TIMES = ['day', 'golden', 'dusk', 'night', 'fog'];
+async function startRepro(r) {
+  try {
+    if (!r) throw new Error('This photo has no ward to go back to.');
+    if (!Object.hasOwn(MISSION_TYPES, r.writ.type) || !REPRO_TIMES.includes(r.writ.time)) throw new Error('That link needs a newer version of the game.');
+    if (game.running) { if (!game.testing && !game.repro) throw new Error('Leave the current run first, then open the photo.'); leaveGame(); }
+    game._repro = r;
+  } catch (err) { msg(err.message || String(err), true); hud.toast(err.message || String(err), 4000); return; }
+  await startGame();
+}
+async function openPhoto(file) {
+  let b = null;
+  try { b = JSON.parse(readTextChunks(new Uint8Array(await file.arrayBuffer()))[BUNDLE_KEY]); } catch { /* not one of ours */ }
+  return startRepro(reproOf(b));
+}
+function placeRepro(r) {
+  const h = game.human, B = (game.world.bounds || 400) + 50;
+  const put = ([x, y, z]) => { const v = new THREE.Vector3(clamp(x, -B, B), 0, clamp(z, -B, B)); return v.setY(clamp(y, game.world.groundAt(v.x, v.z) - 60, 600)); };
+  h.pos.copy(put(r.at.pos)); h.vel?.set(0, 0, 0); h.yaw = r.at.yaw; h.pitch = r.at.pitch;
+  h.body.setTranslation({ x: h.pos.x, y: h.pos.y + (h.S?.center ?? 0.9) + 0.02, z: h.pos.z }, true);
+  game.camMode = r.cam; game.thirdPerson = r.third;
+  if (r.bird) {
+    game._aloftShown = true; game.controlMode = 'drone'; // straight to the feed, no goggles wipe
+    launchDrone();
+    if (game.bot) {
+      game.bot.pos.copy(put(r.bird.pos)); game.bot.body.setTranslation(game.bot.pos, true); game.bot.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      game.bot.body.setRotation(new THREE.Quaternion().setFromAxisAngle(UP, r.bird.yaw), true);
+      if (game.bot.loco.yaw !== undefined) game.bot.loco.yaw = r.bird.yaw;
+      game.gimbal = r.bird.gimbal;
+    }
+    setControl(game.bot ? r.control : 'human'); game.gogglesOn = game.controlMode === 'drone';
+  }
+  const here = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
+  setTimeout(() => { if (game.repro === r && game.running) hud.toast(`Ward ${r.ward.index + 1} · seed ${r.ward.seed} · opened from a photo${r.from.version && r.from.version !== here ? ` taken on v${r.from.version}: the ward may differ` : ''}`, 5000); }, 4200);
+}
+game.startRepro = startRepro;
+// Pause menu: a link to this ward and spot, for a bug report or a friend.
+async function copyRepro() {
+  const link = reproLink(debugBundle(), location.origin + location.pathname), sub = $('#btn-repro small');
+  let text = 'This ward has no link';
+  if (link) { try { await navigator.clipboard.writeText(link); text = 'Copied'; } catch { window.prompt('Copy this link', link); text = ''; } }
+  if (!text) return link;
+  const was = sub.dataset.was ||= sub.textContent; sub.textContent = text;
+  clearTimeout(game._reproT); game._reproT = setTimeout(() => { sub.textContent = was; }, 2500);
+  return link;
+}
+
 function leaveGame() {
   game.runlog.end(game, 'left');
-  game.running = false; game.testing = false; setTimeout(syncContinue, 0);
+  if (game.repro) { game.camMode = settings.cam || 'fpv'; game.thirdPerson = settings.shoulderCam !== false; }
+  game.running = false; game.testing = false; game.repro = null; setTimeout(syncContinue, 0);
   teardownZone();
   game.hangar = null;
   game.net?.close(); game.net = null;
@@ -3548,16 +3616,25 @@ $('#btn-continue').addEventListener('click', () => { const r = loadRun(); if (!r
     const f = e.dataTransfer?.files?.[0]; if (!f || e.defaultPrevented) return; // the profile card takes its own drops
     e.preventDefault();
     if (/\.json$/i.test(f.name)) testBuilding(await f.text());
+    else if (/\.png$/i.test(f.name)) openPhoto(f);
   });
   receiveFromOpener((file) => { const go = () => (document.getElementById('loading').hidden && window.__game ? testBuilding(file) : setTimeout(go, 200)); go(); });
 }
 syncContinue();
 // Back from a physics-fault reload: continue the saved run as soon as the menu is ready.
+let ar = null;
 try {
-  const ar = sessionStorage.getItem('skydrone.autoresume'); sessionStorage.removeItem('skydrone.autoresume');
+  ar = sessionStorage.getItem('skydrone.autoresume'); sessionStorage.removeItem('skydrone.autoresume');
   if (ar === '1') { const go = () => { if (document.getElementById('loading').hidden && window.__game) { const r = loadRun(true); if (r) { game._resume = r; startGame(); } } else setTimeout(go, 300); }; setTimeout(go, 300); }
   else if (ar === '0') msg('The physics engine faulted and the game was reloaded.', true);
 } catch { /* storage blocked */ }
+// ?repro=…: straight into the photo's ward (not again after a physics fault, which a repro may well cause).
+const reproParam = new URLSearchParams(location.search).get('repro');
+if (reproParam && ar == null) {
+  let r = null;
+  try { r = decodeRepro(reproParam); } catch (err) { msg(err.message, true); }
+  if (r) { const go = () => { if (document.getElementById('loading').hidden && window.__game) startRepro(r); else setTimeout(go, 200); }; go(); }
+}
 $('#btn-prologue')?.addEventListener('click', () => showPrologue());
 mountHubReturn();   // Mike 2026-12-16: "Back to Artheria" when the hub's game portal sent us here
 mountLoreShelf();   // Codex > Shared lore: lore file export and import (src/ui/loreShelf.js)
@@ -3566,11 +3643,12 @@ mountLoreShelf();   // Codex > Shared lore: lore file export and import (src/ui/
   const w = setInterval(() => {
     if (!$('#loading').hidden) return;
     clearInterval(w);
-    if (!store.get('skydrone.prologue')) { store.set('skydrone.prologue', '1'); showPrologue(); }
+    if (!store.get('skydrone.prologue') && !reproParam) { store.set('skydrone.prologue', '1'); showPrologue(); }
   }, 300);
 }
 $('#btn-resume').addEventListener('click', resume);
 $('#btn-photo').addEventListener('click', () => takePhoto()); // the world behind the pause menu: the menu is DOM, not in the picture
+$('#btn-repro').addEventListener('click', copyRepro);
 $('#btn-skip-intro').addEventListener('click', () => { skipColdOpenNow(); resume(); });
 $('#btn-leave').addEventListener('click', leaveGame);
 $('#btn-respawn').addEventListener('click', () => { if (!game.human?.alive) spawnHuman(); });
@@ -3754,7 +3832,7 @@ $('#btn-fs-menu').addEventListener('click', () => setFullscreen(!isFullscreen())
 // (iPhone Safari has no full-screen API: skip quietly here; the full-screen buttons explain Add to Home Screen.)
 for (const id of ['#btn-play', '#btn-resume']) $(id).addEventListener('click', () => { if ($('#opt-fs').checked && canFullscreen) setFullscreen(true); });
 if (!canFullscreen && navigator.standalone) { $('#btn-fs').hidden = true; $('#btn-fs-menu').hidden = true; } // already full screen from the home screen
-$('#btn-next').addEventListener('click', () => { clearRun(); game.runOver = false; game.pack = game.side === 'machine' ? {} : takeOutbound(); game.packReady = true; $('#mission-end').hidden = true; input.enabled = true; game.mapIndex = -1; game.money = 0; game.runlog.begin(game); game.route = makeRoute(Math.floor(Math.random() * 2 ** 31), { standing: getStanding(), startSize: settings.citySize, wards: RUN_WARDS }); game.nextSize = game.route.cols[0][0].size; travel(Math.floor(Math.random() * 1e9), null); });
+$('#btn-next').addEventListener('click', () => { if (game.repro) { leaveGame(); return; } clearRun(); game.runOver = false; game.pack = game.side === 'machine' ? {} : takeOutbound(); game.packReady = true; $('#mission-end').hidden = true; input.enabled = true; game.mapIndex = -1; game.money = 0; game.runlog.begin(game); game.route = makeRoute(Math.floor(Math.random() * 2 ** 31), { standing: getStanding(), startSize: settings.citySize, wards: RUN_WARDS }); game.nextSize = game.route.cols[0][0].size; travel(Math.floor(Math.random() * 1e9), null); });
 $('#btn-end-menu').addEventListener('click', () => { $('#mission-end').hidden = true; openMenu(); });
 
 buildEnemyChecks();

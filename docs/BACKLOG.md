@@ -196,8 +196,8 @@ Lore in [LORE.md](LORE.md): "When a Falconer falls", "Eyrie stops on the road", 
    the PNG as an iTXt chunk (`src/ui/photo.js`, `src/core/pngText.js`, `src/core/bundle.js`); P, View + Menu on a pad
    (the planned hold-View clashed with hold-to-redesign), Photo in the pause menu; "HUD in photos" option; phones share,
    elsewhere a download; `t.shot()` in tests; `tools/bundle.cjs` reads a photo's bundle. Phase 2 done: play-shots CI
-   (`.github/workflows/play-shots.yml`, `tools/play-shots.cjs`, `tools/play-shots-report.cjs`). Not yet: `?repro=`,
-   clips, the bug-report issue link.)* Purpose: faster iteration. A capture shows the exact state, so a bug report, an
+   (`.github/workflows/play-shots.yml`, `tools/play-shots.cjs`, `tools/play-shots-report.cjs`). Phase 3a done: `?repro=` links
+   (`src/core/repro.js`; pause menu, photo drop, `tools/bundle.cjs --link`). Not yet: clips, the bug-report issue link.)* Purpose: faster iteration. A capture shows the exact state, so a bug report, an
    AI-assisted PR review or a test failure arrives with a picture rather than a description.
    - *Photo:* a key (pad: View/Back; phone: a pause-menu button) grabs the composed frame right after it renders
      (`canvas.toBlob` in the same frame, so no `preserveDrawingBuffer` cost). A footer is stamped in: build commit,
