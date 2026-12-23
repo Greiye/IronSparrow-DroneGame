@@ -5,6 +5,15 @@
 
 export const CHANGELOG = [
   {
+    version: '0.7.0', date: '2026-12-23', title: 'Lived-in ward',
+    items: [
+      { text: 'Furnished buildings: kitchens, bedrooms, living rooms, offices, stores and barracks, with walkways kept clear' },
+      { text: 'Low-poly wrecks in the streets: pickups, sports cars, burnt-out cars, armoured trucks and dead tanks' },
+      { text: 'New sandbags, barriers, containers, pallets, barrels, crates and scrap; blockades built from real wrecks' },
+      { text: 'The drivable car is an armoured pickup' },
+    ],
+  },
+  {
     version: '0.6.0', date: '2026-12-20', title: 'Your Falconer, your city',
     items: [
       { text: 'Credits and Versions pages on the main menu', pr: 57 },

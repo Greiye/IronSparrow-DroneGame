@@ -8,7 +8,7 @@
    - structureBoxes(): posts, slabs, rails and stair flights of the ward's structures. A flight is
      drawn as steps and collides as one sloped slab (38 degrees at most; the walkers climb 50+).
    - prefabBoxes(): the boxes of a building file, turned into the slot the generator gave it.
-   - propBoxes(): every snapped prop as boxes, a collider, cover and nav, plus the lamps and the
+   - propBoxes(): every snapped prop as boxes and CC0 models (cc0.js), a collider, cover and nav, plus the lamps and the
      physics props (crates, barrels) the arena spawns itself. Crossbow nests: a sandbag horseshoe
      with a mounted crossbow. No guns.
    - navLines(): wall lines for the nav grid to block, and the stair runs that open them again.
@@ -160,14 +160,12 @@ export function prefabBoxes(b, prefab, base = 0) {
 
 /* ---------- props ---------- */
 const P = (x, z, yaw) => { const c = Math.cos(yaw), s = Math.sin(yaw); return (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c]; };
+const CAR_WRECKS = ['carBurnt', 'pickup', 'sports', 'carBurnt'];
 /* Blockade heaps across a road (local x spans the road, local z runs along it). Every kind reaches
    ~4 m somewhere and the collider is 4.5 m, above any vault (2.3 m). */
-function blockade(rec, B, r) {
+function blockade(rec, B, r, Md) {
   const W = rec.w, half = W / 2;
-  const car = (lx, ly, lz, yaw, pitch, col) => { // a dead car: body and cabin
-    B(lx, ly + 0.45, lz, 1.8, 0.8, 4.2, 'metal', { yaw, pitch, col });
-    B(lx, ly + 1.1, lz - 0.2, 1.6, 0.6, 2.2, 'metal', { yaw, pitch, col: col * 0.8 });
-  };
+  const car = (lx, ly, lz, yaw, pitch, col) => Md(CAR_WRECKS[Math.floor(col * 997) % CAR_WRECKS.length], lx, ly, lz, { yaw, pitch, tint: 0.45 + col * 0.6 }); // a dead car
   switch (rec.sub) {
     case 'cars': { // two courses of cars pushed across, a third tipped on top
       const n = Math.max(2, Math.round(W / 2.1));
@@ -192,46 +190,33 @@ function blockade(rec, B, r) {
       for (let i = 0; i < 4; i++) B(-half + r() * W, 0.3, (r() - 0.5) * 4, 0.8 + r(), 0.5, 0.6 + r(), 'metal', { yaw: r() * 3, col: 0.3 + r() * 0.3 });
       break;
     }
-    case 'tank': { // a dead tank broadside, with a wreck wedged beside it
-      B(0, 1.0, 0, Math.min(W - 1, 7), 1.6, 3.4, 'metal', { col: 0.5 });                   // hull
-      for (const s of [-1, 1]) B(0, 0.55, s * 1.75, Math.min(W - 1, 7.4), 1.1, 0.7, 'metal', { col: 0.3 }); // treads
-      B(0.4, 2.3, 0, 2.6, 1.0, 2.4, 'metal', { col: 0.48, yaw: 0.3 });                    // turret
-      B(2.6, 2.4, -0.6, 3.6, 0.3, 0.3, 'metal', { col: 0.35, yaw: 0.3, pitch: -0.1 });    // barrel
-      car(-half + 1.2, 1.8, 0.4, 0.4, 0.8, 0.35);
-      B(0, 3.6, 0, Math.min(W - 1, 5), 0.6, 1.0, 'metal', { col: 0.3, yaw: 0.8 });        // armour sheet thrown on top
+    case 'tank': { // a dead tank broadside, a wreck wedged on it and scrap thrown on top
+      Md(r() < 0.5 ? 'tankHeavy' : 'tankLight', -0.3, 0, 0, { yaw: Math.PI / 2 + (r() - 0.5) * 0.3, s: Math.min(1.15, (W + 0.4) / 7) });
+      car(-half + 1.2, 1.7, 0.4, 0.4, 0.5, 0.35);
+      Md('barrierHeap', half * 0.42, 1.5, 0.3, { yaw: 0.15 }); Md('barrierHeap', -half * 0.4, 1.5, -0.3, { yaw: Math.PI - 0.1 });
+      Md('tires', half - 1, 0, 1.6, { yaw: r() * 6 }); Md('barrelSpilled', -half + 1.2, 0, -1.9, { yaw: r() * 6 });
       break;
     }
-    default: { // military roadblock: concrete blocks two high, a container, sandbags, hedgehogs
-      const n = Math.max(2, Math.round(W / 1.6));
-      for (let i = 0; i < n; i++) for (let k = 0; k < 2; k++) B(-half + (i + 0.5) * (W / n), 0.55 + k * 1.1, k * 0.15, W / n - 0.08, 1.1, 1.2, 'concrete', { col: 0.75 + ((i + k) % 3) * 0.08 });
-      B((r() - 0.5) * (W - 6), 3.4, 0.2, Math.min(W, 6), 1.2, 2.4, 'metal', { col: 0.55 });
-      for (let i = 0; i < 3; i++) B(-half + r() * W, 0.3, -1.4, 1.2, 0.6, 0.6, 'sand', { col: 0.9 });
+    default: { // military roadblock: concrete barriers two high under a container, sandbags, hedgehogs
+      const n = Math.max(2, Math.round(W / 2.4)), step = W / n;
+      for (let i = 0; i < n; i++) for (let k = 0; k < 2; k++) Md('barrierLow', -half + (i + 0.5) * step, k * 0.85, k * 0.1, { s: [step / 2.4, 1, 1.3], tint: 0.85 + ((i + k) % 3) * 0.1 });
+      Md(r() < 0.5 ? 'containerA' : 'containerB', (r() - 0.5) * Math.max(0, W - 6.2), 1.7, 0.3, { yaw: Math.PI / 2, tint: 0.8 });
+      for (let i = 0; i < Math.max(1, Math.floor(W / 2.8)); i++) Md('sacks', -half + 1.4 + i * 2.75, 0, -1.35, { yaw: (r() - 0.5) * 0.12 });
       for (let i = 0; i < 3; i++) { const lx = -half + (i + 0.5) * (W / 3); for (const a of [0.62, -0.62]) B(lx, 0.62, 1.6, 0.16, 1.9, 0.16, 'metal', { yaw: a, pitch: 0.7 * a }); }
-      for (let i = 0; i < 4; i++) B(-half + (i + 0.5) * (W / 4), 3.0, -0.5, 0.08, 1.8, 0.08, 'metal');       // wire posts
-      B(0, 3.8, -0.5, W, 0.05, 0.05, 'metal');
     }
   }
 }
 
 export function propBoxes(rec, r = Math.random) {
-  const { x, y, z, yaw } = rec, at = P(x, z, yaw), out = { boxes: [], collider: null, cover: null, nav: rec.blocksNav, lamp: null, dynamic: [] };
+  const { x, y, z, yaw } = rec, at = P(x, z, yaw), out = { boxes: [], models: [], collider: null, cover: null, nav: rec.blocksNav, lamp: null, dynamic: [] };
   const B = (lx, ly, lz, w, h, d, mat, extra = {}) => { const [wx, wz] = at(lx, lz); out.boxes.push({ x: wx, y: y + ly, z: wz, w, h, d, yaw: yaw + (extra.yaw || 0), pitch: extra.pitch || 0, mat, col: extra.col }); };
+  const Md = (n, lx, ly, lz, extra = {}) => { const [wx, wz] = at(lx, lz); out.models.push({ ...extra, n, x: wx, y: y + ly, z: wz, yaw: yaw + (extra.yaw || 0) }); };
   const solid = (h) => { out.collider = { x, y: y + h / 2, z, w: rec.w, h, d: rec.d, yaw, pitch: 0 }; };
-  const sandRow = (lx0, lx1, lz, h, turn = 0) => { // a short wall of sandbags along local x (or z when turned)
-    const len = Math.abs(lx1 - lx0), n = Math.max(2, Math.round(len / 0.7)), courses = Math.round(h / 0.28);
-    for (let i = 0; i < n; i++) for (let k = 0; k < courses; k++) {
-      const u = lx0 + (lx1 - lx0) * ((i + 0.5 + (k % 2) * 0.25) / n);
-      if (u > Math.max(lx0, lx1)) continue;
-      const tone = 0.85 + ((i * 7 + k * 3) % 5) * 0.06;
-      if (turn) B(lz, 0.15 + k * 0.27, u, 0.42, 0.3, len / n + 0.04, 'sand', { col: tone });
-      else B(u, 0.15 + k * 0.27, lz, len / n + 0.04, 0.3, 0.42, 'sand', { col: tone });
-    }
-  };
   switch (rec.kind) {
     case 'lamp': out.lamp = { x, z, y, face: yaw - Math.PI / 2 }; out.nav = false; break;
     case 'crate': case 'barrel': out.dynamic.push({ kind: rec.kind, x, z, y }); out.nav = false; break;
     case 'nest': { // crossbow nest: sandbags on three sides (open at the back) and a crossbow on a post
-      sandRow(-1.3, 1.3, -1.3, 1.0); sandRow(-1.1, 0.6, -1.3, 0.8, 1); sandRow(-1.1, 0.6, 1.3, 0.8, 1);
+      Md('sacks', 0, 0, -1.3, { s: [1.08, 1, 0.8] }); for (const sx of [-1, 1]) Md('sacksSmall', sx * 1.3, 0, -0.25, { yaw: Math.PI / 2, s: [0.92, 0.88, 0.8] });
       B(0, 0.55, -0.2, 0.18, 1.1, 0.18, 'wood');                 // pivot post
       B(0, 1.15, -0.45, 0.16, 0.14, 1.5, 'wood', { pitch: -0.08 }); // stock
       B(0, 1.2, -1.15, 1.7, 0.08, 0.1, 'wood', { yaw: 0 });         // bow limbs
@@ -240,8 +225,8 @@ export function propBoxes(rec, r = Math.random) {
       out.collider = { x: at(0, -1.3)[0], y: y + 0.5, z: at(0, -1.3)[1], w: 2.8, h: 1.0, d: 0.5, yaw, pitch: 0 };
       out.cover = 'low'; break;
     }
-    case 'sandbags': sandRow(-rec.w / 2, rec.w / 2, 0, 0.9); solid(0.9); out.cover = 'low'; break;
-    case 'barricade': B(0, 0.2, 0, rec.w, 0.4, 0.62, 'concrete'); B(0, 0.62, 0, rec.w, 0.45, 0.3, 'concrete'); solid(0.85); out.cover = 'low'; break;
+    case 'sandbags': Md('sacks', 0, 0, 0, { s: [rec.w / 2.6, 0.95, 1.1] }); solid(0.9); out.cover = 'low'; break;
+    case 'barricade': Md(r() < 0.3 ? 'jersey' : 'barrierLow', 0, 0, 0, { s: [rec.w / 2.4, 1, 1] }); solid(0.85); out.cover = 'low'; break;
     case 'hedgehog': for (const [a, b] of [[0.62, 0], [-0.62, 0], [0, 0.62]]) B(0, 0.62, 0, 0.16, 1.9, 0.16, 'metal', { yaw: a + b, pitch: 0.7 * (a || b) }); solid(1.2); break;
     case 'rubble': for (let i = 0; i < 6; i++) B(-1.6 + i * 0.65, 0.4 + (i % 3) * 0.35, (r() - 0.5) * 0.6, 1.1, 0.9 + (i % 2) * 0.8, 1.2, 'concrete', { yaw: (r() - 0.5) * 0.8 }); solid(1.9); out.cover = 'high'; break;
     case 'bench': B(0, 0.45, 0, 2, 0.08, 0.45, 'wood'); B(0, 0.75, 0.2, 2, 0.45, 0.06, 'wood'); B(-0.85, 0.22, 0, 0.08, 0.45, 0.4, 'metal'); B(0.85, 0.22, 0, 0.08, 0.45, 0.4, 'metal'); solid(0.9); out.cover = 'low'; break;
@@ -256,14 +241,24 @@ export function propBoxes(rec, r = Math.random) {
       const m = rec.kind === 'burntcart' ? 'metal' : 'wood', k = rec.kind === 'burntcart' ? 0.35 : 1;
       B(0, 0.75, 0, 1.4, 0.5, 2.3, m, { col: k }); for (const lx of [-0.75, 0.75]) B(lx, 0.45, 0.3, 0.1, 0.9, 0.9, 'wood', { col: k }); B(0, 0.55, -1.6, 0.08, 0.08, 1.2, 'wood', { col: k }); solid(1.0); out.cover = 'low'; break;
     }
-    case 'pallet': B(0, 0.08, 0, 1.4, 0.15, 1, 'wood'); B(0, 0.5, 0, 1.1, 0.7, 0.8, 'wood', { col: 0.85 }); solid(0.85); out.cover = 'low'; break;
-    case 'pipes': B(0, 0.3, 0.2, 4, 0.5, 0.5, 'metal'); B(0, 0.3, -0.25, 4, 0.5, 0.5, 'metal', { col: 0.8 }); B(0, 0.75, 0, 4, 0.45, 0.45, 'metal', { col: 0.9 }); solid(1.0); out.cover = 'low'; break;
-    case 'husk': B(0, 0.8, 0, 2.2, 1.6, 2.4, 'metal', { col: 0.6 }); B(0.3, 1.9, -0.3, 1.2, 0.7, 1.1, 'metal', { col: 0.5, yaw: 0.4 }); B(-1.2, 0.4, 0.8, 0.5, 0.8, 0.5, 'metal', { col: 0.45 }); solid(2.0); out.cover = 'high'; break;
-    case 'scrap': for (let i = 0; i < 5; i++) B((r() - 0.5) * 1.4, 0.2 + i * 0.12, (r() - 0.5) * 1.4, 0.4 + r() * 0.8, 0.25, 0.3 + r() * 0.6, 'metal', { yaw: r() * 3, col: 0.5 + r() * 0.4 }); solid(0.8); out.cover = 'low'; break;
+    case 'pallet': { // stores on a pallet
+      const top = 0.15, q = r();
+      Md('pallet', 0, 0, 0);
+      if (q < 0.4) Md('boxStack', 0, top, 0, { s: [1, 0.55, 1], yaw: (r() - 0.5) * 0.3 });
+      else if (q < 0.7) { Md('boxA', -0.2, top, 0, { yaw: (r() - 0.5) * 0.3 }); Md('gasCan', 0.45, top, 0.1, { yaw: r() * 3 }); Md('boxA', -0.15, top + 0.42, 0, { s: 0.75, yaw: 0.3 }); }
+      else { Md('barrel', -0.33, top, 0, { s: 0.85 }); Md('barrel', 0.33, top, 0.1, { s: 0.85, yaw: 1 }); }
+      solid(0.85); out.cover = 'low'; break;
+    }
+    case 'pipes': Md('pipes', 0, 0, 0); solid(1.0); out.cover = 'low'; break;
+    case 'husk': Md('tankMini', 0, 0, 0, { tint: 0.8 }); solid(2.0); out.cover = 'high'; break;
+    case 'scrap': Md(r() < 0.5 ? 'tires' : 'palletBroken', 0, 0, 0, { yaw: r() * 6 }); Md(r() < 0.5 ? 'barrelSpilled' : 'wheels', 0.3, 0, 0.7, { yaw: r() * 0.6 }); Md('gasCan', -0.8, 0, -0.7, { yaw: r() * 6 }); Md('trashBag', 0.8, 0, -0.6, { yaw: r() * 6 }); solid(0.8); out.cover = 'low'; break;
+    // war assets (snaprules.js WAR_RECIPE)
+    case 'armour': { const heavy = r() < 0.45; Md(heavy ? 'tankHeavy' : 'tankLight', 0, 0, 0, { tint: 0.8 + r() * 0.35 }); solid(heavy ? 2.2 : 1.7); out.cover = 'high'; break; }
+    case 'lorry': Md(r() < 0.5 ? 'truckArmored' : 'truck', 0, 0, 0, { tint: 0.75 + r() * 0.3 }); solid(2.8); out.cover = 'high'; break;
     case 'debris': for (let i = 0; i < 3; i++) B((r() - 0.5) * 1.5, 0.3, (r() - 0.5) * 1.5, 1.2 + r(), 0.25, 0.8 + r() * 0.6, 'concrete', { yaw: r() * 3, pitch: (r() - 0.5) * 0.5 }); solid(0.6); out.cover = 'low'; break;
     case 'beam': B(0, 0.5, 0, 5, 0.45, 0.45, 'wood', { pitch: 0.18, col: 0.75 }); solid(0.8); out.cover = 'low'; break;
     case 'container': out.container = { x, z, y, yaw }; out.boxes = []; out.cover = 'high'; break;
-    case 'blockade': blockade(rec, B, r); out.collider = { x, y: y + 2.25, z, w: rec.w, h: 4.5, d: rec.d, yaw, pitch: 0 }; out.cover = 'high'; break;
+    case 'blockade': blockade(rec, B, r, Md); out.collider = { x, y: y + 2.25, z, w: rec.w, h: 4.5, d: rec.d, yaw, pitch: 0 }; out.cover = 'high'; break;
     default: B(0, 0.5, 0, rec.w, 1, rec.d, 'concrete'); solid(1);
   }
   return out;

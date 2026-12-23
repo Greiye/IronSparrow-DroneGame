@@ -4,6 +4,7 @@ import { wardFor } from '../../src/world/grid/ward.js';
 import { loadPool } from '../../src/world/grid/pool.node.js';
 import { PROP_RULES } from '../../src/world/grid/snaprules.js';
 import { groundChunks, structureBoxes, propBoxes, prefabBoxes, navLines, CHUNK } from '../../src/world/gridward.js';
+import MODELS from '../../src/assets/cc0Models.js';
 import { rng } from '../../src/world/grid/rng.js';
 
 const POOL = loadPool();
@@ -59,13 +60,14 @@ test('every snapped prop kind builds (no fallback box), crossbow nests have a cr
     const rule = PROP_RULES[kind];
     const rec = { kind, x: 10, y: 2, z: -4, yaw: 0.5, w: rule.footprint[0], d: rule.footprint[1], blocksNav: rule.blocksNav !== false };
     const o = propBoxes(rec, r);
-    const made = o.boxes.length || o.lamp || o.dynamic.length || o.container;
+    const made = o.boxes.length || o.models.length || o.lamp || o.dynamic.length || o.container;
     assert.ok(made, `${kind} builds something`);
     assert.ok(o.boxes.every(finite), kind);
+    for (const m of o.models) assert.ok(MODELS[m.n] && [m.x, m.y, m.z, m.yaw].every(Number.isFinite) && m.y >= 2, `${kind} uses the model ${m.n}`);
     if (o.boxes.length) assert.ok(o.boxes.every((b) => b.y >= 2 - 0.05), `${kind} stands on its socket height`);
   }
   const nest = propBoxes({ kind: 'nest', x: 0, y: 6, z: 0, yaw: 0, w: 3, d: 3, blocksNav: true }, r);
-  assert.ok(nest.boxes.filter((b) => b.mat === 'sand').length >= 12, 'sandbag horseshoe');
+  assert.equal(nest.models.filter((m) => /^sacks/.test(m.n)).length, 3, 'sandbags on three sides');
   assert.ok(nest.boxes.some((b) => b.mat === 'wood' && b.w > 1.5 && b.h < 0.2), 'crossbow limbs');
   assert.equal(nest.cover, 'low');
   // The parapet faces the socket's way (local -z): its collider centre sits toward (-sin, -cos).

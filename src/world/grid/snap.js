@@ -8,7 +8,7 @@
    For the BuildingModule: `toBuildWorldPoints` turns sockets into the [x, y, z] points its snap()
    looks for (snapRadius 1 m), so a ward can be handed to BuildWorld as snap targets. */
 import { TILE, LEVEL, CELL, SNAP_RADIUS, T, DIR, DISTRICTS, isRoad } from './constants.js';
-import { PROP_RULES, PIECE_RULES, DISTRICT_RECIPES, CHECKPOINT_RECIPE, CHECKPOINT_RADIUS, CHECKPOINT_SHARE, DEADEND_RECIPE, DEADEND_SHARE, DECK_RECIPE } from './snaprules.js';
+import { PROP_RULES, PIECE_RULES, DISTRICT_RECIPES, CHECKPOINT_RECIPE, CHECKPOINT_RADIUS, CHECKPOINT_SHARE, DEADEND_RECIPE, DEADEND_SHARE, DECK_RECIPE, WAR_RECIPE } from './snaprules.js';
 
 export const KIND_NAME = ['lot', 'walk', 'street', 'main', 'alley', 'plaza', 'verge'];
 const yawFacing = (dx, dz) => Math.atan2(-dx, -dz);
@@ -386,6 +386,8 @@ export function placeProps(w, { r = Math.random, reserved = () => false } = {}) 
     const cand = all.filter((s) => s.d === d && rule.sockets.includes(s.t));
     for (const s of shuffle(cand)) if (r() < rec.chance) take(rec, s, rule);
   }
+  // 3) War assets in the gaps that are left.
+  for (const rec of WAR_RECIPE) for (const s of shuffle(all.filter((q) => PROP_RULES[rec.prop].sockets.includes(q.t)))) if (r() < rec.chance) P.tryPlace(rec.prop, s);
   return P.placed;
 }
 

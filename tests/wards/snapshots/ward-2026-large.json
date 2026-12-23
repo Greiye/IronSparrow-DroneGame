@@ -12,7 +12,7 @@
     "kind": "7bfc72cb",
     "level": "678dc8be",
     "ramp": "71c505a4",
-    "props": "b7982be7"
+    "props": "c2a34362"
   },
   "districts": [
     "downtown",
@@ -160,6 +160,7 @@
     "wall.top": 7320
   },
   "props": {
+    "armour": 22,
     "barrel": 369,
     "barricade": 10,
     "beam": 34,
@@ -172,6 +173,7 @@
     "fence": 47,
     "husk": 97,
     "lamp": 1527,
+    "lorry": 25,
     "nest": 262,
     "pallet": 388,
     "pipes": 146,

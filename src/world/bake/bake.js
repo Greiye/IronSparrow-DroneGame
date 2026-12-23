@@ -8,7 +8,7 @@
      color), so the main thread builds a few dozen BufferGeometries instead of ~20 000 BoxGeometries;
    - colliders: one row of 9 floats per box (x y z w h d yaw pitch type);
    - nav: wall lines that block the ground nav grid and the stair runs that reopen it;
-   - props: lamps, loose dynamic props, containers, nav rectangles and cover from the snapped props.
+   - props: lamps, loose dynamic props, containers, CC0 models (cc0.js), nav rectangles and cover from the snapped props.
 
    No three.js and no DOM, so it runs in a Web Worker, in node tests and on the main thread alike.
    Everything a worker sends back is a plain object of typed arrays (see transferables()). */
@@ -17,7 +17,7 @@ import { rng } from '../grid/rng.js';
 import { turnBoxes } from '../grid/angled.js';
 
 // Bump when bakeGrid's output changes, so stale IndexedDB entries are ignored.
-export const BAKE_VERSION = 3; // 2: the city fills the whole ward (no park); 3: blockades
+export const BAKE_VERSION = 4; // 2: the city fills the whole ward (no park); 3: blockades; 4: CC0 models
 export const BUCKET = 192; // metres; same tiles arena.js merges static geometry into
 export const UV_TILE = 2; // metres per texture repeat on box faces (projUV(g, 2) in arena.js)
 
@@ -166,14 +166,14 @@ export function bakeGrid(w, { seed = 0, lite = false } = {}) {
 
   // Props, in ward order with the same stream as before (rng(seed + 61)), so a prop looks the same baked or not.
   const pr = rng(seed + 61);
-  const lamps = [], dynamic = [], containers = [], navRects = [], lowCover = [], highCover = [];
+  const lamps = [], dynamic = [], containers = [], models = [], navRects = [], lowCover = [], highCover = [];
   for (const rec of [...(w.props || []), ...(w.blockades || [])]) {
     const o = propBoxes(rec, pr);
     const raised = rec.y > w.heightAt(rec.x, rec.z) + 1.5; // up on a deck: the 2D nav and cover maps are for the ground
     if (o.lamp) { lamps.push(o.lamp); continue; }
     if (o.dynamic.length) { dynamic.push(...o.dynamic); continue; }
     if (o.container) { containers.push(o.container); continue; }
-    visual.push(...o.boxes);
+    visual.push(...o.boxes); models.push(...o.models);
     if (o.collider) colliders.push({ ...o.collider, type: 'barricade' });
     if (raised) continue;
     if (o.nav && o.collider) navRects.push({ x: rec.x, z: rec.z, yaw: rec.yaw, w: rec.w, d: rec.d });
@@ -196,7 +196,7 @@ export function bakeGrid(w, { seed = 0, lite = false } = {}) {
   return {
     version: BAKE_VERSION, sig: wardSig(w), lite,
     ground, boxes, colliders: packColliders(colliders), nav,
-    props: { lamps, dynamic, containers, navRects, lowCover, highCover },
+    props: { lamps, dynamic, containers, models, navRects, lowCover, highCover },
     stats: {
       ms, chunks: ground.length, groundTris: ground.reduce((a, c) => a + c.tris, 0),
       boxes: visual.length, boxTris: visual.length * 12, colliders: colliders.length,

@@ -14,6 +14,8 @@ import { wardLayout } from './grid/ward.js';
 import { BUILDING_POOL } from './buildings/index.js';
 import { MAT_COL } from './gridward.js';
 import { bakeGrid, withPacks, wardSig, COLLIDER_TYPES } from './bake/bake.js';
+import { createModels, modelGeometry, modelMaterial, modelSize } from './cc0.js';
+import { furnish, floorLevels } from './furnish.js';
 import { buildOvergrowth } from './overgrowth.js';
 import { prefabVines } from './grid/vines.js';
 import { propGeo, propSize, paletteMaterial, kitGeo, kitSize, kitTexture } from '../game/models.js';
@@ -520,6 +522,7 @@ export function createArena(ctx, opts = {}) {
   const buildings = [], lotProps = [], ladders = [], blocks = [];
   const STORY = 4, WHITE = new THREE.Color(1, 1, 1), METAL = new THREE.Color('#9aa0a4'), ROOFT = new THREE.Color(1, 1, 1);
   const padGeos = [], helipads = [];
+  const models = []; // CC0 vehicles, war assets, props and furniture: two batches, two draw calls (cc0.js)
   const plasterGeos = [], woodGeos = [], interiorSpots = [], kitGeos = [], fitGeos = [], fitGlowGeos = [], liveGeos = [];
   // Facade variant (layer of the facade texture array) and weathering, set per building before its walls
   // are built. Their own rng stream so street-level dressing doesn't reshuffle the city layout.
@@ -675,12 +678,13 @@ export function createArena(ctx, opts = {}) {
      scissor stair against the back wall (lanes divided, wells railed), and a partition with a doorway.
      Frame (makeBuilding's): x = depth, the street face is x = ax; z runs along the frontage. */
   function hollowPodium(ax, az, bx, bz, pod, capped, tint) {
-    const T = 0.2 + r() * 0.2, J = 0.2 + r() * 0.1, D = bx - ax, W = bz - az;
+    const T = 0.2 + r() * 0.2, J = 0.2 + r() * 0.1, D = bx - ax, W = bz - az, solids = []; // solids: what furnish() works from
     const inner = tint.clone().multiplyScalar(0.82);
     const piece = (x0, y0, z0, x1, y1, z1, col = tint, list = plasterGeos, collide = true) => {
       if (x1 - x0 < 0.01 || y1 - y0 < 0.01 || z1 - z0 < 0.01) return;
       const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
       list.push(tinted(g, col));
+      solids.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2, w: x1 - x0, h: y1 - y0, d: z1 - z0 });
       if (collide) addStatic(R.ColliderDesc.cuboid((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2).setTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), 'building');
     };
     // Faces: origin, tangent axis ('x' | 'z'), outward sign, length. F0 is the street (door) face.
@@ -758,6 +762,7 @@ export function createArena(ctx, opts = {}) {
       const steps = 10, dz = RUN / steps, dy = STORY / steps;
       for (let i = 0; i < steps; i++) {
         const zc = laneA ? zs + (i + 0.5) * dz : zs + RUN - (i + 0.5) * dz;
+        solids.push({ x: lx, y: y0 + (i + 1) * dy - dy * 0.35, z: zc, w: laneW - 0.1, h: dy * 0.7, d: dz + 0.02 });
         mbox(laneW - 0.1, dy * 0.7, dz + 0.02, lx, y0 + (i + 1) * dy - dy * 0.35, zc, null, detailConcrete, inner);
       }
       const len = Math.hypot(RUN, STORY), ang = Math.atan2(STORY, RUN);
@@ -775,7 +780,18 @@ export function createArena(ctx, opts = {}) {
       piece(px - 0.06, y0, gz + 1.2, px + 0.06, y0 + STORY - J, iz1, inner);
       piece(px - 0.06, y0 + 2.2, gz, px + 0.06, y0 + STORY - J, gz + 1.2, inner);
     }
-    return { T, J, zs, sx0, laneW, RUN };
+    solids.push({ x: (ax + bx) / 2, y: -0.1, z: (az + bz) / 2, w: D, h: 0.2, d: W }); // the ground floor
+    return { T, J, zs, sx0, laneW, RUN, solids, levels: Array.from({ length: pod }, (_, k) => k * STORY) };
+  }
+  // Furniture (furnish.js), on a stream of its own so the rest of the ward is unchanged. Called inside the
+  // building's frame; its colliders are the building's own, so a collapse takes the lot.
+  const furnR = rng(seed + 211);
+  function furnishBuilding(f, { boxes, levels, keep, use }) {
+    for (const q of furnish({ boxes, levels, keep, use, sizes: modelSize, r: furnR })) {
+      const p = new THREE.Vector3(q.x, q.y, q.z).applyMatrix4(f.mat);
+      models.push({ n: q.n, x: p.x, y: p.y, z: p.z, yaw: q.yaw + f.yaw, tint: 0.85 + furnR() * 0.3, b: f.bid - 1, inside: true });
+      if (q.solid) addStatic(R.ColliderDesc.cuboid(q.w / 2, q.h / 2, q.d / 2).setTranslation(q.x, q.y + q.h / 2, q.z).setRotation({ x: 0, y: Math.sin(q.yaw / 2), z: 0, w: Math.cos(q.yaw / 2) }), 'building');
+    }
   }
   // Solid buildings: a closed door with planks nailed across it on the street face.
   function boardedDoor(ax, az, bz) {
@@ -1099,6 +1115,7 @@ export function createArena(ctx, opts = {}) {
         addStatic(R.ColliderDesc.cuboid(q.w / 2, q.h / 2, q.d / 2).setTranslation(q.x, q.y, q.z).setRotation(rq), 'building');
       }
       if (P.fittings) prefabFittings(P.power ? P.fittings : { ...P.fittings, live: [] });
+      else furnishBuilding(fk, { boxes: P.boxes, levels: P.levels ||= floorLevels(P.boxes), keep: P.markers, use: /outpost|watch|nest/.test(P.id) ? 'army' : 'home' });
       prefabVineQuads(P);
     });
     const parts = { cols: statics.slice(r0.col), lads: [], window: [winInst.length, winInst.length], door: [doorInst.length, doorInst.length] };
@@ -1159,7 +1176,11 @@ export function createArena(ctx, opts = {}) {
     fb.bid = buildings.length + 1; // shader id for the collapse state
     const r0 = { col: statics.length, lad: ladders.length, win: winInst.length, door: doorInst.length };
     let bd;
-    inFrame(fb, () => { bd = makeBuilding(-d / 2, -w / 2, d / 2, w / 2, spec.h, -1, tint, spec); });
+    inFrame(fb, () => {
+      const n0 = interiorSpots.length;
+      bd = makeBuilding(-d / 2, -w / 2, d / 2, w / 2, spec.h, -1, tint, spec);
+      if (bd.interior) furnishBuilding(fb, { boxes: bd.interior.solids, levels: bd.interior.levels, keep: interiorSpots.slice(n0).map((p) => ({ x: p.x, y: p.y, z: p.z, r: 1.1 })), use: spec.style === 'old' ? 'home' : 'work' });
+    });
     const parts = { cols: statics.slice(r0.col), lads: ladders.slice(r0.lad), window: [r0.win, winInst.length], door: [r0.door, doorInst.length] };
     const box = obbRect(fn, -w / 2, -d / 2, w / 2, d / 2);
     buildings.push({
@@ -1424,18 +1445,19 @@ export function createArena(ctx, opts = {}) {
 
   // Wrecked cars (some burn at night).
   const cars = [];
-  const carColors = ['#6b2b26', '#2f4a5e', '#7b7a6e', '#3e4b36', '#9a8b6a', '#222'];
+  const CAR_MODELS = ['pickup', 'carBurnt', 'sports', 'carBurnt', 'pickupArmored'];
   for (let i = 0; i < Math.round(45 * areaK); i++) {
     const p = PARK && i % 5 === 4 ? parkPoint() : streetPoint();
     if (!p) continue;
     const yaw = r() < 0.7 ? (i % 5 === 4 ? Math.round(r() * 2) * Math.PI / 2 : alongRoad(p)) + (r() - 0.5) * 0.4 : r() * Math.PI * 2;
     const roll = r() < 0.15 ? Math.PI / 2 : r() < 0.08 ? Math.PI : 0;
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, roll, 'YXZ'));
-    const col = new THREE.Color(carColors[Math.floor(r() * carColors.length)]).multiplyScalar(0.7 + r() * 0.3);
+    const tone = (r() + r()) / 2;
     const y = heightAt(p.x, p.z) + (roll === Math.PI / 2 ? 0.95 : 0.75);
-    const body = new THREE.BoxGeometry(1.9, 0.8, 4.3); body.applyQuaternion(q); body.translate(p.x, y, p.z);
-    const cabin = new THREE.BoxGeometry(1.7, 0.65, 2.2); cabin.translate(0, 0.7, -0.2); cabin.applyQuaternion(q); cabin.translate(p.x, y, p.z);
-    metalGeos.push(tinted(body, col), tinted(cabin, col.clone().multiplyScalar(0.6)));
+    const n = CAR_MODELS[i % CAR_MODELS.length], [mw, mh] = modelSize(n), up = roll === Math.PI / 2 ? mw / 2 : mh / 2;
+    // Turned about its middle: on its wheels, its side or its roof.
+    const lx = -Math.sin(roll) * mh / 2, ly = Math.cos(roll) * mh / 2;
+    models.push({ n, x: p.x - lx * Math.cos(yaw), y: heightAt(p.x, p.z) + up - ly, z: p.z + lx * Math.sin(yaw), yaw, roll, tint: 0.55 + tone * 0.5 });
     rotBox(1.9, 1.5, 4.3, p.x, y + 0.3, p.z, q, 'car');
     cars.push({ pos: new THREE.Vector3(p.x, y + 0.8, p.z) });
   }
@@ -1489,24 +1511,19 @@ export function createArena(ctx, opts = {}) {
   }
   function jersey(x, z, yaw) {
     const y0 = heightAt(x, z);
-    wbox(3, 0.35, 0.62, x, y0 + 0.175, z, yaw, concreteGeos, JERSEY, 'barricade', false);
-    wbox(3, 0.5, 0.3, x, y0 + 0.6, z, yaw, concreteGeos, JERSEY, 'barricade', false);
+    models.push({ n: 'barrierLow', x, y: y0, z, yaw, s: [3 / 2.4, 1, 1] });
+    addStatic(R.ColliderDesc.cuboid(1.5, 0.425, 0.31).setTranslation(x, y0 + 0.425, z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }), 'barricade');
     blocks.push(obbRect(frame(x, z, yaw), -1.6, -0.45, 1.6, 0.45));
     lowCover.push({ x, z, r: 0.9, low: true });
   }
   // Shipping container (sometimes stacked or tipped on its side).
   function container(x, z, yaw, stack = 1) {
-    const y0 = heightAt(x, z), col = new THREE.Color(RUST[Math.floor(r() * RUST.length)]);
+    const y0 = heightAt(x, z);
     for (let k = 0; k < stack; k++) {
       const yk = yaw + (k ? (r() - 0.5) * 0.3 : 0);
-      wbox(2.44, 2.6, 6.06, x, y0 + 1.3 + k * 2.6, z, yk, metalGeos, col.clone().multiplyScalar(0.85 + r() * 0.3), 'container', k === 0);
-      // Corrugation ribs on the long sides.
-      for (let i = -2; i <= 2; i++) for (const sd of [-1, 1]) {
-        const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yk);
-        const o = new THREE.Vector3(sd * 1.24, 0, i * 1.15).applyQuaternion(q);
-        const g = new THREE.BoxGeometry(0.06, 2.4, 0.5); g.applyQuaternion(q); g.translate(x + o.x, y0 + 1.3 + k * 2.6, z + o.z);
-        detailMetal.push(tinted(g, col.clone().multiplyScalar(0.7)));
-      }
+      models.push({ n: r() < 0.55 ? 'containerA' : 'containerB', x, y: y0 + k * 2.6, z, yaw: yk, tint: 0.7 + r() * 0.5 });
+      addStatic(R.ColliderDesc.cuboid(1.22, 1.3, 3.03).setTranslation(x, y0 + 1.3 + k * 2.6, z).setRotation({ x: 0, y: Math.sin(yk / 2), z: 0, w: Math.cos(yk / 2) }), 'container');
+      if (!k) blocks.push(obbRect(frame(x, z, yk), -1.22, -3.03, 1.22, 3.03));
     }
     highCover.push({ cx: x, cz: z, hx: 1.22, hz: 3.03, c: Math.cos(yaw), s: Math.sin(yaw) });
   }
@@ -1604,6 +1621,7 @@ export function createArena(ctx, opts = {}) {
     const GP = GB.props;
     gridLamps.push(...GP.lamps);
     gridDyn.push(...GP.dynamic);
+    models.push(...GP.models);
     for (const c of GP.containers) container(c.x, c.z, c.yaw);
     for (const q of GP.navRects) blocks.push(obbRect(frame(q.x, q.z, q.yaw), -q.w / 2, -q.d / 2, q.w / 2, q.d / 2));
     lowCover.push(...GP.lowCover);
@@ -2338,6 +2356,7 @@ export function createArena(ctx, opts = {}) {
     for (const c of b.parts.cols) { disown(c); world.removeCollider(c, false); }
     for (const L of b.parts.lads) { const k = ladders.indexOf(L); if (k >= 0) ladders.splice(k, 1); }
     for (const im of modelInst) { const [a, z] = b.parts[im.userData.kind]; for (let j = a; j < z; j++) im.setMatrixAt(j, ZERO); im.instanceMatrix.needsUpdate = true; }
+    modelBatch.hideBuilding(i);
     for (const v of vines) if (v.b === i) api.removeVine(v);
     for (const j of b.scorch || []) scorch.setMatrixAt(j, ZERO);
     scorch.instanceMatrix.needsUpdate = true;
@@ -2397,19 +2416,11 @@ export function createArena(ctx, opts = {}) {
 
   // ---------- dynamic props ----------
   const props = [];
-  const crateMat = new THREE.MeshStandardMaterial({ map: PT.crate, roughness: 0.85 });
-  const barrelMat = new THREE.MeshStandardMaterial({ map: PT.metal, color: '#c25a48', roughness: 0.6, metalness: 0.3 });
-  const binMat = new THREE.MeshStandardMaterial({ map: PT.metal, color: '#6f9a74', roughness: 0.6, metalness: 0.4 });
-  const coneMat = new THREE.MeshStandardMaterial({ color: '#d9661a' });
+  const cc0Mat = modelMaterial();
   const barrels = [];
   // Physics props are drawn as one InstancedMesh per kind (built after placement); each prop keeps
   // its instance index and the per-frame sync writes the awake ones' matrices.
-  const PROP_KIND = {
-    crate: { geo: () => new THREE.BoxGeometry(0.9, 0.9, 0.9), mat: crateMat },
-    barrel: { geo: () => new THREE.CylinderGeometry(0.3, 0.3, 0.9, 12), mat: barrelMat },
-    bin: { geo: () => new THREE.BoxGeometry(1.8, 1.2, 1.0), mat: binMat },
-    cone: { geo: () => new THREE.ConeGeometry(0.22, 0.6, 10), mat: coneMat },
-  };
+  const PROP_KIND = { crate: 'crate', barrel: 'barrel', bin: 'dumpster', cone: 'cone' }; // CC0 models, middle on the body's centre
   function addProp(kind, x, z, y0 = 0) {
     const y = heightAt(x, z) + y0;
     let desc, mass;
@@ -2428,7 +2439,7 @@ export function createArena(ctx, opts = {}) {
     const by = {};
     for (const p of props) (by[p.kind] ||= []).push(p);
     for (const [kind, list] of Object.entries(by)) {
-      const K = PROP_KIND[kind], im = new THREE.InstancedMesh(K.geo(), K.mat, list.length);
+      const n = PROP_KIND[kind], im = new THREE.InstancedMesh(modelGeometry(n).clone().translate(0, -modelSize(n)[1] / 2, 0), cc0Mat, list.length);
       im.castShadow = im.receiveShadow = true; im.frustumCulled = false; // props wander; one draw call either way
       list.forEach((p, i) => { p.im = im; p.i = i; propMatrix(p); });
       root.add(im); propMeshes[kind] = im;
@@ -2444,6 +2455,9 @@ export function createArena(ctx, opts = {}) {
   for (const q of gridDyn) addProp(q.kind, q.x, q.z, q.y - heightAt(q.x, q.z)); // grid: snapped crates and barrels (decks too)
   for (let i = 0; i < 8; i++) addProp(r() < 0.5 ? 'crate' : 'barrel', insertionPos.x + (r() - 0.5) * 16 + insertion.inward.x * 8, insertionPos.z + (r() - 0.5) * 16 + insertion.inward.z * 8);
   buildPropMeshes();
+  const modelBatch = createModels(models, cc0Mat);
+  modelBatch.setInside(false); modelBatch.update([], 0);
+  for (const m of modelBatch.meshes) root.add(m);
 
   // ---------- fires (night) ----------
   const fireSpots = [...cars.filter(() => r() < 0.35).map((cc) => cc.pos.clone()), ...barrels.filter(() => r() < 0.3)];
@@ -2509,7 +2523,7 @@ export function createArena(ctx, opts = {}) {
     name: 'Arena', seed, size: opts.size || 'medium', span: S, root, home, sun, ammoPos, bounds: H, buildings, lots: lotProps, trees, city,
     // Helipads on downtown towers: drone charging pads.
     pads: helipads.map((p) => ({ x: p.x, y: p.y, z: p.z, kind: 'helipad' })),
-    interiorSpots, overgrowth,
+    interiorSpots, overgrowth, cc0: modelBatch, // cc0: placed CC0 models (cc0.js)
     gates, insertion, payphones, rings, npcDoors, ladders, vines, blocks, basePos: insertionPos,
     time: 'day',
     setTime(kind, dark = 'dark') {
@@ -2542,7 +2556,7 @@ export function createArena(ctx, opts = {}) {
       if (o.pixel !== undefined) {
         terrainPix.value = o.pixel ? 1 : 0;
         for (const [m, map] of pixelMats) { const want = o.pixel ? map : null; if (m.map !== want) { m.map = want; m.needsUpdate = true; } }
-        for (const m of [crateMat, barrelMat, binMat, trunks.material]) { m.userData.pix ||= m.map; const want = o.pixel ? m.userData.pix : null; if (m.map !== want) { m.map = want; m.needsUpdate = true; } }
+        for (const m of [trunks.material]) { m.userData.pix ||= m.map; const want = o.pixel ? m.userData.pix : null; if (m.map !== want) { m.map = want; m.needsUpdate = true; } }
       }
       if (o.detail !== undefined) for (const m of detailMeshes) { m.userData.perfVisible = o.detail; if (!o.detail) m.visible = false; }
       if (o.overgrowth !== undefined) for (const m of growMeshes) { m.userData.perfVisible = o.overgrowth; if (!o.overgrowth) m.visible = false; }
@@ -2683,6 +2697,8 @@ export function createArena(ctx, opts = {}) {
           const c = m.userData.cullC, lim = Math.min(viewR, m.userData.cullMax ?? Infinity) + (m.userData.cullR || 0);
           m.visible = !!((camPos && Math.hypot(c.x - camPos.x, c.z - camPos.z) < lim) || (focus && Math.hypot(c.x - focus.x, c.z - focus.z) < lim));
         }
+        modelBatch.setInside(riseT.value >= riseEnd);
+        modelBatch.update([camPos, focus], viewR);
         // Fire sprites: one draw call each, hundreds at huge; only near ones burn on screen.
         if (firesOn) { const cp2 = camPos || focus; for (const f of fires) f.sprite.visible = Math.hypot(f.pos.x - cp2.x, f.pos.z - cp2.z) < 260; }
       }
@@ -2730,6 +2746,7 @@ export function createArena(ctx, opts = {}) {
     fires,
     dispose() {
       scene.remove(root); overgrowth.dispose();
+      modelBatch.dispose();
       root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       scene.fog = null;
     },
