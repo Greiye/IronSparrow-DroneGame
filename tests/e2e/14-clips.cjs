@@ -64,7 +64,7 @@ module.exports = async (t) => {
   for (let i = 0; i < 480 && got.length < 2; i++) await page.waitForTimeout(500);
   const why = got.length < 2 && await page.evaluate(async () => ({ running: window.__game.running, paused: window.__game.paused, waiting: !!window.__game.photoReq, keys: window.__keys, now: Math.round(performance.now()), toast: document.querySelector('#toast')?.textContent, dead: window.__game.human?.alive === false, focus: document.activeElement?.id || document.activeElement?.tagName, clip: await window.__clip({ peek: true }) }));
   const names = got.map((d) => d.suggestedFilename()).sort();
-  t.check(names.length === 2 && names[0].endsWith('.png') && names[1] === names[0].replace(/png$/, c.ext), 'P saves the photo and the clip', { names, why, said });
+  t.check(names.length === 2 && names.some((n) => n.endsWith('.png') && names.includes(n.replace(/png$/, c.ext))), 'P saves the photo and the clip', { names, why, said });
 
   // A pause is left out of the clip; the Low preset turns recording off.
   await page.keyboard.press('Escape'); await page.waitForFunction(() => window.__game.paused, null, { timeout: 30000 });
