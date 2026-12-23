@@ -60,6 +60,7 @@ export const INFO = {
   // Controls tables (data-info on a cell).
   'ctl-reload': 'Tap: reload; the part-used magazine goes back in its pouch. Double-tap: fast reload; the old magazine drops (walk over it to pick it up). Hold: check the magazine; hold longer to count it exactly, longer still to pack loose bolts into your spare magazines.',
   'ctl-kit': 'Gadgets: smoke pot, rattler, snap-jaw, pavise, grapnel (reel up, or aim down to string a zipline), mimic-beacon, fibre spool, signal coffin. Crafting one costs scrap.',
+  'ctl-climb': 'Jump toward a ledge to catch it. Left or right moves along, jump climbs up, jump with a direction leaps to the next ledge or off the wall, crouch lets go. Crouch while walking at an edge to hang from it. Lamp posts: jump at one, forward and back climb, crouch slides down. Hanging on costs stamina.',
   'ctl-sprint': 'Sprinting and jumping spend stamina. Run out and you are winded until you get your breath back. Heavier kit means less stamina.',
   'ctl-interact': 'Bell-posts, doors and loot. Hold near your Sparrow to weld and repair it. Hold standing still to rig a Field-Blind.',
   'ctl-heal': 'Treats the worst wound first: tourniquet for heavy bleeding, bandage for light, splint for a broken limb, or a physick kit.',

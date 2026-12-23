@@ -1698,7 +1698,7 @@ export function createArena(ctx, opts = {}) {
   // Street lamps (CC0 lamp-post model, palette atlas): along the arterials and in front of buildings,
   // facing the street; some knocked over at 30/45/60 degrees.
   const poleGeos = [];
-  const lampSpots = [];
+  const lampSpots = [], lampPosts = []; // lampPosts: the upright ones, which a Falconer can climb (climb.js)
   const LAMP = propSize('lampPost'), lampH = LAMP[1];
   for (const L of gridLamps) lampSpots.push({ x: L.x, z: L.z, face: L.face }); // grid: lamps snapped to road sides
   for (const art of GRID ? [] : city.arterials) {
@@ -1718,6 +1718,7 @@ export function createArena(ctx, opts = {}) {
   const lampMesh = new THREE.InstancedMesh(propGeo('lampPost'), paletteMaterial(), Math.max(1, lampSpots.length));
   lampSpots.forEach((L, i) => {
     const fallen = r() < 0.12;
+    if (!fallen) lampPosts.push({ x: L.x, z: L.z });
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, L.face, fallen ? leanAngles[Math.floor(r() * 3)] * DEG : 0, 'YXZ'));
     lampMesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(L.x, heightAt(L.x, L.z), L.z), q, new THREE.Vector3(1, 1, 1)));
     const up = new THREE.Vector3(0, lampH / 2, 0).applyQuaternion(q);
@@ -2635,7 +2636,7 @@ export function createArena(ctx, opts = {}) {
       }
       return down;
     },
-    collapse, showLive, lamps, relight() { lightT = 0; },
+    collapse, showLive, lamps, lampPosts, relight() { lightT = 0; },
     wrecked: () => buildings.filter((b) => b.wrecked).map((b) => b.i),
     replayRise() { if (riseT.value >= riseEnd) { riseT.value = 0; } },
     // 0..1 concealment at a point: bushes and tall grass.

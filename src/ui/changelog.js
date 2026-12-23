@@ -5,6 +5,16 @@
 
 export const CHANGELOG = [
   {
+    version: '0.8.0', date: '2026-12-23', title: 'Hands on the wall',
+    items: [
+      { text: 'Climb ledges: catch them in the air, hang, move along, pull up, leap to the next one, push off or drop' },
+      { text: 'Crouch while walking at an edge to climb down and hang from it' },
+      { text: 'Climb lamp posts and traffic lights, slide down, or leap off to a ledge' },
+      { text: 'Jumps pressed a moment late off an edge, or a moment before landing, still count' },
+      { text: 'Turning on the spot: the feet stay planted, then step round' },
+    ],
+  },
+  {
     version: '0.7.0', date: '2026-12-23', title: 'Lived-in ward',
     items: [
       { text: 'Furnished buildings: kitchens, bedrooms, living rooms, offices, stores and barracks, with walkways kept clear' },

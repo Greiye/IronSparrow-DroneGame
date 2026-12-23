@@ -9,6 +9,7 @@ export const DEV_PLACES = [
   { id: 'shop', name: 'Forge shop' },
   { id: 'relay', name: 'Host relay' },
   { id: 'ladder', name: 'Caged ladder' },
+  { id: 'lamp', name: 'Lamp post' },
   { id: 'vault', name: 'Vault' },
   { id: 'objective', name: 'Writ objective' },
   { id: 'postern', name: 'Exit postern' },
@@ -53,6 +54,8 @@ export function placesOf(game, id) {
     case 'ladder':
       return (game.ladderLocks?.list || []).filter((x) => !x.cut)
         .map(({ l }) => ({ at: { x: l.base.x + l.normal.x * 3, z: l.base.z + l.normal.z * 3 }, look: l.base, note: 'cut the chain with a Sparrow' }));
+    case 'lamp':
+      return (w.lampPosts || []).map((p) => near(p, 1.6, 'jump at it to climb'));
     case 'vault':
       return (game.vaults?.list || []).map((v) => near(v.pos, 9));
     case 'objective': {

@@ -334,8 +334,15 @@ export function poseHumanoid(h, a) {
     }
   }
   h.pelvis.position.y = 0.98 + Math.abs(Math.cos(a.phase)) * 0.03 * k - drop;
-  h.pelvis.rotation.x = (a.run ? -0.12 * k : 0) - (a.lp || 0); // figures face -z: forward pitch is -x
-  h.chest.rotation.set(-0.3 * crouchK - (a.cp || 0) - 0.22 * wk - Math.max(0, Math.sin(a.workPh || 0)) * 0.08 * wk, 0, a.cr || 0);
+  const p0 = h.pelvis0 ||= { x: h.pelvis.position.x, z: h.pelvis.position.z };
+  h.pelvis.position.x = p0.x; h.pelvis.position.z = p0.z;
+  // a.twist: the hips and feet stay where they were planted while the chest turns with the view (turnFeet.js).
+  h.pelvis.rotation.set((a.run ? -0.12 * k : 0) - (a.lp || 0), a.twist || 0, 0); // figures face -z: forward pitch is -x
+  h.chest.rotation.set(-0.3 * crouchK - (a.cp || 0) - 0.22 * wk - Math.max(0, Math.sin(a.workPh || 0)) * 0.08 * wk, -(a.twist || 0), a.cr || 0);
+  if (a.turnStep) for (const l of h.legs) {
+    const up = Math.max(0, Math.sin(a.turnStep * l.side)); // one foot, then the other
+    l.hip.rotation.x += 0.4 * up; l.kn.rotation.x -= 0.75 * up;
+  }
   h.head.rotation.x = (a.crouch ? 0.25 : a.run ? 0.1 * k : 0) + (a.hp || 0);
   h.head.rotation.y = a.look || 0;
   h.head.rotation.z = a.hr || 0;

@@ -10,6 +10,9 @@ import { buildHumanoid, buildWeapon, poseHumanoid, addGear } from './humanoid.js
 import { GAIT, STUMBLE, freshGait, gaitStep } from './gait.js';
 import { FEEL, freshFeel, setLoad, feelTick, feelLand, feelStep, feelHit, feelPose, feelRoll, feelGear, feelReset } from './bodyFeel.js';
 import { stepPose, pickPose } from './poses.js';
+import { climbStep, jumpToPole, letGo } from './climb.js';
+import { clipFor, handTargets, plantHands } from './climbPose.js';
+import { freshTurn, turnFeet } from './turnFeet.js';
 import { AUTO_LEAN, freshAutoLean, autoLeanStep } from './autoLean.js';
 import { makeSpring, step as springStep } from '../core/spring.js';
 import { COMFORT_KG } from './loadout.js';
@@ -29,6 +32,7 @@ export { HUMAN_WEAPONS, BODY_PARTS }; // moved to pure modules (Node can load th
 const DEG = Math.PI / 180;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const mix = (a, b, t) => a + (b - a) * t;
+const angleTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 export const AURA_RADIUS = 5;
 
 const GRENADES = ISSUE.grenades; // the standard issue lives in stash.js (the pack is what you carry above it)
@@ -53,6 +57,8 @@ const STANCE = {
   crouch: { center: 0.62, half: 0.28, eye: 1.08, speed: 3.0 },
   prone: { center: 0.32, half: 0.02, eye: 0.42, speed: 1.3 },
 };
+// Forgiving jumps: one pressed just after running off an edge, or just before landing, still counts.
+export const LATE_JUMP = 0.12, EARLY_JUMP = 0.15; // s
 const SLIDE = 13.5; // faster than a sprint (SPRINT_SPEED)
 
 function machete() {
@@ -91,6 +97,8 @@ export class Human {
     this.stance = 'stand';
     this.lean = 0;
     this.slideT = 0; this.mantle = null; this.climbing = null;
+    this.hold = null; this.holdN = null; this.holdK = 0; this.holdCd = 0; // hands on a ledge or lamp post (climb.js)
+    this.lateJ = 0; this.earlyJ = 0; this.turn = freshTurn(); this.peekY = 0;
     this.hurtT = 99; this.flash = 0; this.noiseT = 0;
     this.ammo = Object.fromEntries(Object.entries(HUMAN_WEAPONS).map(([k, w]) => [k, newAmmo(w, this.W(k).mag)]));
     this.droppedMags = []; this.plan = null; this.rHold = -1; this.packT = 0; this.checkHold = 0; this.magKnown = false;
@@ -176,6 +184,7 @@ export class Human {
   get armsHurt() { return limbsHurt(this.parts, this.wounds, 'arm'); }
 
   get S() { return STANCE[this.stance]; }
+  get stances() { return STANCE; }
   get crouch() { return this.stance !== 'stand'; }
   // Popped up over a barricade (auto lean) a crouch sits part way to standing.
   get popped() { return this.stance === 'crouch' && this.peekUp >= AUTO_LEAN.POP_EXPOSED_AT; }
@@ -239,7 +248,7 @@ export class Human {
       this.model.hand.add(gun);
       if (this._shadowOnly) gun.traverse((o) => o.layers.set(SHADOW_ONLY_LAYER));
     }
-    for (const [k, gun] of Object.entries(this.worldGuns)) gun.visible = k === wk;
+    for (const [k, gun] of Object.entries(this.worldGuns)) gun.visible = k === wk && !this.hold; // both hands are on the wall
   }
   // Muzzle of the gun in the body's hand (3rd person shots leave from here).
   gunMuzzle(out = new THREE.Vector3()) {
@@ -272,10 +281,12 @@ export class Human {
     return d < 0 ? 0 : 1 - d / CAM_RIG.TUCK_DIST;
   }
   // Show the body on the shadow-only layer in first person: it casts a shadow but the eye can't see it.
-  setShadowOnly(on) {
-    if (this._shadowOnly === on) return;
-    this._shadowOnly = on;
+  // Hands on a ledge or post (arms): the arms stay in view, so you see what you hold.
+  setShadowOnly(on, arms = false) {
+    if (this._shadowOnly === on && this._armsShown === arms) return;
+    this._shadowOnly = on; this._armsShown = arms;
     this.model.root.traverse((o) => { if (on) o.layers.set(SHADOW_ONLY_LAYER); else o.layers.set(0); });
+    if (on && arms) for (const a of this.model.arms) a.sh.traverse((o) => o.layers.set(0));
   }
 
   setStance(s) {
@@ -311,7 +322,7 @@ export class Human {
   // mode 'zip': hang from a line a→b and slide down it under gravity. Jump lets go either way.
   startRope(mode, a, b) {
     this.rope = { mode, a: a.clone(), b: b.clone(), t: 0, s: 0, v: mode === 'zip' ? 3 : 0, stuck: 0 };
-    this.mantle = null; this.climbing = null; this.slideT = 0;
+    this.mantle = null; this.climbing = null; this.hold = null; this.slideT = 0;
     if (this.stance !== 'stand') this.setStance('stand');
     sfx.whoosh(1);
   }
@@ -458,7 +469,7 @@ export class Human {
     this.breath = Math.max(0, Math.min(1, (this.breath ?? 1) + (under ? -dt / 20 : dt / 2.5)));
     if (under && this.breath <= 0) this.damage(10 * dt, 'drowned', { part: 'torso' });
     // Stamina: sprinting, climbing, jumping spend it; weight shrinks it and slows it coming back.
-    tickStamina(this.st, dt, { sprinting: this.sprinting, climbing: !!(this.climbing || this.rope), moving: (this.moved || 0) > 0.5, kg: this.machine ? 0 : this.loadKg });
+    tickStamina(this.st, dt, { sprinting: this.sprinting, climbing: !!(this.climbing || this.rope || this.hold), moving: (this.moved || 0) > 0.5, kg: this.machine ? 0 : this.loadKg });
     this.swayT += dt;
     if (this.alive && !this.vehicle && !this.machine) {
       const sw = swayAt(this.st, this.swayT, { ads: 0.25 + 0.75 * this.ads, stance: this.stance, kg: this.loadKg });
@@ -494,15 +505,17 @@ export class Human {
       }
       // Stance: crouch hold/toggle, prone toggle, slide from a sprint.
       const toggle = g.crouchMode === 'toggle';
-      if (inp.prone) this.setStance(this.stance === 'prone' ? 'stand' : 'prone');
-      if (inp.crouchPressed && this.sprinting && this.grounded) { this.slideT = 0.9; sfx.slide(); this.setStance('crouch'); this.vel.setLength(Math.max(this.vel.length(), SLIDE)); }
+      if (this.hold) { /* hanging: crouch lets go (climb.js) */ }
+      else if (inp.prone) this.setStance(this.stance === 'prone' ? 'stand' : 'prone');
+      if (this.hold) this.slideT = 0;
+      else if (inp.crouchPressed && this.sprinting && this.grounded) { this.slideT = 0.9; sfx.slide(); this.setStance('crouch'); this.vel.setLength(Math.max(this.vel.length(), SLIDE)); }
       else if (toggle && inp.crouchPressed) this.setStance(this.stance === 'crouch' ? 'stand' : 'crouch');
       else if (!toggle && this.stance !== 'prone' && this.slideT <= 0) this.setStance(inp.crouch ? 'crouch' : 'stand');
       if (swimming && this.stance !== 'stand') this.setStance('stand');
       { // Auto lean while aiming next to cover (autoLean.js); Q/E always wins.
         const L = this._al, sp0 = this.moved || 0;
         L.on = !inp.lean && this.ads > 0.2 && sp0 < AUTO_LEAN.MAX_SPEED && this.grounded && !this.sprinting && this.slideT <= 0 && this.stance !== 'prone'
-          && !this.climbing && !this.mantle && !this.rope && !swimming && !this.vehicle;
+          && !this.climbing && !this.mantle && !this.rope && !this.hold && !swimming && !this.vehicle;
         L.x = this.pos.x; L.z = this.pos.z; L.feetY = this.pos.y; L.eyeY = this.pos.y + this.S.eye; L.yaw = this.yaw;
         L.crouched = this.stance === 'crouch'; L.shoulder = g.shoulder ?? 1;
         autoLeanStep(this.autoL, dt, L, this._probe ||= (ox, oy, oz, dx, dz, max, n) => rayDist(ox, oy, oz, dx, 0, dz, max, { excludeBody: this.body, groups: groups(0xffff, GROUP.STATIC | GROUP.PROP) }, n));
@@ -521,12 +534,17 @@ export class Human {
       move.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw).multiplyScalar(speed * (this.ads > 0.5 ? 0.7 : 1));
       this.sprinting = sprint && move.lengthSq() > 1;
       { const G = this._gs; G.inMag = Math.min(1, Math.hypot(inp.moveX || 0, inp.moveY || 0)); G.inX = move.x; G.inZ = move.z; G.target = speed; }
-      if (inp.jump && !this.mantle && this.legsHurt < 2) {
-        if (this.stance !== 'stand') this.setStance('stand');
-        else if (this.tryMantle()) spend(this.st, STAMINA.mantle);
-        else if ((this.grounded || swimming) && (swimming || this.machine || canJump(this.st))) {
+      this.lateJ = this.grounded ? LATE_JUMP : Math.max(0, this.lateJ - dt);
+      this.earlyJ = inp.jump && !this.hold ? EARLY_JUMP : Math.max(0, this.earlyJ - dt);
+      const early = !inp.jump && this.earlyJ > 0 && this.grounded; // pressed just before touching down
+      if ((inp.jump || early) && !this.mantle && !this.hold && this.legsHurt < 2) {
+        if (this.stance !== 'stand') { this.setStance('stand'); this.earlyJ = 0; }
+        else if (this.tryMantle()) { spend(this.st, STAMINA.mantle); this.earlyJ = 0; }
+        else if (jumpToPole(this, move)) { this.earlyJ = 0; inp = { ...inp, jump: false }; }
+        else if ((this.lateJ > 0 || swimming) && (swimming || this.machine || canJump(this.st))) {
           if (!swimming && !this.machine) spend(this.st, STAMINA.jump);
           this.vy = swimming ? 3 : 5.6 * (this.cyber.has('spring-shanks') ? 1.2 : 1); this.grounded = false; this.jumped = true;
+          this.lateJ = this.earlyJ = 0;
         }
       }
     } else { this.lean *= 0.8; this._gs.inMag = 0; this.peekUp = 0; }
@@ -544,7 +562,9 @@ export class Human {
       this.pos.copy(p);
       this.vy = 0; this.vel.set(0, 0, 0);
       if (k >= 1) this.mantle = null;
-    } else if (this.ladderStep(dt, inp, move, active)) {
+    } else if (!this.climbing && climbStep(this, dt, inp, move, active)) {
+      // hands on a ledge or lamp post
+    } else if (!this.hold && this.ladderStep(dt, inp, move, active)) {
       // on a ladder
     } else {
       if (this.slideT > 0) {
@@ -603,9 +623,10 @@ export class Human {
       this.moved = Math.hypot(mv.x, mv.z) / Math.max(dt, 1e-3);
       this._mvx = mv.x / Math.max(dt, 1e-3); this._mvz = mv.z / Math.max(dt, 1e-3);
     }
+    if (this._gunAway !== !!this.hold) { this._gunAway = !!this.hold; this.showWeapon(); } // the gun goes away while both hands hold on
     { // Gait states from what the body actually did this frame (gait.js).
       const G = this._gs;
-      if (this.rope || this.mantle || this.climbing) { this._mvx = this._mvz = 0; }
+      if (this.rope || this.mantle || this.climbing || this.hold) { this._mvx = this._mvz = 0; }
       G.vx = this._mvx; G.vz = this._mvz; G.grounded = this.grounded && !this.swimNow; G.land = this._land;
       G.stumbleK = this.cyber.has('spring-shanks') ? 0.5 : 1;
       gaitStep(this.gait, dt, G);
@@ -620,7 +641,7 @@ export class Human {
     if (g.adsMode === 'toggle') { if (inp.aim && !this._aimPrev) this.aimLatch = !this.aimLatch; if (this.sprinting || this.reloading > 0 || !active) this.aimLatch = false; }
     this._aimPrev = inp.aim;
     // The hack deck has no sights: holding Fire (or aim) raises the slate up close to read it.
-    const aimWant = !this.swimNow && this.weapon !== 'hammer' && (this.weapon === 'hack' ? inp.fire || inp.aim : g.adsMode === 'toggle' ? this.aimLatch : inp.aim);
+    const aimWant = !this.swimNow && !this.hold && this.weapon !== 'hammer' && (this.weapon === 'hack' ? inp.fire || inp.aim : g.adsMode === 'toggle' ? this.aimLatch : inp.aim);
     this.ads += ((active && aimWant && !this.sprinting && this.slideT <= 0 && this.reloading <= 0 ? 1 : 0) - this.ads) * Math.min(1, 14 * dt);
     if (this.reloading > 0) {
       this.reloading -= dt;
@@ -636,7 +657,7 @@ export class Human {
     }
     this.tickHeal(dt);
     this.cyberTick(dt);
-    if (active && !this.climbing && !this.mantle && this.healT <= 0) this.handleWeapons(inp, dt);
+    if (active && !this.climbing && !this.mantle && !this.hold && this.healT <= 0) this.handleWeapons(inp, dt);
     else { this.rHold = -1; this.packT = 0; this.checkHold = 0; }
 
     // Body model.
@@ -652,8 +673,10 @@ export class Human {
     this.anim.work = Math.max(0, Math.min(1, (this.anim.work || 0) + (this.workT > 0 ? 6 : -6) * dt));
     this.anim.workPh = (this.anim.workPh || 0) + dt * 11;
     // Move poses (poses.js): crawl, slide, vault, ladder, rope, jump/fall.
-    this.airT = this.grounded || this.climbing || this.mantle || this.rope ? 0 : (this.airT || 0) + dt;
-    const ps = stepPose(this._pose ||= { pose: null, k: 0 }, this.vehicle || this.anim.pilot ? null : pickPose({ stance: this.stance, slide: this.slideT > 0, mantle: !!this.mantle, climbing: !!this.climbing, rope: !!this.rope, airT: this.airT, vy: this.vy, swim: this.swimNow }), dt);
+    this.airT = this.grounded || this.climbing || this.mantle || this.rope || this.hold ? 0 : (this.airT || 0) + dt;
+    const clip = this.hold && clipFor(this);
+    if (clip) { this.anim.clipP = clip[1]; this.anim.clipDt = dt; }
+    const ps = stepPose(this._pose ||= { pose: null, k: 0 }, this.vehicle || this.anim.pilot ? null : pickPose({ stance: this.stance, slide: this.slideT > 0, mantle: !!this.mantle, climbing: !!this.climbing, rope: !!this.rope, hold: clip?.[0], airT: this.airT, vy: this.vy, swim: this.swimNow }), dt);
     this.anim.pose = ps.pose; this.anim.poseK = ps.k;
     this.anim.mantleT = this.mantle?.t || 0;
     this.anim.climbPh = (this.pos.y / 0.45) * Math.PI;
@@ -664,21 +687,36 @@ export class Human {
     feelTick(this.feel, dt, this._mvx, this._mvz, this.yaw, this.gait, fk);
     feelPose(this.feel, this.anim);
     this.anim.crouchK = this.stance === 'crouch' ? 1 - this.peekUp * (AUTO_LEAN.POP_EYE - STANCE.crouch.eye) / (STANCE.stand.eye - STANCE.crouch.eye) : 0;
+    // Holding on, the body faces the wall while the view stays free; on the ground the feet stay planted
+    // until the view has turned far enough to step after it (turnFeet.js).
+    this.holdK += ((this.hold ? 1 : 0) - this.holdK) * (1 - Math.exp(-14 * dt));
+    if (this.holdK < 0.01 && !this.hold) this.holdK = 0;
+    const off = this.holdK && this.holdN ? angleTo(this.yaw, Math.atan2(this.holdN.x, this.holdN.z)) * this.holdK : 0;
+    this.bodyYaw = this.yaw + off;
+    // First person on a ledge: the eye peeks just over the edge, so you see your hands and what is up there.
+    const L = this.hold?.kind === 'ledge' ? this.hold : null;
+    const peek = L ? Math.max(0, L.edge.y + 0.12 - this.eye.y) * (L.state === 'leap' ? 1 - Math.sin(L.t * Math.PI) : 1) : 0;
+    this.peekY += (peek - this.peekY) * (1 - Math.exp(-12 * dt));
+    this.anim.look = clamp(-off, -1.2, 1.2);
+    const still = sp < 0.4 && this.grounded && !this.hold && !ps.pose && !this.anim.pilot && this.stance !== 'prone';
+    const T = turnFeet(this.turn, dt, this.yaw, still, this.ads);
+    this.anim.twist = T.twist; this.anim.turnStep = T.step;
     const m = this.model;
     m.root.position.copy(this.pos);
-    m.root.rotation.set(this.stance === 'prone' ? -1.45 : 0, this.yaw, this.lean * -0.25 + feelRoll(this.feel), 'YXZ');
+    m.root.rotation.set(this.stance === 'prone' ? -1.45 : 0, this.bodyYaw, this.lean * -0.25 + feelRoll(this.feel), 'YXZ');
     if (this.stance === 'prone') m.root.position.y += 0.2;
     poseHumanoid(m, this.anim);
+    if (this.hold) { const H = handTargets(this.hold, this.pos.y, this._hands ||= {}); plantHands(m, H.p, H.k); }
     feelGear(this.feel, m.gear);
     this._fp = !!firstPerson;
     m.root.visible = true;
-    this.setShadowOnly(!!firstPerson); // first person: your shadow, not the inside of your head
+    this.setShadowOnly(!!firstPerson, !!this.hold); // first person: your shadow, not the inside of your head
     this.aura.position.set(this.pos.x, this.pos.y + 0.05, this.pos.z);
     this.aura.visible = !!g.bot && !firstPerson; // visible from the drone or in 3rd person, not around your own feet
     this.aura.children[0].material.opacity = 0.35 + Math.sin(performance.now() / 300) * 0.15;
 
     // View model: recoil springs, look sway, walk/sprint bob, landing dip, reload, swap.
-    this.vmGroup.visible = firstPerson;
+    this.vmGroup.visible = firstPerson && !this.hold;
     const vm = this.vms[this.weapon];
     this.vma.update(vm, {
       kind: this.weapon, dt, ads: this.ads, lookX: active ? inp.lookX : 0, lookY: active ? inp.lookY : 0,
@@ -826,6 +864,7 @@ export class Human {
   // ---- vehicles ----
   enterVehicle(v, seat) {
     this.vehicle = v; this.seat = seat;
+    if (this.hold) { letGo(this); this.showWeapon(); }
     this.collider.setEnabled(false);
     this.ads = 0; this.reloading = 0; this.setStance?.('stand');
     this.yaw = Math.atan2(-v.forward.x, -v.forward.z); this.pitch = -0.15;
@@ -1111,7 +1150,9 @@ export class Human {
     const wobP = Math.sin(t * 0.9) * 0.02 * daze, wobR = Math.sin(t * 1.3) * 0.035 * daze, wobY = Math.sin(t * 0.7) * 0.012 * daze;
     camera.position.copy(this.eye);
     camera.position.y += this.camBob || 0;
-    if (this.freeAim) { // chest-mounted camera, rising to the eye when aiming down sights
+    camera.position.y += this.peekY * (this._fp ? 1 : 0);
+    if (this._fp && this.holdN && this.holdK) camera.position.addScaledVector(this.holdN, 0.12 * this.holdK);
+    if (this.freeAim && !this.hold) { // chest-mounted camera, rising to the eye when aiming down sights
       const ch = 1 - this.ads, c = Math.cos(this.yaw), s = Math.sin(this.yaw);
       camera.position.x += (0.06 * c - 0.08 * s) * ch; camera.position.z += (-0.06 * s - 0.08 * c) * ch; camera.position.y -= 0.24 * ch;
     }
@@ -1134,6 +1175,8 @@ export class Human {
 }
 
 // Remote players' operators.
+// Climbing poses a co-op partner sees: index in the net state (append only).
+export const NET_POSES = [null, 'ledgeHang', 'ledgeClimb', 'ledgeLeap', 'pole'];
 export class RemoteHuman {
   constructor(game, id, name) {
     this.game = game; this.id = id; this.name = name;
@@ -1175,13 +1218,13 @@ export class RemoteHuman {
     if (kind === this.gunKind) return;
     this.gunKind = kind;
     if (kind && !this.guns[kind]) { this.guns[kind] = buildWeapon(kind); this.model.hand.add(this.guns[kind]); }
-    for (const [k, g] of Object.entries(this.guns)) g.visible = k === kind;
+    for (const [k, g] of Object.entries(this.guns)) g.visible = k === kind && !this.holding;
   }
   push(h) {
     this.setSide(h[10] === 1 ? 'machine' : 'human');
     // Older builds send no weapon: keep the side's default gun.
     if (typeof h[11] === 'string' && (h[11] === '' || REMOTE_GUNS.has(h[11]))) this.showGun(h[11] || null);
-    this.buffer.push({ t: performance.now(), p: new THREE.Vector3(h[0], h[1], h[2]), yaw: h[3], alive: !!h[4], pilot: !!h[5], stance: h[6] || 0, hasBot: !!h[7], lean: h[8] || 0, inCar: h[9] === 1 });
+    this.buffer.push({ t: performance.now(), p: new THREE.Vector3(h[0], h[1], h[2]), yaw: h[3], alive: !!h[4], pilot: !!h[5], stance: h[6] || 0, hasBot: !!h[7], lean: h[8] || 0, inCar: h[9] === 1, pose: NET_POSES[h[12]] || null, bodyYaw: h[13], clipP: h[14] || 0 });
     if (this.buffer.length > 12) this.buffer.shift();
   }
   update(dt) {
@@ -1201,8 +1244,11 @@ export class RemoteHuman {
     this.alive = last.alive;
     this.hasBot = last.hasBot;
     Object.assign(this.anim, { move: Math.min(1, sp / 2), run: sp > 6, pilot: last.pilot, crouch: last.stance === 1 });
-    // Their crawl (the only move pose the net state carries: prone is in the stance).
-    Object.assign(this.anim, { pose: last.stance === 2 ? 'prone' : null, poseK: last.stance === 2 ? 1 : 0, rootX: last.stance === 2 ? -1.45 : 0 });
+    // Their crawl (prone is in the stance), or the climb they are in the middle of.
+    const crawl = last.stance === 2, ps = stepPose(this._pose ||= { pose: null, k: 0 }, crawl ? null : last.pose, dt);
+    Object.assign(this.anim, { pose: crawl ? 'prone' : ps.pose, poseK: crawl ? 1 : ps.k, rootX: crawl ? -1.45 : 0, clipP: last.clipP, clipDt: dt });
+    const holding = !crawl && !!last.pose && typeof last.bodyYaw === 'number';
+    if (holding !== this.holding) { this.holding = holding; for (const [k, gun] of Object.entries(this.guns)) gun.visible = k === this.gunKind && !holding; }
     this.stance = ['stand', 'crouch', 'prone'][last.stance] || 'stand';
     this.anim.phase += dt * Math.min(sp, 7) * 3;
     // Their footfalls, placed where they are: a machine-side player clanks like an Ironclad.
@@ -1221,7 +1267,7 @@ export class RemoteHuman {
     this._pvy = this.vel.y;
     feelTick(F, dt, this.vel.x, this.vel.z, yaw, null, !this.alive || this.stance === 'prone' || last.inCar ? 0 : this.stance === 'crouch' ? FEEL.CROUCH_K : 1);
     feelPose(F, this.anim);
-    m.root.rotation.set(!this.alive || this.stance === 'prone' ? -1.45 : 0, yaw, -(last.lean || 0) * 0.25 + feelRoll(F), 'YXZ');
+    m.root.rotation.set(!this.alive || this.stance === 'prone' ? -1.45 : 0, holding ? last.bodyYaw : yaw, -(last.lean || 0) * 0.25 + feelRoll(F), 'YXZ');
     if (this.stance === 'prone') m.root.position.y += 0.2;
     poseHumanoid(m, this.anim);
     feelGear(F, m.gear);
