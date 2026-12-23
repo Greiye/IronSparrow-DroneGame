@@ -47,6 +47,8 @@ import { Ambient } from './world/ambient.js';
 import { soldierMaterial, SOLDIER_MODELS } from './game/models.js';
 import { snapshot as photoSnapshot, encode as photoEncode, save as photoSave } from './ui/photo.js';
 import { scrub, vec, photoName } from './core/bundle.js';
+import { physicsBudget, SETTLE_STEPS } from './core/physicsBudget.js';
+import { MACHINE_BUDGET, machineBudget } from './ai/budget.js';
 import { CoverMap } from './ai/cover.js';
 import { NavGrid } from './ai/nav.js';
 import { AlertMap, ALERT_NAMES } from './ai/alert.js';
@@ -449,6 +451,7 @@ const game = {
   worldConfig: { kind: 'arena' },
   missionCfg: null,
   enemyCfg: null,
+  physicsBudget: physicsBudget({ phone: COARSE }),
   friendlyFire: false,
   scores: new Map(),
   controlMode: 'human',
@@ -1512,7 +1515,7 @@ function simStep(dt) {
     if (game.net && (game.statT = (game.statT || 0) - dt) <= 0) { game.statT = 2; game.net.send({ t: 'st', s: myStats(), u: [...game.upg] }); } // u: Counter-Hexes, so the host hacks/traces this bird as fitted
     acc += dt;
     let steps = 0;
-    const maxSteps = COARSE ? 2 : 4; // a slow frame must not multiply the sim work (spiral)
+    const maxSteps = game.physicsBudget.stepsPerFrame; // a slow frame must not multiply the sim work (spiral)
     while (acc >= FIXED && steps < maxSteps) {
       game.bot?.step(FIXED, droneCtl && !game.bot.deadBattery ? axes : null);
       for (const s of game.strays) s.step(FIXED, null);
@@ -2160,6 +2163,7 @@ async function buildZone(cfg) {
   await step(`Charting cover and paths · ${game.world.buildings?.length || 0} buildings`);
   game.cover = new CoverMap(game.world);
   game.gates = new Gates(game, game.world);
+  game.world.settleProps?.(SETTLE_STEPS);
   game.nav = new NavGrid(game.world, game.gates);
   game.warfront = new Warfront(game, game.world);
   game.alert = new AlertMap(game);
@@ -3145,7 +3149,8 @@ function enemyConfig() {
   document.querySelectorAll('#enemy-types input').forEach((c) => { types[c.dataset.k] = c.checked; });
   document.querySelectorAll('#enemy-weapons input').forEach((c) => { weapons[c.dataset.k] = c.checked; });
   const count = +$('#enemy-count').value;
-  return { v2: true, count, maxCount: Math.max(100, count), behavior: $('#enemy-behavior').value, difficulty: $('#enemy-difficulty').value, types, weapons, npc: { on: $('#npc-on').checked, squads: +$('#npc-squads').value } };
+  const budget = machineBudget({ phone: COARSE, unlock: $('#enemy-unlock').checked, count });
+  return { v2: true, count, maxCount: Math.max(100, count), budget, behavior: $('#enemy-behavior').value, difficulty: $('#enemy-difficulty').value, types, weapons, npc: { on: $('#npc-on').checked, squads: +$('#npc-squads').value } };
 }
 
 function buildEnemyChecks() {
@@ -3156,7 +3161,8 @@ function buildEnemyChecks() {
   w.innerHTML = '<h4>Machine weapons</h4>' + Object.entries(ENEMY_WEAPONS).filter(([, W]) => !W.always)
     .map(([k, W]) => `<label class="check"><input type="checkbox" data-k="${k}" ${saved.weapons?.[k] === false ? '' : 'checked'}> ${W.name}</label>`).join('');
   $('#enemy-unlock').checked = !!saved.unlock;
-  $('#enemy-count').max = saved.unlock ? 250 : 100;
+  $('#enemy-unlock').closest('label').hidden = COARSE; // a phone keeps to its budget
+  $('#enemy-count').max = maxMachines(saved.unlock);
   // Fewer, tougher-feeling machines: the default fell from 40 to 24 once hits started to shove them. A saved 40 was the old default.
   $('#enemy-count').value = saved.count == null || (saved.count === 40 && !saved.v2) ? 24 : saved.count;
   $('#enemy-behavior').value = saved.behavior || 'patrol';
@@ -3165,9 +3171,11 @@ function buildEnemyChecks() {
   $('#enemy-difficulty').value = saved.difficulty || 'veteran';
   syncCountLabel();
 }
+// Top of the machine-count slider: what this device's AI budget (ai/budget.js) can field.
+function maxMachines(unlock) { return machineBudget({ phone: COARSE, unlock, count: 250 }).ambient; }
 function syncCountLabel() {
   const n = +$('#enemy-count').value;
-  $('#enemy-count-label').textContent = n > 100 ? `${n} (heavy load)` : n === 0 ? '0 (mission machines only)' : n;
+  $('#enemy-count-label').textContent = n > MACHINE_BUDGET.desktop.ambient ? `${n} (heavy load)` : n === 0 ? '0 (mission machines only)' : n;
 }
 
 function designs() { return loadDesigns(); }
@@ -3319,8 +3327,7 @@ document.querySelectorAll('#mp-seg button').forEach((b) => b.addEventListener('c
   settings.mp = b.dataset.mp; saveSettings(); syncMenu();
 }));
 $('#enemy-unlock').addEventListener('change', (e) => {
-  $('#enemy-count').max = e.target.checked ? 250 : 100;
-  if (!e.target.checked && +$('#enemy-count').value > 100) $('#enemy-count').value = 100;
+  $('#enemy-count').max = maxMachines(e.target.checked); // the browser pulls the value down with it
   syncCountLabel(); readMenu();
 });
 $('#enemy-count').addEventListener('input', syncCountLabel);

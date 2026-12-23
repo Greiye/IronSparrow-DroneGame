@@ -2494,6 +2494,12 @@ export function createArena(ctx, opts = {}) {
   for (const q of gridDyn) addProp(q.kind, q.x, q.z, q.y - heightAt(q.x, q.z)); // grid: snapped crates and barrels (decks too)
   for (let i = 0; i < 8; i++) addProp(r() < 0.5 ? 'crate' : 'barrel', insertionPos.x + (r() - 0.5) * 16 + insertion.inward.x * 8, insertionPos.z + (r() - 0.5) * 16 + insertion.inward.z * 8);
   buildPropMeshes();
+  // Lets the props land before play starts. Call it before anything that needs its own per-step update
+  // (vehicles, Sparrows) is in the physics world.
+  function settleProps(steps) {
+    for (let i = 0; i < steps; i++) world.step();
+    for (const p of props) { propMatrix(p); p.awake = !p.body.isSleeping(); }
+  }
 
   // ---------- fires (night) ----------
   const fireSpots = [...cars.filter(() => r() < 0.35).map((cc) => cc.pos.clone()), ...barrels.filter(() => r() < 0.3)];
@@ -2638,6 +2644,7 @@ export function createArena(ctx, opts = {}) {
       };
     },
     inCity,
+    settleProps,
     isStreet: (x, z) => inCity(x, z) && city.isStreet(x, z),
     // Destruction (see the destruction section above).
     blastBuildings(pos, radius, dmg, authority) {

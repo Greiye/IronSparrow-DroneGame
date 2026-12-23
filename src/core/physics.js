@@ -32,9 +32,19 @@ export function createWorld() {
   if (phys.events) { try { phys.events.free(); } catch { /* same */ } }
   phys.world = new R.World({ x: 0, y: -9.81, z: 0 });
   phys.world.timestep = 1 / 60;
+  skipSoftBodySync(phys.world);
   phys.events = new R.EventQueue(true);
   phys.owners = new Map();
   return phys.world;
+}
+
+/* After every step Rapier's JS wrapper looks for bodies and colliders that soft bodies made or removed,
+   by walking every collider in the world: 3.3 ms of a 4 ms step in a medium ward (35,000 colliders).
+   The game has no soft bodies, and everything it adds or removes itself is registered at once. */
+function skipSoftBodySync(world) {
+  const sync = world.mapNewSoftBodies;
+  if (!sync) return; // a Rapier version without soft bodies
+  world.mapNewSoftBodies = () => { if (world.softBodies.len()) sync.call(world); };
 }
 
 // Owner registry: collider handle -> { type, ref }

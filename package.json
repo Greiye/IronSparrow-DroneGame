@@ -20,6 +20,8 @@
     "hang": "node tools/hang.cjs",
     "bench": "node bench/run.mjs",
     "bench:update": "node bench/run.mjs --update",
+    "bench:ai": "node bench/ai.mjs",
+    "bench:physics": "node bench/physics.mjs",
     "bench:levers": "node bench/levers.mjs"
   },
   "dependencies": {
