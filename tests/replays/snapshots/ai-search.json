@@ -20,12 +20,12 @@
       "broken": 0,
       "action": "Patrolling",
       "sawPlayerAt": 3.27,
-      "shots": 12,
-      "coverSpots": 1,
+      "shots": 13,
+      "coverSpots": 0,
       "lastSeen": null,
       "at": [
-        21.5,
-        45.43
+        -11.88,
+        49.44
       ],
       "actions": [
         "0 Patrolling",
@@ -34,9 +34,12 @@
         "8.6 Suppressing",
         "12.8 Calling for help",
         "14.33 Engaging",
-        "24.47 Moving to cover",
-        "24.8 Searching",
-        "30.13 Patrolling"
+        "21.6 Suppressing",
+        "24.13 Engaging",
+        "25.47 Searching",
+        "25.6 Engaging",
+        "30.8 Searching",
+        "37.13 Patrolling"
       ]
     },
     "walker#102": {
@@ -46,28 +49,25 @@
       "broken": 0,
       "action": "Patrolling",
       "sawPlayerAt": 2.83,
-      "shots": 12,
+      "shots": 8,
       "coverSpots": 1,
       "lastSeen": null,
       "at": [
-        16.33,
-        46
+        -13.46,
+        34.69
       ],
       "actions": [
         "0 Idle",
         "0.03 Patrolling",
         "2.83 Engaging",
-        "8.5 Suppressing",
         "12.7 Throwing grenade",
-        "12.77 Suppressing",
-        "13.57 Searching",
-        "14.17 Engaging",
-        "14.57 Suppressing",
-        "19.63 Engaging",
-        "22.17 Moving to cover",
-        "25.03 Searching",
-        "30.57 Calling for help",
-        "31.37 Patrolling"
+        "12.77 Searching",
+        "14.17 Moving to cover",
+        "23.97 Suppressing",
+        "25.5 In cover",
+        "26.83 Suppressing",
+        "31.7 Searching",
+        "36.03 Patrolling"
       ]
     }
   }

@@ -47,6 +47,7 @@ import { Ambient } from './world/ambient.js';
 import { soldierMaterial, SOLDIER_MODELS } from './game/models.js';
 import { snapshot as photoSnapshot, encode as photoEncode, save as photoSave } from './ui/photo.js';
 import { scrub, vec, photoName } from './core/bundle.js';
+import { physicsBudget, SETTLE_STEPS } from './core/physicsBudget.js';
 import { MACHINE_BUDGET, machineBudget } from './ai/budget.js';
 import { CoverMap } from './ai/cover.js';
 import { NavGrid } from './ai/nav.js';
@@ -450,6 +451,7 @@ const game = {
   worldConfig: { kind: 'arena' },
   missionCfg: null,
   enemyCfg: null,
+  physicsBudget: physicsBudget({ phone: COARSE }),
   friendlyFire: false,
   scores: new Map(),
   controlMode: 'human',
@@ -1513,7 +1515,7 @@ function simStep(dt) {
     if (game.net && (game.statT = (game.statT || 0) - dt) <= 0) { game.statT = 2; game.net.send({ t: 'st', s: myStats(), u: [...game.upg] }); } // u: Counter-Hexes, so the host hacks/traces this bird as fitted
     acc += dt;
     let steps = 0;
-    const maxSteps = COARSE ? 2 : 4; // a slow frame must not multiply the sim work (spiral)
+    const maxSteps = game.physicsBudget.stepsPerFrame; // a slow frame must not multiply the sim work (spiral)
     while (acc >= FIXED && steps < maxSteps) {
       game.bot?.step(FIXED, droneCtl && !game.bot.deadBattery ? axes : null);
       for (const s of game.strays) s.step(FIXED, null);
@@ -1531,6 +1533,7 @@ function simStep(dt) {
     while (game.aiAcc >= 1 / 30 && aiSteps < 2) { game.enemies.update(1 / 30); game.aiAcc -= 1 / 30; aiSteps++; }
     if (aiSteps === 2) game.aiAcc = 0;
     game.mission?.update(dt);
+    game.warfront?.update?.(dt);
     if (game.mission && h) {
       const obs = [];
       if (h.alive) obs.push({ pos: h.pos, r: 30 });
@@ -2161,6 +2164,7 @@ async function buildZone(cfg) {
   await step(`Charting cover and paths · ${game.world.buildings?.length || 0} buildings`);
   game.cover = new CoverMap(game.world);
   game.gates = new Gates(game, game.world);
+  game.world.settleProps?.(SETTLE_STEPS);
   game.nav = new NavGrid(game.world, game.gates);
   game.warfront = new Warfront(game, game.world);
   game.alert = new AlertMap(game);

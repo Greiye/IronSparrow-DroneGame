@@ -2467,6 +2467,12 @@ export function createArena(ctx, opts = {}) {
   const modelBatch = createModels(models, cc0Mat);
   modelBatch.setInside(false); modelBatch.update([], 0);
   for (const m of modelBatch.meshes) root.add(m);
+  // Lets the props land before play starts. Call it before anything that needs its own per-step update
+  // (vehicles, Sparrows) is in the physics world.
+  function settleProps(steps) {
+    for (let i = 0; i < steps; i++) world.step();
+    for (const p of props) { propMatrix(p); p.awake = !p.body.isSleeping(); }
+  }
 
   // ---------- fires (night) ----------
   const fireSpots = [...cars.filter(() => r() < 0.35).map((cc) => cc.pos.clone()), ...barrels.filter(() => r() < 0.3)];
@@ -2611,6 +2617,7 @@ export function createArena(ctx, opts = {}) {
       };
     },
     inCity,
+    settleProps,
     isStreet: (x, z) => inCity(x, z) && city.isStreet(x, z),
     // Destruction (see the destruction section above).
     blastBuildings(pos, radius, dmg, authority) {

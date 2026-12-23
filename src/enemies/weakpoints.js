@@ -12,7 +12,8 @@
    h: metres above the feet; side: metres off the centre line; front: >= 0 when the hit comes from in
    front of it, < 0 from behind; r: for flyers, distance from the centre as a fraction of the radius. */
 
-export const PLATE_BIT = { chest: 1, back: 2, shell: 4, rotor: 8 };
+// shield: a shield bearer's shield is gone; pod: no rocket rack (never had one, or it cooked off).
+export const PLATE_BIT = { chest: 1, back: 2, shell: 4, rotor: 8, shield: 16, pod: 32 };
 
 // A bolt from the silent crossbow (the ARMOUR-limited tool) lodges in a plate's seams: the plate takes
 // this share of the bolt's raw damage, not the armour-reduced damage the machine would take.
@@ -118,3 +119,21 @@ export const PLATE_TOAST = {
   shell: (n) => `${n}: shell cracked away · internals bare`,
   rotor: (n) => `${n}: rotor shot out · it flies low and slow`,
 };
+
+/* Shield bearers (an Ironclad variant) carry a slab of plate on the off arm. It stops every hit from
+   in front below its rim; flank it, shoot over the rim, come at it from above with a Sparrow, or
+   break the off arm and it drops. One Ironclad in four carries one, by id, so every peer agrees
+   and the AI's random stream is untouched. */
+export const SHIELD = { hp: 160, rim: 1.62, front: 0.3, above: -0.55, every: 4 };
+export const hasShield = (type, id) => type === 'walker' && id % SHIELD.every === 1;
+/** loc: localHit with the shot's direction; dirY: the shot direction's y (normalised). */
+export const shieldBlocks = (loc, dirY = 0) => loc.front > SHIELD.front && loc.h < SHIELD.rim && dirY > SHIELD.above;
+
+/* Rocket pods: a machine carrying Fire-arrows wears them in a rack on its upper back. Shoot the
+   rack and whatever rockets are left in it go off at once: the more it carries, the bigger the
+   blast (fresh from rearming at its forge is worst; a Shot-foundry down means a smaller one). */
+export const POD = { hp: 40, h: 1.15, base: 30, perRocket: 35, r0: 4, rPer: 1 };
+/** Does this hit land on the rack? loc: localHit with the shot's direction. */
+export const podHit = (loc) => loc.front < 0 && loc.h > POD.h;
+/** The blast when n rockets cook off: { r, dmg }. */
+export const cookOff = (n) => ({ r: POD.r0 + POD.rPer * Math.max(0, n), dmg: POD.base + POD.perRocket * Math.max(0, n) });

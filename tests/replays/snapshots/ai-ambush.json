@@ -18,90 +18,79 @@
       "hp": 70,
       "role": "leader",
       "broken": 0,
-      "action": "In cover",
+      "action": "Investigating",
       "sawPlayerAt": 14.73,
-      "shots": 5,
-      "coverSpots": 2,
-      "lastSeen": [
-        -14,
-        6
-      ],
+      "shots": 6,
+      "coverSpots": 0,
+      "lastSeen": null,
       "at": [
-        3.85,
-        1.07
+        -13.35,
+        11.85
       ],
       "actions": [
         "0 Patrolling",
         "7.33 Investigating",
-        "14.73 Moving to cover",
+        "14.73 Engaging",
         "18.07 Suppressing",
         "23.13 Searching",
         "24 Throwing grenade",
         "24.07 Searching",
-        "31.73 Moving to cover",
-        "38.4 Engaging",
-        "40.47 Moving to cover",
-        "44.33 In cover"
+        "36.07 Investigating"
       ]
     },
     "walker#102": {
       "alive": true,
-      "hp": 70,
+      "hp": 100,
       "role": "flanker",
       "broken": 0,
-      "action": "Calling for help",
+      "action": "Investigating",
       "sawPlayerAt": 13.63,
-      "shots": 12,
+      "shots": 6,
       "coverSpots": 0,
-      "lastSeen": [
-        -14,
-        6
-      ],
+      "lastSeen": null,
       "at": [
-        -3.8,
-        30.88
+        -12.66,
+        11.85
       ],
       "actions": [
         "0 Idle",
         "0.03 Patrolling",
         "7.3 Investigating",
         "13.63 Engaging",
-        "17.3 Suppressing",
-        "22.37 Searching",
-        "26.03 Throwing grenade",
-        "26.1 Searching",
-        "27.37 Engaging",
-        "32.3 Suppressing",
-        "39.9 Engaging",
-        "44.03 Calling for help"
+        "18.3 Suppressing",
+        "22.17 Throwing grenade",
+        "22.23 Suppressing",
+        "23.17 Searching",
+        "35.1 Patrolling",
+        "35.3 Investigating"
       ]
     },
     "walker#103": {
       "alive": true,
-      "hp": 55,
-      "role": "flanker",
+      "hp": 70.33,
+      "role": "support",
       "broken": 0,
-      "action": "Moving to cover",
+      "action": "Investigating",
       "sawPlayerAt": 7.27,
-      "shots": 14,
+      "shots": 2,
       "coverSpots": 2,
-      "lastSeen": [
-        -14,
-        6
-      ],
+      "lastSeen": null,
       "at": [
-        1.43,
-        29.86
+        -14,
+        11.85
       ],
       "actions": [
         "0 Patrolling",
         "7.27 Moving to cover",
-        "12.93 Suppressing",
-        "23.07 Searching",
-        "25.27 Engaging",
-        "26.73 Moving to cover",
-        "32.33 Suppressing",
-        "42.47 Moving to cover"
+        "13.53 Suppressing",
+        "14.2 Falling back",
+        "19.6 Suppressing",
+        "21.47 Flanking",
+        "22 Suppressing",
+        "23.47 Searching",
+        "26 Throwing grenade",
+        "26.07 Searching",
+        "36.27 Investigating"
       ]
     },
     "heavy#104": {
@@ -109,17 +98,14 @@
       "hp": 375,
       "role": "support",
       "broken": 0,
-      "action": "Moving to cover",
+      "action": "Investigating",
       "sawPlayerAt": 7.57,
-      "shots": 2,
-      "coverSpots": 4,
-      "lastSeen": [
-        -14,
-        6
-      ],
+      "shots": 1,
+      "coverSpots": 1,
+      "lastSeen": null,
       "at": [
-        -4.16,
-        30.27
+        -10.39,
+        14.89
       ],
       "actions": [
         "0 Idle",
@@ -128,16 +114,11 @@
         "7.57 Moving to cover",
         "17.57 Engaging",
         "18.23 Suppressing",
-        "22.1 Throwing grenade",
-        "22.17 Suppressing",
-        "23.1 Searching",
-        "31.9 Moving to cover",
-        "32.1 Suppressing",
-        "34.63 Moving to cover",
-        "39.37 Engaging",
-        "40.83 Moving to cover",
-        "43.17 Engaging",
-        "44.63 Moving to cover"
+        "23.3 Searching",
+        "28.03 Throwing grenade",
+        "28.1 Searching",
+        "36.23 Patrolling",
+        "37.23 Investigating"
       ]
     }
   }
