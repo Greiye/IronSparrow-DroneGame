@@ -46,8 +46,10 @@ export class Clips {
   constructor() { this.state = 'off'; this.fails = 0; this.stats = { frames: 0, skipped: 0, ms: 0 }; }
 
   get on() { return this.state !== 'off'; }
+  /** Where the sound stands, for tests: the audio context's state, the tap and the blocks kept. */
+  get sound() { return { ctx: audioTap()?.ctx.state || null, tap: !!this.tap, codec: this.audioPick?.codec || null, kept: this.ring?.audio.length || 0 }; }
   /** Seconds a save would give now. */
-  get seconds() { return this.rec ? this.rec.seconds() : this.ring?.seconds || 0; }
+  get held() { return this.rec ? this.rec.seconds() : this.ring?.seconds || 0; }
 
   /** End of every rendered frame while the option is on. `footer()` gives { left, right }; `ward` changing redraws it. */
   frame(gl, now, { seconds = 15, long = 1280, hud = null, ward = null, footer }) {
@@ -111,7 +113,8 @@ export class Clips {
           error: (e) => { if (live()) this.fail(e); },
         });
         this.video.configure(pick.config);
-        await this.startAudio(run, ring).catch((e) => console.warn('clip audio', e)); // a silent clip beats none
+        // Sound joins when it is ready: a suspended or missing audio device must not hold up the picture.
+        this.startAudio(run, ring).catch((e) => console.warn('clip audio', e));
       } else {
         this.rec = recorders(this.canvas, this.seconds);
         if (!this.rec) throw new Error('this browser cannot record');

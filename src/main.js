@@ -2355,7 +2355,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) clips
 // Tests (t.clip): the clip as a data URL with its facts, nothing saved to disk. peek: the facts alone.
 window.__clip = async ({ peek = false } = {}) => {
   const c = clips.on && !peek ? await clips.save(debugBundle()) : null;
-  const facts = { state: clips.state, fails: clips.fails, stats: { ...clips.stats }, held: clips.seconds, size: clips.size, hw: clips.pick?.hw, bytes: clips.ring?.bytes };
+  const facts = { state: clips.state, fails: clips.fails, stats: { ...clips.stats }, held: clips.held, sound: clips.sound, size: clips.size, hw: clips.pick?.hw, bytes: clips.ring?.bytes };
   if (!c) return { ...facts, dataUrl: null };
   const dataUrl = await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(c.blob); });
   return { ...facts, dataUrl, ext: c.ext, seconds: c.seconds, codec: c.codec, audio: c.audio };

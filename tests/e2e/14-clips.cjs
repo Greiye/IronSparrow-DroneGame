@@ -42,6 +42,7 @@ module.exports = async (t) => {
 
   // On, through the option itself.
   await page.evaluate(() => { const c = document.querySelector('#opt-clips'); c.checked = true; document.querySelector('#opt-cliplen').value = '10'; c.dispatchEvent(new Event('change')); });
+  await page.mouse.click(480, 270); // a real click: a page may only start its sound after one
   await fill(page, 3, 'the ring fills once the option is on');
   const c = await t.clip(page, '14-clip');
   t.log('clip', { ...c });
@@ -49,7 +50,7 @@ module.exports = async (t) => {
   t.log('file', { ...f, comment: f.comment.length });
   t.check(f.key && f.t0 === 0 && f.seconds > 2 && f.seconds < 14, 'the file opens on a keyframe at 0 and lasts no longer than asked', { ...f, comment: 0 });
   t.check(f.w === c.size.w && f.h === c.size.h && f.w % 2 === 0, 'the picture has the capped size', { w: f.w, h: f.h, size: c.size });
-  t.check(f.audio === 'opus', 'the game sound is in it', f.audio);
+  t.check(f.audio === 'opus', 'the game sound is in it', { audio: f.audio, ...c.sound });
   t.check(JSON.parse(f.comment).ward.seed != null && !f.comment.includes('Testpilot Zed'), 'the scrubbed bundle is in the clip');
   const p = await plays(page, c.file, c.ext);
   t.check(p.range > 12, 'the clip plays and shows a picture', p);
