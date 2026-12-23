@@ -23,6 +23,6 @@ for (const [seed, size, span] of [[1, 'small', 600], [1337, 'medium', 800]]) {
     const H = span / 2 - 55;
     for (const g of wardLayout(H).gates) for (const b of B) assert.ok(Math.hypot(g.x - b.x, g.z - b.z) >= 60);
     // Impassable: every heap collides 4.5 m tall across the whole road.
-    for (const b of B) { const o = propBoxes(b, () => 0.5); assert.ok(o.collider && o.collider.h >= 4.5 && o.collider.w >= b.w && o.boxes.length > 3, b.sub); }
+    for (const b of B) { const o = propBoxes(b, () => 0.5); assert.ok(o.collider && o.collider.h >= 4.5 && o.collider.w >= b.w && o.boxes.length + o.cars.length > 3, b.sub); }
   });
 }

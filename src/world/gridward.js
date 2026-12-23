@@ -162,12 +162,9 @@ export function prefabBoxes(b, prefab, base = 0) {
 const P = (x, z, yaw) => { const c = Math.cos(yaw), s = Math.sin(yaw); return (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c]; };
 /* Blockade heaps across a road (local x spans the road, local z runs along it). Every kind reaches
    ~4 m somewhere and the collider is 4.5 m, above any vault (2.3 m). */
-function blockade(rec, B, r) {
+function blockade(rec, B, r, cars) {
   const W = rec.w, half = W / 2;
-  const car = (lx, ly, lz, yaw, pitch, col) => { // a dead car: body and cabin
-    B(lx, ly + 0.45, lz, 1.8, 0.8, 4.2, 'metal', { yaw, pitch, col });
-    B(lx, ly + 1.1, lz - 0.2, 1.6, 0.6, 2.2, 'metal', { yaw, pitch, col: col * 0.8 });
-  };
+  const car = (lx, ly, lz, yaw, pitch, col) => cars.push({ lx, ly, lz, yaw, pitch, col }); // a dead car (a street model, placed by arena.js)
   switch (rec.sub) {
     case 'cars': { // two courses of cars pushed across, a third tipped on top
       const n = Math.max(2, Math.round(W / 2.1));
@@ -214,7 +211,7 @@ function blockade(rec, B, r) {
 }
 
 export function propBoxes(rec, r = Math.random) {
-  const { x, y, z, yaw } = rec, at = P(x, z, yaw), out = { boxes: [], collider: null, cover: null, nav: rec.blocksNav, lamp: null, dynamic: [] };
+  const { x, y, z, yaw } = rec, at = P(x, z, yaw), out = { boxes: [], collider: null, cover: null, nav: rec.blocksNav, lamp: null, dynamic: [], cars: [] };
   const B = (lx, ly, lz, w, h, d, mat, extra = {}) => { const [wx, wz] = at(lx, lz); out.boxes.push({ x: wx, y: y + ly, z: wz, w, h, d, yaw: yaw + (extra.yaw || 0), pitch: extra.pitch || 0, mat, col: extra.col }); };
   const solid = (h) => { out.collider = { x, y: y + h / 2, z, w: rec.w, h, d: rec.d, yaw, pitch: 0 }; };
   const sandRow = (lx0, lx1, lz, h, turn = 0) => { // a short wall of sandbags along local x (or z when turned)
@@ -263,7 +260,13 @@ export function propBoxes(rec, r = Math.random) {
     case 'debris': for (let i = 0; i < 3; i++) B((r() - 0.5) * 1.5, 0.3, (r() - 0.5) * 1.5, 1.2 + r(), 0.25, 0.8 + r() * 0.6, 'concrete', { yaw: r() * 3, pitch: (r() - 0.5) * 0.5 }); solid(0.6); out.cover = 'low'; break;
     case 'beam': B(0, 0.5, 0, 5, 0.45, 0.45, 'wood', { pitch: 0.18, col: 0.75 }); solid(0.8); out.cover = 'low'; break;
     case 'container': out.container = { x, z, y, yaw }; out.boxes = []; out.cover = 'high'; break;
-    case 'blockade': blockade(rec, B, r); out.collider = { x, y: y + 2.25, z, w: rec.w, h: 4.5, d: rec.d, yaw, pitch: 0 }; out.cover = 'high'; break;
+    case 'blockade': {
+      const cars = [];
+      blockade(rec, B, r, cars);
+      // World poses: x y z is the point the car turns about, half its height up.
+      out.cars = cars.map((c) => { const [wx, wz] = at(c.lx, c.lz); return { x: wx, y: y + c.ly + 0.75, z: wz, yaw: yaw + c.yaw, pitch: c.pitch, col: c.col }; });
+      out.collider = { x, y: y + 2.25, z, w: rec.w, h: 4.5, d: rec.d, yaw, pitch: 0 }; out.cover = 'high'; break;
+    }
     default: B(0, 0.5, 0, rec.w, 1, rec.d, 'concrete'); solid(1);
   }
   return out;
