@@ -118,6 +118,31 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  e2e-photo:
+    # Photos and repro links in a real page (tests/e2e/14-photo.cjs, 14-repro.cjs). Informational, like the smoke test.
+    name: Photo and repro browser test
+    if: ${{ !inputs.skip_e2e }}
+    needs: test
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save playwright@1.66.0
+          npx playwright install --with-deps chromium
+      - name: Repro links
+        run: node tests/run.cjs 14-repro
+      - name: Photos
+        if: ${{ !cancelled() }}
+        run: node tests/run.cjs 14-photo
+
   perf-budget:
     # Draw calls and frame time on fixed-seed wards (bench/run.mjs) against bench/perf-budget.json.
     # Fails when a scene goes over budget. For an intended change, refresh the budget: download the

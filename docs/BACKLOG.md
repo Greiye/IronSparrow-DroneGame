@@ -198,8 +198,8 @@ Lore in [LORE.md](LORE.md): "When a Falconer falls", "Eyrie stops on the road", 
    elsewhere a download; `t.shot()` in tests; `tools/bundle.cjs` reads a photo's bundle. Phase 2 done: play-shots CI
    (`.github/workflows/play-shots.yml`, `tools/play-shots.cjs`, `tools/play-shots-report.cjs`). Phase 3 clips done: opt-in
    rolling clip (`src/ui/clip.js`, `src/core/clipRing.js`, muxed by `mediabunny`), 10 / 15 / 30 s, "HUD in clips" option,
-   saved with the photo by the same input, `t.clip()` in tests. Not yet: `?repro=`, game-time clips in CI, the
-   bug-report issue link.)* Purpose: faster iteration. A capture shows the exact state, so a bug report, an
+   saved with the photo by the same input, `t.clip()` in tests. `?repro=` links done (`src/core/repro.js`; pause menu,
+   photo drop, `tools/bundle.cjs --link`). Not yet: game-time clips in CI, the bug-report issue link.)* Purpose: faster iteration. A capture shows the exact state, so a bug report, an
    AI-assisted PR review or a test failure arrives with a picture rather than a description.
    - *Photo:* a key (pad: View/Back; phone: a pause-menu button) grabs the composed frame right after it renders
      (`canvas.toBlob` in the same frame, so no `preserveDrawingBuffer` cost). A footer is stamped in: build commit,

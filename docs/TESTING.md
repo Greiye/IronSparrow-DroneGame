@@ -30,6 +30,7 @@ The tests need Playwright with Chromium installed. To install it: `npm i -D play
 | `14-photo` | `t.shot()` returns the game's own photo and debug bundle (ward, mission, camera, render stats; pilot name scrubbed); P, View + Menu on a stub pad (no pause, no Sparrow) and the pause-menu Photo each save `ironsparrow-w<ward>-<stamp>.png` with the bundle inside. Images go to `$SHOTS` (default `test-shots/`, git-ignored) |
 | `14-clips` | Clips are off by default and copy no frame. On: the ring gives a file that opens on a keyframe, has the scrubbed bundle, and plays with a picture; P saves it next to the photo under the same name; a pause is left out; the Low preset turns it off. |
 | `14-clip-recorder` | The recorder alone, at full speed on a plain page: the saved clip plays, has sound, and a flash and a beep made together stay within a quarter second; without WebCodecs the MediaRecorder pair gives a playable clip. |
+| `14-repro` | A photo's bundle becomes a `?repro=` link; opening it in a fresh page starts the same ward (seed, size, layout), writ (seed, type, params, time) and spot, with the Sparrow back in the air. The saved run, stash, standing and run log stay as they were, leaving returns to the menu, dropping the photo on the page does the same, and a broken link only shows a message |
 | `14-acro` | Acro on a stubbed Mode 2 gamepad: 25° camera uptilt, full right stick rolls at over 300°/s, centred sticks stop the rotation and keep the tilt |
 | `15-forgeworks` | Every forge has its four shops; each fallen shop weakens that forge's machines already in the field (hp, sight and aim, plate, shot); new machines get the same; a slain hall leaves nowhere to rearm; the Margrave is never weakened |
 | `16-playtest` | Playtest fixes: the very first run opens on Scrying Flight with the step-by-step first-run guide (keyboard words, then gamepad words once the pad is used; field notes wait); the briefing docks left; Resolution targets a pixel height (capped at native); a stubbed gamepad drives the workbench (focus ring, B closes it without crouching); the action wheel has Craft, Sentry and Frequency hop. Logs frames under a 30 FPS cap |
@@ -168,6 +169,8 @@ Still open: GPU textures grow by about 4 per ward crossing. That is small for a 
 ## Photos in tests
 
 `t.shot(page, name, { hud })` takes a photo through the game's own capture path (`window.__photo`) and writes it to `$SHOTS` (default `test-shots/`). It returns `{ file, bundle }`; the bundle is the same JSON a player's photo carries. `node tools/bundle.cjs photo.png` prints the bundle from any saved photo (`--json` for all of it).
+
+`node tools/bundle.cjs photo.png --link http://localhost:5173/` prints a `?repro=` link (`src/core/repro.js`; without an address it uses the live site). It opens the photo's ward with the same writ, standing where the photo was taken. The game does the same with a photo dropped on the title page, and **Copy link to this spot** in the pause menu makes a link without a photo. A repro is off the record: no save, stash, standing or run log. It does not restore where the machines were, how far the writ had got, wrecks, or the design of the Sparrow. Links are read as untrusted input: known fields only, clamped.
 
 ## Clips in tests
 

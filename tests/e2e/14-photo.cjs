@@ -1,6 +1,7 @@
 // In-game photos: P saves a PNG with the debug bundle inside, View + Menu on a pad does the same
 // without pausing or launching the Sparrow, the pause menu has a Photo button, and t.shot() works.
 // The gamepad is a stub, as in 12-pad-phone.
+// The waits are long because a CI runner can take several seconds a frame, and a press needs a few frames.
 const fs = require('node:fs');
 const fakePad = () => {
   const btn = () => ({ pressed: false, touched: false, value: 0 });
@@ -26,7 +27,7 @@ module.exports = async (t) => {
   t.log('shots', s.file, h.file);
 
   // P: a download whose PNG carries the bundle.
-  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), (async () => { await page.keyboard.down('KeyP'); await frames(2); await page.keyboard.up('KeyP'); })()]);
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), (async () => { await page.keyboard.down('KeyP'); await frames(2); await page.keyboard.up('KeyP'); })()]);
   const file = await dl.path();
   t.check(/^ironsparrow-w\d+-\d{8}-\d{6}\.png$/.test(dl.suggestedFilename()), 'P saves ironsparrow-w<ward>-<stamp>.png', dl.suggestedFilename());
   const kb = bundleOf(file);
@@ -34,7 +35,7 @@ module.exports = async (t) => {
 
   // Pad: hold View, press Menu → photo; no pause, no Sparrow, no redesign.
   const before = await page.evaluate(() => ({ mode: window.__game.controlMode, paused: window.__game.paused }));
-  const [dl2] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), (async () => {
+  const [dl2] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), (async () => {
     await page.evaluate(() => { window.__padOn = true; window.__pad.buttons[8] = { pressed: true, touched: true, value: 1 }; });
     await frames(2);
     await page.evaluate(() => { window.__pad.buttons[9] = { pressed: true, touched: true, value: 1 }; });
@@ -52,8 +53,8 @@ module.exports = async (t) => {
   await page.keyboard.press('Escape'); await page.waitForTimeout(500);
   const vis = await page.evaluate(() => { const b = document.querySelector('#btn-photo'); return !!b && !b.hidden && getComputedStyle(b).display !== 'none'; });
   t.check(vis, 'the pause menu shows Photo');
-  const [dl3] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click('#btn-photo')]);
+  const [dl3] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#btn-photo')]);
   t.check(!!bundleOf(await dl3.path()), 'the pause-menu Photo saves one too');
   t.noErrors(errors);
 };
-module.exports.timeout = 300;
+module.exports.timeout = 600;
