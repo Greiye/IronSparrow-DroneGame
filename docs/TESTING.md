@@ -84,7 +84,8 @@ Measured Dec 23, 2026, on the medium ward (seed 1337, 35,401 colliders), mean ms
 
 | Situation | Before | After |
 |---|---|---|
-| Ward settled | 4.0 | 0.2 |
+| Quiet ward, a few seconds in | 4.0 | 0.4 |
+| Quiet ward, fully settled | not measured | 0.2 |
 | 80 pieces of wreckage tumbling | not measured | 0.6 |
 | 160 pieces of wreckage tumbling | not measured | 0.7 |
 
