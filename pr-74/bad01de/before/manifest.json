@@ -1,31 +1,27 @@
 {
-  "url": "http://localhost:4173/",
+  "url": "https://greiye.github.io/IronSparrow-DroneGame/",
   "seed": 20261223,
-  "at": "2026-12-23T22:08:53.095Z",
+  "at": "2026-12-23T22:20:16.090Z",
   "shots": [
     {
       "name": "foot",
       "ok": true,
-      "ms": 28554,
+      "ms": 18020,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.7.0",
-        "commit": "e1fb18d",
-        "time": "2026-12-23T22:11:25.686Z",
-        "page": "http://localhost:4173/",
+        "commit": "93172e2",
+        "time": "2026-12-23T22:22:19.226Z",
+        "page": "https://greiye.github.io/IronSparrow-DroneGame/",
         "side": "human",
         "mode": "skirmish",
         "net": "solo",
         "ward": {
-          "kind": "arena",
           "index": 0,
           "seed": 20261223,
           "size": "medium",
-          "span": 0,
-          "layout": "angled",
-          "veg": 0.6,
           "mission": "Quench the Forges",
           "missionCfg": {
             "seed": 141828562,
@@ -44,12 +40,9 @@
         },
         "view": {
           "control": "human",
-          "cam": "fpv",
-          "third": true,
-          "gimbal": 0,
           "camera": {
             "pos": [
-              322.01,
+              321.92,
               1.76,
               -2.97
             ],
@@ -64,12 +57,11 @@
         },
         "human": {
           "pos": [
-            319.46,
+            319.37,
             -0.04,
             -2.2
           ],
           "yaw": 1.5707963267948966,
-          "pitch": 0,
           "hp": 1000000,
           "alive": true,
           "machine": false
@@ -88,19 +80,19 @@
           ]
         },
         "perf": {
-          "fps": 34.15073874928772,
+          "fps": 33.738673822872705,
           "preset": "high",
           "pixelRatio": 0.8,
           "size": [
             768,
             432
           ],
-          "calls": 823,
-          "triangles": 1236389,
+          "calls": 840,
+          "triangles": 1236575,
           "programs": 70,
-          "geometries": 1497,
+          "geometries": 1502,
           "textures": 50,
-          "heapMB": 354
+          "heapMB": 387
         },
         "device": {
           "input": "kbm",
@@ -240,7 +232,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 11896.300000000047,
+          "t0": 10680.000000000007,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -266,26 +258,22 @@
     {
       "name": "flight",
       "ok": true,
-      "ms": 46525,
+      "ms": 36447,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.7.0",
-        "commit": "e1fb18d",
-        "time": "2026-12-23T22:12:08.343Z",
-        "page": "http://localhost:4173/",
+        "commit": "93172e2",
+        "time": "2026-12-23T22:22:50.869Z",
+        "page": "https://greiye.github.io/IronSparrow-DroneGame/",
         "side": "human",
         "mode": "skirmish",
         "net": "solo",
         "ward": {
-          "kind": "arena",
           "index": 0,
           "seed": 20261223,
           "size": "medium",
-          "span": 0,
-          "layout": "angled",
-          "veg": 0.6,
           "mission": "Quench the Forges",
           "missionCfg": {
             "seed": 141828562,
@@ -304,13 +292,10 @@
         },
         "view": {
           "control": "drone",
-          "cam": "fpv",
-          "third": true,
-          "gimbal": 0.4188790204786391,
           "camera": {
             "pos": [
-              317.31,
-              0.29,
+              317.22,
+              0.3,
               -2.2
             ],
             "quat": [
@@ -324,12 +309,11 @@
         },
         "human": {
           "pos": [
-            319.46,
+            319.37,
             -0.04,
             -2.2
           ],
           "yaw": 1.5707963267948966,
-          "pitch": 0,
           "hp": 1000000,
           "alive": true,
           "machine": false
@@ -337,11 +321,10 @@
         "bot": {
           "type": "quad",
           "pos": [
-            317.86,
+            317.77,
             0.26,
             -2.2
           ],
-          "yaw": 1.570796461153735,
           "energy": 20000,
           "alive": true,
           "lost": false,
@@ -360,19 +343,19 @@
           ]
         },
         "perf": {
-          "fps": 28.201009639066342,
+          "fps": 28.255571661131857,
           "preset": "high",
           "pixelRatio": 0.8,
           "size": [
             768,
             432
           ],
-          "calls": 899,
-          "triangles": 1302779,
+          "calls": 918,
+          "triangles": 1301873,
           "programs": 70,
-          "geometries": 1633,
+          "geometries": 1638,
           "textures": 51,
-          "heapMB": 375
+          "heapMB": 389
         },
         "device": {
           "input": "kbm",
@@ -512,7 +495,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 11896.300000000047,
+          "t0": 10680.000000000007,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -538,26 +521,22 @@
     {
       "name": "pip",
       "ok": true,
-      "ms": 68038,
+      "ms": 49945,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.7.0",
-        "commit": "e1fb18d",
-        "time": "2026-12-23T22:13:12.856Z",
-        "page": "http://localhost:4173/",
+        "commit": "93172e2",
+        "time": "2026-12-23T22:23:38.971Z",
+        "page": "https://greiye.github.io/IronSparrow-DroneGame/",
         "side": "human",
         "mode": "skirmish",
         "net": "solo",
         "ward": {
-          "kind": "arena",
           "index": 0,
           "seed": 20261223,
           "size": "medium",
-          "span": 0,
-          "layout": "angled",
-          "veg": 0.6,
           "mission": "Quench the Forges",
           "missionCfg": {
             "seed": 141828562,
@@ -576,19 +555,16 @@
         },
         "view": {
           "control": "human",
-          "cam": "fpv",
-          "third": true,
-          "gimbal": 0.4188790204786391,
           "camera": {
             "pos": [
-              322.01,
+              321.92,
               1.76,
               -2.96
             ],
             "quat": [
-              -0.0001,
+              -0.0002,
               0.707,
-              0.0001,
+              0.0002,
               0.7072
             ],
             "fov": 75
@@ -596,12 +572,11 @@
         },
         "human": {
           "pos": [
-            319.46,
+            319.37,
             -0.04,
             -2.2
           ],
           "yaw": 1.5707963267948966,
-          "pitch": 0,
           "hp": 1000000,
           "alive": true,
           "machine": false
@@ -609,11 +584,10 @@
         "bot": {
           "type": "quad",
           "pos": [
-            317.86,
+            317.77,
             0.35,
             -2.2
           ],
-          "yaw": 1.570796461153735,
           "energy": 20000,
           "alive": true,
           "lost": false,
@@ -632,19 +606,19 @@
           ]
         },
         "perf": {
-          "fps": 22.399121560236743,
+          "fps": 22.690092846645165,
           "preset": "high",
           "pixelRatio": 0.8,
           "size": [
             768,
             432
           ],
-          "calls": 1826,
-          "triangles": 2533293,
+          "calls": 1862,
+          "triangles": 2533893,
           "programs": 70,
-          "geometries": 1634,
+          "geometries": 1640,
           "textures": 51,
-          "heapMB": 349
+          "heapMB": 366
         },
         "device": {
           "input": "kbm",
@@ -784,7 +758,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 11896.300000000047,
+          "t0": 10680.000000000007,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -810,26 +784,22 @@
     {
       "name": "slate",
       "ok": true,
-      "ms": 79321,
+      "ms": 59330,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.7.0",
-        "commit": "e1fb18d",
-        "time": "2026-12-23T22:14:29.001Z",
-        "page": "http://localhost:4173/",
+        "commit": "93172e2",
+        "time": "2026-12-23T22:24:35.164Z",
+        "page": "https://greiye.github.io/IronSparrow-DroneGame/",
         "side": "human",
         "mode": "skirmish",
         "net": "solo",
         "ward": {
-          "kind": "arena",
           "index": 0,
           "seed": 20261223,
           "size": "medium",
-          "span": 0,
-          "layout": "angled",
-          "veg": 0.6,
           "mission": "Quench the Forges",
           "missionCfg": {
             "seed": 141828562,
@@ -848,12 +818,9 @@
         },
         "view": {
           "control": "human",
-          "cam": "fpv",
-          "third": true,
-          "gimbal": 0.4188790204786391,
           "camera": {
             "pos": [
-              322.01,
+              321.92,
               1.76,
               -2.97
             ],
@@ -868,12 +835,11 @@
         },
         "human": {
           "pos": [
-            319.46,
+            319.37,
             -0.04,
             -2.2
           ],
           "yaw": 1.5707963267948966,
-          "pitch": 0,
           "hp": 1000000,
           "alive": true,
           "machine": false
@@ -881,11 +847,10 @@
         "bot": {
           "type": "quad",
           "pos": [
-            317.86,
+            317.77,
             0.42,
             -2.2
           ],
-          "yaw": 1.570796461153735,
           "energy": 20000,
           "alive": true,
           "lost": false,
@@ -904,19 +869,19 @@
           ]
         },
         "perf": {
-          "fps": 18.446686118749504,
+          "fps": 18.821331889559154,
           "preset": "high",
           "pixelRatio": 0.8,
           "size": [
             768,
             432
           ],
-          "calls": 1806,
-          "triangles": 2533195,
+          "calls": 1865,
+          "triangles": 2534259,
           "programs": 70,
-          "geometries": 1636,
+          "geometries": 1641,
           "textures": 51,
-          "heapMB": 347
+          "heapMB": 352
         },
         "device": {
           "input": "kbm",
@@ -1056,7 +1021,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 11896.300000000047,
+          "t0": 10680.000000000007,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -1082,26 +1047,22 @@
     {
       "name": "night",
       "ok": true,
-      "ms": 31335,
+      "ms": 20061,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.7.0",
-        "commit": "e1fb18d",
-        "time": "2026-12-23T22:17:35.362Z",
-        "page": "http://localhost:4173/",
+        "commit": "93172e2",
+        "time": "2026-12-23T22:27:00.937Z",
+        "page": "https://greiye.github.io/IronSparrow-DroneGame/",
         "side": "human",
         "mode": "skirmish",
         "net": "solo",
         "ward": {
-          "kind": "arena",
           "index": 0,
           "seed": 20261223,
           "size": "medium",
-          "span": 0,
-          "layout": "angled",
-          "veg": 0.6,
           "mission": "Quench the Forges",
           "missionCfg": {
             "seed": 141828562,
@@ -1120,18 +1081,15 @@
         },
         "view": {
           "control": "human",
-          "cam": "fpv",
-          "third": true,
-          "gimbal": 0,
           "camera": {
             "pos": [
-              322.01,
+              321.93,
               1.76,
               -2.96
             ],
             "quat": [
               0.0001,
-              0.7071,
+              0.7072,
               -0.0001,
               0.7071
             ],
@@ -1140,12 +1098,11 @@
         },
         "human": {
           "pos": [
-            319.46,
+            319.37,
             -0.04,
             -2.2
           ],
           "yaw": 1.5707963267948966,
-          "pitch": 0,
           "hp": 1000000,
           "alive": true,
           "machine": false
@@ -1164,19 +1121,19 @@
           ]
         },
         "perf": {
-          "fps": 34.71737488997933,
+          "fps": 33.41376615610972,
           "preset": "high",
           "pixelRatio": 0.8,
           "size": [
             768,
             432
           ],
-          "calls": 840,
-          "triangles": 1241019,
+          "calls": 834,
+          "triangles": 1241799,
           "programs": 70,
           "geometries": 1489,
           "textures": 50,
-          "heapMB": 340
+          "heapMB": 345
         },
         "device": {
           "input": "kbm",
@@ -1316,7 +1273,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 9376.300000000047,
+          "t0": 7299.5,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -1342,26 +1299,22 @@
     {
       "name": "phone-foot",
       "ok": true,
-      "ms": 6920,
+      "ms": 4426,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.7.0",
-        "commit": "e1fb18d",
-        "time": "2026-12-23T22:18:47.493Z",
-        "page": "http://localhost:4173/",
+        "commit": "93172e2",
+        "time": "2026-12-23T22:27:53.378Z",
+        "page": "https://greiye.github.io/IronSparrow-DroneGame/",
         "side": "human",
         "mode": "skirmish",
         "net": "solo",
         "ward": {
-          "kind": "arena",
           "index": 0,
           "seed": 20261223,
           "size": "medium",
-          "span": 0,
-          "layout": "angled",
-          "veg": 0.6,
           "mission": "Quench the Forges",
           "missionCfg": {
             "seed": 141828562,
@@ -1380,12 +1333,9 @@
         },
         "view": {
           "control": "human",
-          "cam": "fpv",
-          "third": true,
-          "gimbal": 0,
           "camera": {
             "pos": [
-              321.06,
+              320.81,
               1.8,
               1.44
             ],
@@ -1400,19 +1350,18 @@
         },
         "human": {
           "pos": [
-            318.51,
+            318.26,
             0,
             2.21
           ],
           "yaw": 1.5707963267948966,
-          "pitch": 0,
           "hp": 1000000,
           "alive": true,
           "machine": false
         },
         "bot": null,
         "enemies": {
-          "alive": 33,
+          "alive": 34,
           "kinds": [
             "runner",
             "artillery",
@@ -1426,19 +1375,19 @@
           ]
         },
         "perf": {
-          "fps": 32.80895663078862,
+          "fps": 32.05349255399003,
           "preset": "low",
           "pixelRatio": 0.75,
           "size": [
             647,
             270
           ],
-          "calls": 514,
-          "triangles": 938025,
+          "calls": 520,
+          "triangles": 937837,
           "programs": 70,
-          "geometries": 1158,
+          "geometries": 1153,
           "textures": 46,
-          "heapMB": 323
+          "heapMB": 345
         },
         "device": {
           "input": "kbm",
@@ -1578,7 +1527,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 12055.199999999953,
+          "t0": 9435,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -1604,26 +1553,22 @@
     {
       "name": "phone-flight",
       "ok": true,
-      "ms": 12864,
+      "ms": 10904,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.7.0",
-        "commit": "e1fb18d",
-        "time": "2026-12-23T22:18:59.778Z",
-        "page": "http://localhost:4173/",
+        "commit": "93172e2",
+        "time": "2026-12-23T22:28:02.140Z",
+        "page": "https://greiye.github.io/IronSparrow-DroneGame/",
         "side": "human",
         "mode": "skirmish",
         "net": "solo",
         "ward": {
-          "kind": "arena",
           "index": 0,
           "seed": 20261223,
           "size": "medium",
-          "span": 0,
-          "layout": "angled",
-          "veg": 0.6,
           "mission": "Quench the Forges",
           "missionCfg": {
             "seed": 141828562,
@@ -1642,12 +1587,9 @@
         },
         "view": {
           "control": "drone",
-          "cam": "fpv",
-          "third": true,
-          "gimbal": 0.4188790204786391,
           "camera": {
             "pos": [
-              316.36,
+              316.11,
               1.16,
               2.21
             ],
@@ -1662,12 +1604,11 @@
         },
         "human": {
           "pos": [
-            318.51,
+            318.26,
             0,
             2.21
           ],
           "yaw": 1.5707963267948966,
-          "pitch": 0,
           "hp": 1000000,
           "alive": true,
           "machine": false
@@ -1675,18 +1616,17 @@
         "bot": {
           "type": "quad",
           "pos": [
-            316.91,
+            316.66,
             1.13,
             2.21
           ],
-          "yaw": 1.570796461153735,
           "energy": 20000,
           "alive": true,
           "lost": false,
           "sentry": true
         },
         "enemies": {
-          "alive": 32,
+          "alive": 34,
           "kinds": [
             "runner",
             "artillery",
@@ -1700,19 +1640,19 @@
           ]
         },
         "perf": {
-          "fps": 25.53820538176602,
+          "fps": 25.33016184307098,
           "preset": "low",
           "pixelRatio": 0.75,
           "size": [
             647,
             270
           ],
-          "calls": 531,
-          "triangles": 947102,
+          "calls": 527,
+          "triangles": 946850,
           "programs": 70,
-          "geometries": 1278,
+          "geometries": 1271,
           "textures": 46,
-          "heapMB": 328
+          "heapMB": 323
         },
         "device": {
           "input": "kbm",
@@ -1852,7 +1792,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 12055.199999999953,
+          "t0": 9435,
           "money0": 0,
           "spent": 0,
           "s0": {
