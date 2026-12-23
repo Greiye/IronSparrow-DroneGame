@@ -185,7 +185,7 @@ export class Clips {
     this.step = 'video';
     await video.flush();
     this.step = 'audio';
-    if (audio?.state === 'configured' && this.blocks.placed) await audio.flush().catch(() => {});
+    if (audio?.state === 'configured' && this.blocks.placed) await Promise.race([audio.flush().catch(() => {}), new Promise((r) => { setTimeout(r, 1000); })]); // late sound never holds up the file
     this.step = 'mux';
     if (ring.seconds < 0.5 || !this.videoMeta) return null;
     const parts = ring.take(), seconds = ring.seconds, videoMeta = this.videoMeta, audioMeta = this.audioMeta;

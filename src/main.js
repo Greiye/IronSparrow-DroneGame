@@ -2329,14 +2329,17 @@ function flushPhoto() {
   }
   const flash = $('#photo-flash'); flash.hidden = false; flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
   setTimeout(() => { flash.hidden = true; }, 400);
-  // A clip that can't be finished must not cost the photo: after 20 s the photo goes out alone.
-  const late = () => new Promise((_, no) => { setTimeout(() => no(new Error(`the clip was not ready (${clips.step})`)), 20000); });
-  const name = photoName(bundle), clipJob = clips.on ? Promise.race([clips.save(bundle), late()]).catch((err) => { console.warn('clip', err.message || err); return null; }) : null;
-  Promise.all([photoEncode(shot, bundle), clipJob])
-    .then(([blob, clip]) => photoSave(blob, name, { share: document.body.classList.contains('phone'), also: clip ? [{ blob: clip.blob, name: name.replace(/png$/, clip.ext) }] : [] }).then((how) => [how, clip]))
-    .then(([how, clip]) => {
-      const what = clip ? `Photo and ${Math.round(clip.seconds)} s clip` : 'Photo';
+  // The photo never waits for the clip on a computer: it saves first and the clip follows under the same
+  // name. A phone's share sheet takes both at once, so there it waits, but not longer than 4 s.
+  const phone = document.body.classList.contains('phone'), name = photoName(bundle);
+  const clipJob = clips.on ? clips.save(bundle).catch((err) => { console.warn('clip', err); return null; }) : null;
+  const file = (clip) => ({ blob: clip.blob, name: name.replace(/png$/, clip.ext) }), secs = (clip) => `${Math.round(clip.seconds)} s clip`;
+  const both = phone && clipJob ? Promise.race([clipJob, new Promise((r) => { setTimeout(r, 4000, null); })]) : null;
+  Promise.all([photoEncode(shot, bundle), both])
+    .then(async ([blob, clip]) => {
+      const how = await photoSave(blob, name, { share: phone, also: clip ? [file(clip)] : [] }), what = clip ? `Photo and ${secs(clip)}` : 'Photo';
       if (how !== 'cancelled') hud.toast(how === 'shared' ? `${what} shared` : `${what} saved · the ward's details are inside the file`, 2200);
+      if (!phone && (clip = await clipJob)) { const f = file(clip); await photoSave(f.blob, f.name); hud.toast(`Photo and ${secs(clip)} saved · the ward's details are inside both`, 2200); }
       req.resolve({ bundle, how, clip: clip && { ext: clip.ext, seconds: clip.seconds } });
     })
     .catch((err) => { console.warn('photo', err); hud.toast('Photo failed', 1600); req.resolve(null); });
