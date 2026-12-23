@@ -22,7 +22,7 @@ module.exports = async (t) => {
   // Title: a first visit leads with New run.
   let s = await ui();
   t.check(s.screen === 'title' && !s.hidden, 'menu opens on the title screen', s);
-  t.check(JSON.stringify(s.shown) === JSON.stringify(['new', 'options', 'codex', 'versions', 'credits']), 'title shows New run, Options, Codex, Versions, Credits (last)', s.shown);
+  t.check(JSON.stringify(s.shown) === JSON.stringify(['new', 'options', 'codex', 'building', 'versions', 'credits']), 'title shows New run, Options, Codex, Test a building, Versions, Credits (last)', s.shown);
   t.check(await page.evaluate(() => document.querySelector('#btn-new').classList.contains('primary-item')), 'New run is the highlighted choice');
   t.check(await page.evaluate(() => { const r = document.querySelector('#menu > .ms-title').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; }), 'title fits a 960x540 window');
   await shot(page, 'title');
