@@ -786,8 +786,17 @@ export function createArena(ctx, opts = {}) {
   // Furniture (furnish.js), on a stream of its own so the rest of the ward is unchanged. Called inside the
   // building's frame; its colliders are the building's own, so a collapse takes the lot.
   const furnR = rng(seed + 211);
-  function furnishBuilding(f, { boxes, levels, keep, use }) {
-    for (const q of furnish({ boxes, levels, keep, use, sizes: modelSize, r: furnR })) {
+  // Buildings made from one file share a few layouts (`cache`), worked out once each.
+  const LAYOUTS = 5, layouts = new Map();
+  function furnishBuilding(f, { boxes, levels, keep, use, cache }) {
+    const make = (rr) => furnish({ boxes, levels, keep, use, sizes: modelSize, r: rr });
+    let items;
+    if (cache) {
+      const k = Math.floor(furnR() * LAYOUTS), key = `${cache}|${k}`;
+      if (!layouts.has(key)) layouts.set(key, make(rng(seed + 223 + k)));
+      items = layouts.get(key);
+    } else items = make(furnR);
+    for (const q of items) {
       const p = new THREE.Vector3(q.x, q.y, q.z).applyMatrix4(f.mat);
       models.push({ n: q.n, x: p.x, y: p.y, z: p.z, yaw: q.yaw + f.yaw, tint: 0.85 + furnR() * 0.3, b: f.bid - 1, inside: true });
       if (q.solid) addStatic(R.ColliderDesc.cuboid(q.w / 2, q.h / 2, q.d / 2).setTranslation(q.x, q.y + q.h / 2, q.z).setRotation({ x: 0, y: Math.sin(q.yaw / 2), z: 0, w: Math.cos(q.yaw / 2) }), 'building');
@@ -1115,7 +1124,7 @@ export function createArena(ctx, opts = {}) {
         addStatic(R.ColliderDesc.cuboid(q.w / 2, q.h / 2, q.d / 2).setTranslation(q.x, q.y, q.z).setRotation(rq), 'building');
       }
       if (P.fittings) prefabFittings(P.power ? P.fittings : { ...P.fittings, live: [] });
-      else furnishBuilding(fk, { boxes: P.boxes, levels: P.levels ||= floorLevels(P.boxes), keep: P.markers, use: /outpost|watch|nest/.test(P.id) ? 'army' : 'home' });
+      else if (P !== opts.showcase) furnishBuilding(fk, { cache: P.id, boxes: P.boxes, levels: P.levels ||= floorLevels(P.boxes), keep: P.markers, use: /outpost|watch|nest/.test(P.id) ? 'army' : 'home' });
       prefabVineQuads(P);
     });
     const parts = { cols: statics.slice(r0.col), lads: [], window: [winInst.length, winInst.length], door: [doorInst.length, doorInst.length] };
