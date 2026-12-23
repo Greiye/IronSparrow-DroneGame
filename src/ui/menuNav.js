@@ -64,6 +64,7 @@ export function titleItems({ running = false, hasRun = false, hub = false, intro
   if (running) {
     return [
       { id: 'resume', label: 'Resume', primary: true },
+      { id: 'photo', label: 'Photo' },                          // the world behind the menu
       ...(intro ? [{ id: 'skip', label: 'Skip intro' }] : []),   // only while the cold open plays
       { id: 'options', label: 'Options' },
       { id: 'codex', label: 'Codex' },

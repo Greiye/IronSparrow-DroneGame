@@ -192,7 +192,11 @@ Lore in [LORE.md](LORE.md): "When a Falconer falls", "Eyrie stops on the road", 
    takes over the Link-Loss Perch Counter-Hex). Vigil: a roosted bird scans a cone and tallies machines to the glass,
    the orders box ("roosting · 2 Ironclads seen") and the drone-cam PiP. Orders: roost, keep vigil, sentry, come home.
    Rename the six-fan frame to Shrike.
-6. **In-game photo and clip sharing.** Purpose: faster iteration. A capture shows the exact state, so a bug report, an
+6. **In-game photo and clip sharing.** *(Phase 1 done, Dec 2026: photos with the footer and the debug bundle embedded in
+   the PNG as an iTXt chunk (`src/ui/photo.js`, `src/core/pngText.js`, `src/core/bundle.js`); P, View + Menu on a pad
+   (the planned hold-View clashed with hold-to-redesign), Photo in the pause menu; "HUD in photos" option; phones share,
+   elsewhere a download; `t.shot()` in tests; `tools/bundle.cjs` reads a photo's bundle. Not yet: `?repro=`, clips,
+   the bug-report issue link, play-shots CI.)* Purpose: faster iteration. A capture shows the exact state, so a bug report, an
    AI-assisted PR review or a test failure arrives with a picture rather than a description.
    - *Photo:* a key (pad: View/Back; phone: a pause-menu button) grabs the composed frame right after it renders
      (`canvas.toBlob` in the same frame, so no `preserveDrawingBuffer` cost). A footer is stamped in: build commit,
@@ -217,8 +221,7 @@ Lore in [LORE.md](LORE.md): "When a Falconer falls", "Eyrie stops on the road", 
      sets and posts a before/after table on the PR. An AI reviewer reads the images and the bundles with the diff.
    - Order: (1) photo + bundle + `t.shot`; (2) play-shots workflow; (3) rolling clips + share; (4) game-time clips
      in CI; (5) the same bundle format in the engine edition (item 7).
-   - Decided: **P** on keyboard; **hold View 0.6 s** on the pad (a tap still flies or parks the Sparrow); a camera
-     button in the pause menu on phones. When clips are on, the same input also saves the clip. Photos are
+   - Decided: **P** on keyboard; **View + Menu** on the pad; a Photo entry in the pause menu (phones use that). When clips are on, the same input also saves the clip. Photos are
      **clean by default** (world + footer); a setting adds the HUD. Clips **default to 15 s**, with a setting for
      10 / 15 / 30.
 7. **Two editions: browser (Three.js) and engine (Godot 4, GDScript).** There is no export path: it is a rewrite

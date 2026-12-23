@@ -27,6 +27,7 @@ The tests need Playwright with Chromium installed. To install it: `npm i -D play
 | `11-hit-react` | Four rifle hits shove an Ironclad back and flinch its torso; a 60-damage hit staggers it; a Siegebreaker gives far less ground |
 | `12-pad-phone` | Phone + stubbed gamepad: auto mode hides touch controls on pad input and restores them on touch; Full layout, hide menu buttons, HUD scale; Connected / Always-show modes; unplugging restores touch; phones get the minimal HUD (no boxes). `SHOT_MIN=path` saves a piloting screenshot |
 | `13-bird-orders` | Classic HUD: on foot with a Sparrow parked, the orders box names it and its orders (the default Field HUD leaves the box out); it hides while flying; O and a click toggle Sentry (armed builds). `MOBILE=1` for the phone profile, `SHOT=path` for a screenshot |
+| `14-photo` | `t.shot()` returns the game's own photo and debug bundle (ward, mission, camera, render stats; pilot name scrubbed); P, View + Menu on a stub pad (no pause, no Sparrow) and the pause-menu Photo each save `ironsparrow-w<ward>-<stamp>.png` with the bundle inside. Images go to `$SHOTS` (default `test-shots/`, git-ignored) |
 | `14-acro` | Acro on a stubbed Mode 2 gamepad: 25° camera uptilt, full right stick rolls at over 300°/s, centred sticks stop the rotation and keep the tilt |
 | `15-forgeworks` | Every forge has its four shops; each fallen shop weakens that forge's machines already in the field (hp, sight and aim, plate, shot); new machines get the same; a slain hall leaves nowhere to rearm; the Margrave is never weakened |
 | `16-playtest` | Playtest fixes: the very first run opens on Scrying Flight with the step-by-step first-run guide (keyboard words, then gamepad words once the pad is used; field notes wait); the briefing docks left; Resolution targets a pixel height (capped at native); a stubbed gamepad drives the workbench (focus ring, B closes it without crouching); the action wheel has Craft, Sentry and Frequency hop. Logs frames under a 30 FPS cap |
@@ -114,3 +115,7 @@ The cause (found Dec 16, 2026): code that removed a Rapier body and then used th
 A GitHub runner has no GPU, so SwiftShader draws about 1–2 FPS and game time runs at roughly a third of wall time (the first PR run: 30 minutes of wall time, about 10 minutes of play over 2 wards). The 75-minute nightly therefore covers about 20–25 minutes of play. The soak prints `played` (game seconds across wards) in each sample and the total in its `PASS` line.
 
 Still open: GPU textures grow by about 4 per ward crossing. That is small for a 5-ward run, but it adds up when runs are played back to back without reloading the page.
+
+## Photos in tests
+
+`t.shot(page, name, { hud })` takes a photo through the game's own capture path (`window.__photo`) and writes it to `$SHOTS` (default `test-shots/`). It returns `{ file, bundle }`; the bundle is the same JSON a player's photo carries. `node tools/bundle.cjs photo.png` prints the bundle from any saved photo (`--json` for all of it).

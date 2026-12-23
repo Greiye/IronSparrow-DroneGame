@@ -52,6 +52,19 @@ async function startGame(page, { button = '#btn-play', before } = {}) {
   await page.waitForTimeout(1000);
 }
 
+// In-game photo through the game's own capture path (window.__photo): the composed frame with its
+// footer, written as PNG to $SHOTS (default test-shots/). Returns the debug bundle for checks.
+// hud: true redraws the HUD onto it, as the "HUD in photos" option does.
+async function shot(page, name, { hud = false, dir = process.env.SHOTS || 'test-shots' } = {}) {
+  const r = await page.evaluate((o) => window.__photo(o), { hud });
+  check(r && /^data:image\/png;base64,/.test(r.dataUrl), `t.shot(${name}): the game gave no photo`, r && Object.keys(r));
+  const fs = require('node:fs'), path = require('node:path');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${name.replace(/[^\w.-]+/g, '-')}.png`);
+  fs.writeFileSync(file, Buffer.from(r.dataUrl.split(',')[1], 'base64'));
+  return { file, bundle: r.bundle };
+}
+
 function noErrors(errors, where = '') { check(errors.length === 0, `page errors${where ? ` (${where})` : ''}`, errors.slice(0, 5)); }
 
-module.exports = { chromium, devices, GL_ARGS, check, openPage, startGame, noErrors, AssertionError };
+module.exports = { chromium, devices, GL_ARGS, check, openPage, startGame, noErrors, shot, AssertionError };

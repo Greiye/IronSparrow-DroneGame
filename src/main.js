@@ -36,13 +36,15 @@ import { Human, AURA_RADIUS, partAt, HUMAN_WEAPONS } from './game/human.js';
 import { halveAmmo, spareBolts } from './game/magazine.js';
 import { createColdOpen, stepColdOpen, skipColdOpen, isActive as coldOpenOn, OBJECTIVES as CO_OBJ, STEPS as CO_STEPS, CO, pickMark, seeded, shouldPlay as coldOpenWanted } from './game/coldOpen.js';
 import { LOADOUT_WEAPONS, ARMOR, CYBER, CUNNING, POWER_OK, RUST_HEAL, TIER_NAMES, tierOpen, loadoutStats, normalize as normalizeLoadout } from './game/loadout.js';
-import { Mission, generateMission, MODIFIERS } from './game/missions.js';
+import { Mission, generateMission, MODIFIERS, MISSION_TYPES } from './game/missions.js';
 import { Enemies, ENEMY_TYPES, ENEMY_WEAPONS, SENSE_TABLES } from './enemies/enemies.js';
 import { createTransport, randomRoomCode } from './net/transport.js';
 import { Session } from './net/session.js';
 // Builder and OperatorView are lazy chunks: menu-only 3D previews, not needed to play.
 import { Ambient } from './world/ambient.js';
 import { soldierMaterial, SOLDIER_MODELS } from './game/models.js';
+import { snapshot as photoSnapshot, encode as photoEncode, save as photoSave } from './ui/photo.js';
+import { scrub, vec, photoName } from './core/bundle.js';
 import { CoverMap } from './ai/cover.js';
 import { NavGrid } from './ai/nav.js';
 import { AlertMap, ALERT_NAMES } from './ai/alert.js';
@@ -1258,6 +1260,7 @@ function frame(now) {
     renderDroneCam(dt);
     renderHackCam(dt);
     renderSlateFeed(dt);
+    if (game.photoReq) flushPhoto(); // after every pass of this frame, while the drawing buffer is intact
   } catch (e) { loopError('render', e); }
 }
 
@@ -2203,6 +2206,58 @@ async function warmShaders() {
   game.progSeen = new Set(renderer.info.programs); // baseline: anything compiled after this is a mid-play hitch
 }
 
+/* Photos (src/ui/photo.js): P, View + Menu on a pad, or Photo in the pause menu. The request is
+   served at the end of the next rendered frame; the PNG carries the debug bundle (tools/bundle.cjs
+   reads it back). Tests call window.__photo() for the image and bundle without saving a file. */
+function takePhoto(opts = {}) {
+  if (!game.running) return Promise.resolve(null);
+  if (game.photoReq) return game.photoReq.promise;
+  let resolve; const promise = new Promise((r) => { resolve = r; });
+  game.photoReq = { opts, resolve, promise };
+  return promise;
+}
+function flushPhoto() {
+  const req = game.photoReq; game.photoReq = null;
+  let bundle, shot;
+  try {
+    bundle = debugBundle();
+    shot = photoSnapshot(renderer.domElement, bundle, { hud: (req.opts.hud ?? settings.photoHud === true) && !$('#hud').hidden ? document.body : null });
+  } catch (err) { console.warn('photo', err); hud.toast('Photo failed', 1600); req.resolve(null); return; }
+  if (req.opts.save === false) { req.resolve({ dataUrl: shot.toDataURL('image/png'), bundle }); return; }
+  const flash = $('#photo-flash'); flash.hidden = false; flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
+  setTimeout(() => { flash.hidden = true; }, 400);
+  photoEncode(shot, bundle)
+    .then((blob) => photoSave(blob, photoName(bundle), { share: document.body.classList.contains('phone') }))
+    .then((how) => { if (how !== 'cancelled') hud.toast(how === 'shared' ? 'Photo shared' : 'Photo saved · the ward\'s details are inside the file', 2200); req.resolve({ bundle, how }); })
+    .catch((err) => { console.warn('photo', err); hud.toast('Photo failed', 1600); req.resolve(null); });
+}
+// What the game was doing when the photo was taken. scrub() drops the pilot name, room code and peer ids.
+function debugBundle() {
+  const h = game.human, b = game.bot, ri = renderer.info, gl = renderer.getContext();
+  let gpu = null;
+  try { const x = gl.getExtension('WEBGL_debug_renderer_info'); gpu = x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch { /* not exposed */ }
+  return scrub({
+    app: 'iron-sparrow', bundle: 1,
+    version: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev',
+    commit: typeof __APP_COMMIT__ === 'string' ? __APP_COMMIT__ : '',
+    time: new Date().toISOString(),
+    page: location.origin + location.pathname,
+    side: game.side, mode: game.mode, net: game.net ? (game.net.isHost ? 'host' : 'client') : 'solo',
+    ward: { index: game.mapIndex || 0, seed: game.world?.seed, size: game.world?.size, mission: MISSION_TYPES[game.missionCfg?.type]?.name || game.missionCfg?.type || null, missionCfg: game.missionCfg, time: game.missionCfg?.time || game.world?.time, road: game.road?.id || null },
+    view: { control: game.controlMode, camera: { pos: vec(camera.position), quat: camera.quaternion.toArray().map((x) => Math.round(x * 1e4) / 1e4), fov: camera.fov } },
+    human: h ? { pos: vec(h.pos), yaw: h.yaw, hp: h.hp, alive: h.alive, machine: !!h.machine } : null,
+    bot: b ? { type: b.type, pos: vec(b.pos), energy: b.energy, alive: b.alive, lost: !!b.lost, sentry: b.sentry !== false } : null,
+    enemies: game.enemies ? { alive: game.enemies.list.filter((e) => e.alive).length, kinds: [...new Set(game.enemies.list.filter((e) => e.alive).map((e) => e.type))] } : null,
+    perf: { fps: game.fps ?? fpsAvg, preset: perf().preset, pixelRatio: renderer.getPixelRatio(), size: [renderer.domElement.width, renderer.domElement.height], calls: ri.render.calls, triangles: ri.render.triangles, programs: ri.programs?.length, geometries: ri.memory.geometries, textures: ri.memory.textures, heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null },
+    device: { input: input.device, ua: navigator.userAgent, platform: navigator.platform, dpr: devicePixelRatio, screen: [screen.width, screen.height], viewport: [innerWidth, innerHeight], cores: navigator.hardwareConcurrency, memGB: navigator.deviceMemory, gpu, body: document.body.className },
+    settings,
+    errors: errLog.slice(-20),
+    lateShaders: (game.lateShaders || []).slice(-30).map((l) => ({ name: l.name, t: l.t })),
+    runlog: game.runlog?.ward || null,
+  });
+}
+window.__photo = (opts = {}) => takePhoto({ save: false, ...opts });
+
 /* Programs compiled during play (after the warm-up) are hitches. Record them so tests and the dev
    console can name what slipped past warmShaders. Cheap: one length compare per frame. */
 function trackLateShaders() {
@@ -2403,6 +2458,7 @@ function handleActions(dt) {
   if (!$('#builder').hidden) { if (input.pressed('menu')) builder?.close(); return; }
   if (input.pressed('menu') && !$('#gunsmith').hidden) closeGunsmith();
   else if (input.pressed('menu')) { if ($('#menu').hidden) openMenu(); else if (!menuUI?.back()) resume(); }
+  if (input.pressed('photo')) { takePhoto(); game.holdFired = true; } // pad: View + Menu; the View press is used up
   if (game.paused || !$('#mission-end').hidden) { game.deployHold = 0; return; }
   if (input.pressed('redeploy') || input.pressed('launch')) launchDrone(true);
   if (input.pressed('hop')) frequencyHop();
@@ -3053,6 +3109,7 @@ function syncMenu() {
   $('#opt-padlayout').value = settings.padLayout || 'phone';
   $('#opt-padnav').checked = settings.padNav !== false;
   $('#opt-hudmin').checked = settings.hudMin !== false;
+  $('#opt-photohud').checked = settings.photoHud === true;
   $('#opt-padscale').value = settings.padScale ?? 100; $('#padscale-label').textContent = `${$('#opt-padscale').value}%`;
   applyPadUI();
   $('#opt-adssens').value = settings.adsSens ?? 1.5; $('#adssens-label').textContent = `${Math.round($('#opt-adssens').value * 100)}%`;
@@ -3099,7 +3156,7 @@ function readMenu() {
   { const want = $('#opt-intro').checked; if (!want && !store.get(CO_SEEN)) store.set(CO_SEEN, '1'); settings.replayIntro = want && !!store.get(CO_SEEN); }
   settings.blur = $('#opt-dof').checked;
   settings.crouchMode = $('#opt-crouch').value; game.crouchMode = settings.crouchMode;
-  settings.padTouch = $('#opt-padtouch').value; settings.padLayout = $('#opt-padlayout').value; settings.padNav = $('#opt-padnav').checked; settings.hudMin = $('#opt-hudmin').checked;
+  settings.padTouch = $('#opt-padtouch').value; settings.padLayout = $('#opt-padlayout').value; settings.padNav = $('#opt-padnav').checked; settings.hudMin = $('#opt-hudmin').checked; settings.photoHud = $('#opt-photohud').checked;
   settings.padScale = +$('#opt-padscale').value; $('#padscale-label').textContent = `${settings.padScale}%`;
   applyPadUI();
   settings.adsSens = +$('#opt-adssens').value; game.adsSens = settings.adsSens; $('#adssens-label').textContent = `${Math.round(settings.adsSens * 100)}%`;
@@ -3171,7 +3228,7 @@ $('#city-span').addEventListener('input', showSpan);
 $('#city-span').addEventListener('change', () => { settings.citySpan = snapSpan(+$('#city-span').value); saveSettings(); });
 $('#veg').addEventListener('input', () => { $('#veg-label').textContent = `${$('#veg').value}%`; });
 $('#opt-fogd').addEventListener('input', () => { $('#fogd-label').textContent = `${$('#opt-fogd').value}%`; readMenu(); });
-['#city-size', '#city-layout', '#veg', '#opt-time', '#opt-dark', '#opt-hud', '#opt-shoulder', '#opt-flatlight', '#opt-wear', '#opt-hudskin', '#opt-fog', '#opt-mvdither', '#opt-grade', '#opt-bodycam', '#opt-telemetry', '#opt-artfx', '#opt-hints', '#opt-intro', '#opt-crouch', '#opt-adsmode', '#opt-aimstyle', '#opt-adssens', '#opt-padtouch', '#opt-padlayout', '#opt-padnav', '#opt-padscale', '#opt-hudmin'].forEach((q) => $(q).addEventListener('change', readMenu));
+['#city-size', '#city-layout', '#veg', '#opt-time', '#opt-dark', '#opt-hud', '#opt-shoulder', '#opt-flatlight', '#opt-wear', '#opt-hudskin', '#opt-fog', '#opt-mvdither', '#opt-grade', '#opt-bodycam', '#opt-telemetry', '#opt-artfx', '#opt-hints', '#opt-intro', '#opt-crouch', '#opt-adsmode', '#opt-aimstyle', '#opt-adssens', '#opt-padtouch', '#opt-padlayout', '#opt-padnav', '#opt-padscale', '#opt-hudmin', '#opt-photohud'].forEach((q) => $(q).addEventListener('change', readMenu));
 $('#opt-padscale').addEventListener('input', readMenu);
 $('#opt-adssens').addEventListener('input', () => { $('#adssens-label').textContent = `${Math.round($('#opt-adssens').value * 100)}%`; });
 $('#btn-sb-close').addEventListener('click', () => { $('#scoreboard').hidden = true; });
@@ -3368,6 +3425,7 @@ mountLoreShelf();   // Codex > Shared lore: lore file export and import (src/ui/
   }, 300);
 }
 $('#btn-resume').addEventListener('click', resume);
+$('#btn-photo').addEventListener('click', () => takePhoto()); // the world behind the pause menu: the menu is DOM, not in the picture
 $('#btn-skip-intro').addEventListener('click', () => { skipColdOpenNow(); resume(); });
 $('#btn-leave').addEventListener('click', leaveGame);
 $('#btn-respawn').addEventListener('click', () => { if (!game.human?.alive) spawnHuman(); });

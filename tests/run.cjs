@@ -7,7 +7,7 @@
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium, GL_ARGS, openPage, startGame, check, noErrors } = require('./lib.cjs');
+const { chromium, GL_ARGS, openPage, startGame, check, noErrors, shot } = require('./lib.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const PORT = +(process.env.TEST_PORT || 5199);
@@ -37,7 +37,7 @@ async function waitFor(url, ms) {
     const name = f.replace(/\.cjs$/, ''), t0 = Date.now();
     const opened = [];
     const t = {
-      url, browser, check, noErrors, startGame,
+      url, browser, check, noErrors, startGame, shot,
       open: async (o = {}) => { const r = await openPage(url, { ...o, browser }); opened.push(r); return r; },
       log: (...a) => console.log(`    ${name}:`, ...a),
     };

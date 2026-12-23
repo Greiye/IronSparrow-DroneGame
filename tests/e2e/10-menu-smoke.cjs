@@ -73,7 +73,7 @@ module.exports = async (t) => {
   await page.keyboard.down('Escape'); await page.waitForTimeout(200); await page.keyboard.up('Escape');
   await page.waitForFunction(() => !document.querySelector('#menu').hidden, null, { timeout: 10000 });
   s = await ui();
-  t.check(s.screen === 'title' && JSON.stringify(s.shown) === JSON.stringify(['resume', 'options', 'codex', 'leave']), 'pause menu: Resume, Options, Codex, Leave', s);
+  t.check(s.screen === 'title' && JSON.stringify(s.shown) === JSON.stringify(['resume', 'photo', 'options', 'codex', 'leave']), 'pause menu: Resume, Photo, Options, Codex, Leave', s);
   t.check(await page.isVisible('#ms-paused'), 'pause menu says Paused');
   t.check(await page.evaluate(() => { const r = document.querySelector('#btn-leave').getBoundingClientRect(); return r.bottom <= innerHeight + 1; }), 'Leave run is on screen in the pause menu');
   await shot(page, 'paused');

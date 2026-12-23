@@ -22,6 +22,7 @@
 
   <!-- ===================== HUD ===================== -->
   <div id="g-attrib" hidden></div>
+  <div id="photo-flash" hidden></div>
   <div id="hud" hidden>
     <div id="coldopen" hidden aria-live="polite"><div class="co-step"></div><div class="co-t"></div><div class="co-s"></div><div class="co-k"></div></div>
     <div class="hud-top" id="readouts"></div>
@@ -167,6 +168,7 @@
       </div>
       <nav class="ms-list" aria-label="Main menu">
         <button type="button" class="ms-item primary-item" id="btn-resume" data-item="resume" hidden><span class="ms-t">Resume</span><small>Back to the ward</small></button>
+        <button type="button" class="ms-item" id="btn-photo" data-item="photo" hidden><span class="ms-t">Photo</span><small>Save this view; the ward's details ride inside the file</small></button>
         <button type="button" class="ms-item" id="btn-skip-intro" data-item="skip" hidden><span class="ms-t">Skip intro</span><small>End the crash-landing intro and start the ward</small></button>
         <button type="button" class="ms-item primary-item" id="btn-continue" data-item="continue" hidden><span class="ms-t">Continue</span><small id="continue-sub"></small></button>
         <button type="button" class="ms-item" id="btn-new" data-item="new"><span class="ms-t">New run</span><small id="new-sub">Kit your Falconer and Sparrow, pick the ward, deploy</small></button>
@@ -504,6 +506,7 @@
           <tr><td><kbd>L</kbd> · <kbd>B</kbd></td><td>Lantern · third person</td></tr>
           <tr><td><kbd>T</kbd></td><td data-info="ctl-deploy">Hood up: fly the Sparrow (hold: redesign)</td></tr>
           <tr><td><kbd>Y</kbd> · <kbd>O</kbd> · <kbd>J</kbd></td><td data-info="ctl-birds">Second Sparrow · Sentry · frequency hop</td></tr>
+          <tr><td><kbd>P</kbd></td><td>Photo (saved with the ward's details inside)</td></tr>
           <tr><td>Fire with the slate</td><td data-info="ctl-hack">Hack a machine, then <kbd>1</kbd>–<kbd>3</kbd></td></tr>
           <tr><td>In deep water</td><td data-info="ctl-swim">Swim; hold <kbd>C</kbd> to dive</td></tr>
           <tr><th colspan="2">Sparrow</th></tr>
@@ -534,6 +537,7 @@
           <tr><th colspan="2">Menus</th></tr>
           <tr><td>D-pad / left stick · A · B</td><td>Move · press · back</td></tr>
           <tr><td>Start</td><td>Pause</td></tr>
+          <tr><td>Hold View + Menu</td><td>Photo</td></tr>
         </table>
         <table class="ctl" data-ctl="touch" hidden>
           <tr><th colspan="2">On foot</th></tr>
@@ -562,6 +566,7 @@
           <option value="poster">Poster</option>
         </select>
         <label class="check"><input type="checkbox" id="opt-hudmin" checked> Minimal HUD on phones</label>
+        <label class="check"><input type="checkbox" id="opt-photohud"> HUD in photos (P, or View + Menu on a pad)</label>
         <label class="check"><input type="checkbox" id="opt-shoulder" checked> Over-the-shoulder camera</label>
         <label class="check"><input type="checkbox" id="opt-bodycam"> Bodycam filter</label>
         <label class="check"><input type="checkbox" id="opt-wear" checked> Screen wear</label>

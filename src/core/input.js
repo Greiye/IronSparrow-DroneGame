@@ -14,6 +14,7 @@ const ACTIONS = {
     launch: { keys: ['KeyY'], pad: [] },
     hop: { keys: ['KeyJ'], pad: [] },
     respawn: { keys: ['Enter'], pad: [] },
+    photo: { keys: ['KeyP'], pad: [] }, // pad: View + Menu together (poll, below)
   },
   drone: {
     fire1: { keys: ['KeyF'], mouse: [0], pad: [5] },
@@ -263,6 +264,10 @@ export class Input {
         W.down = 0;
       }
     } else if (W.src === 'pad' && W.open) { W.open = false; W.down = 0; }
+    // Photo on the pad: hold View and press Menu. Menu then doesn't pause (until it is let go), and
+    // main.js treats the View press as used, so neither the Sparrow nor the redesign opens.
+    if (p.buttons[8] && p.buttons[9]) { this.now.add('photo'); this.photoCombo = true; }
+    if (this.photoCombo) { if (p.buttons[9]) this.now.delete('menu'); else this.photoCombo = false; }
     // After the wheel block: it drops RB's own grenade press, and must not drop a pulsed one.
     for (const [n, q] of this.pulses) { this.now.add(n); if (--q.polls <= 0) this.pulses.delete(n); }
     // Hack terminal open: X / Y / B answer options 1 / 2 / 3 instead of reload / swap / crouch.
@@ -291,7 +296,7 @@ export class Input {
   }
 
   held(action) { return this.enabled && this.now.has(action); }
-  pressed(action) { return this.now.has(action) && !this.prev.has(action) && (this.enabled || action === 'menu'); }
+  pressed(action) { return this.now.has(action) && !this.prev.has(action) && (this.enabled || action === 'menu' || action === 'photo'); }
   padPressed(i) { return !!this.pad.buttons[i]; }
 
   takeWheel() { const w = this.wheel; this.wheel = 0; return w; }
