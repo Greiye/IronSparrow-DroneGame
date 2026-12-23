@@ -1,19 +1,19 @@
 {
   "url": "http://localhost:4173/",
   "seed": 20261223,
-  "at": "2026-12-23T09:54:57.366Z",
+  "at": "2026-12-23T10:10:25.122Z",
   "shots": [
     {
       "name": "foot",
       "ok": true,
-      "ms": 9767,
+      "ms": 23064,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.6.0",
-        "commit": "2f1e7bd",
-        "time": "2026-12-23T09:56:06.169Z",
+        "commit": "81c9eaa",
+        "time": "2026-12-23T10:12:40.042Z",
         "page": "http://localhost:4173/",
         "side": "human",
         "mode": "skirmish",
@@ -42,24 +42,24 @@
           "control": "human",
           "camera": {
             "pos": [
-              320.88,
-              1.8,
-              -2.95
+              321.93,
+              1.76,
+              -2.96
             ],
             "quat": [
-              0.0002,
-              0.7072,
-              -0.0002,
-              0.707
+              0.0001,
+              0.7071,
+              -0.0001,
+              0.7071
             ],
             "fov": 75
           }
         },
         "human": {
           "pos": [
-            318.33,
-            0,
-            -2.19
+            319.37,
+            -0.04,
+            -2.2
           ],
           "yaw": 1.5707963267948966,
           "hp": 1000000,
@@ -68,33 +68,32 @@
         },
         "bot": null,
         "enemies": {
-          "alive": 34,
+          "alive": 33,
           "kinds": [
-            "runner",
+            "artillery",
             "walker",
             "infiltrator",
+            "runner",
+            "heavy",
             "crawler",
-            "swarmer",
-            "artillery",
-            "hk",
-            "sniper",
-            "heavy"
+            "scout",
+            "sniper"
           ]
         },
         "perf": {
-          "fps": 32.492340138507885,
+          "fps": 34.22318411476495,
           "preset": "high",
           "pixelRatio": 0.8,
           "size": [
             768,
             432
           ],
-          "calls": 940,
-          "triangles": 1104559,
+          "calls": 882,
+          "triangles": 1112587,
           "programs": 67,
-          "geometries": 1530,
+          "geometries": 1511,
           "textures": 44,
-          "heapMB": 360
+          "heapMB": 361
         },
         "device": {
           "input": "kbm",
@@ -229,7 +228,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 6741.900000000023,
+          "t0": 11218.70000000007,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -255,14 +254,14 @@
     {
       "name": "flight",
       "ok": true,
-      "ms": 21406,
+      "ms": 44553,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.6.0",
-        "commit": "2f1e7bd",
-        "time": "2026-12-23T09:56:24.639Z",
+        "commit": "81c9eaa",
+        "time": "2026-12-23T10:13:18.796Z",
         "page": "http://localhost:4173/",
         "side": "human",
         "mode": "skirmish",
@@ -291,9 +290,9 @@
           "control": "drone",
           "camera": {
             "pos": [
-              316.18,
-              0.31,
-              -2.19
+              317.22,
+              0.3,
+              -2.2
             ],
             "quat": [
               0.147,
@@ -306,9 +305,9 @@
         },
         "human": {
           "pos": [
-            318.33,
-            0,
-            -2.19
+            319.37,
+            -0.04,
+            -2.2
           ],
           "yaw": 1.5707963267948966,
           "hp": 1000000,
@@ -318,9 +317,9 @@
         "bot": {
           "type": "quad",
           "pos": [
-            316.73,
-            0.27,
-            -2.19
+            317.77,
+            0.26,
+            -2.2
           ],
           "energy": 20000,
           "alive": true,
@@ -328,33 +327,32 @@
           "sentry": true
         },
         "enemies": {
-          "alive": 34,
+          "alive": 33,
           "kinds": [
-            "runner",
+            "artillery",
             "walker",
             "infiltrator",
+            "runner",
+            "heavy",
             "crawler",
-            "swarmer",
-            "artillery",
-            "hk",
-            "sniper",
-            "heavy"
+            "scout",
+            "sniper"
           ]
         },
         "perf": {
-          "fps": 26.95117089029895,
+          "fps": 28.255607504955456,
           "preset": "high",
           "pixelRatio": 0.8,
           "size": [
             768,
             432
           ],
-          "calls": 1025,
-          "triangles": 1168080,
+          "calls": 964,
+          "triangles": 1175560,
           "programs": 67,
-          "geometries": 1667,
+          "geometries": 1647,
           "textures": 45,
-          "heapMB": 398
+          "heapMB": 389
         },
         "device": {
           "input": "kbm",
@@ -489,7 +487,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 6741.900000000023,
+          "t0": 11218.70000000007,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -515,14 +513,14 @@
     {
       "name": "pip",
       "ok": true,
-      "ms": 30996,
+      "ms": 61516,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.6.0",
-        "commit": "2f1e7bd",
-        "time": "2026-12-23T09:56:51.798Z",
+        "commit": "81c9eaa",
+        "time": "2026-12-23T10:14:16.972Z",
         "page": "http://localhost:4173/",
         "side": "human",
         "mode": "skirmish",
@@ -551,14 +549,14 @@
           "control": "human",
           "camera": {
             "pos": [
-              320.88,
-              1.8,
-              -2.95
+              321.93,
+              1.76,
+              -2.96
             ],
             "quat": [
-              -0.0001,
-              0.7071,
-              0.0001,
+              -0.0002,
+              0.707,
+              0.0002,
               0.7072
             ],
             "fov": 75
@@ -566,9 +564,9 @@
         },
         "human": {
           "pos": [
-            318.33,
-            0,
-            -2.19
+            319.37,
+            -0.04,
+            -2.2
           ],
           "yaw": 1.5707963267948966,
           "hp": 1000000,
@@ -578,9 +576,9 @@
         "bot": {
           "type": "quad",
           "pos": [
-            316.73,
-            0.36,
-            -2.19
+            317.77,
+            0.35,
+            -2.2
           ],
           "energy": 20000,
           "alive": true,
@@ -590,31 +588,30 @@
         "enemies": {
           "alive": 33,
           "kinds": [
-            "runner",
+            "artillery",
             "walker",
             "infiltrator",
+            "runner",
+            "heavy",
             "crawler",
-            "swarmer",
-            "artillery",
-            "hk",
-            "sniper",
-            "heavy"
+            "scout",
+            "sniper"
           ]
         },
         "perf": {
-          "fps": 21.547690629537225,
+          "fps": 22.43631540769428,
           "preset": "high",
           "pixelRatio": 0.8,
           "size": [
             768,
             432
           ],
-          "calls": 2045,
-          "triangles": 2268735,
+          "calls": 1936,
+          "triangles": 2284711,
           "programs": 67,
-          "geometries": 1676,
+          "geometries": 1648,
           "textures": 45,
-          "heapMB": 374
+          "heapMB": 350
         },
         "device": {
           "input": "kbm",
@@ -749,7 +746,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 6741.900000000023,
+          "t0": 11218.70000000007,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -775,14 +772,14 @@
     {
       "name": "slate",
       "ok": true,
-      "ms": 28533,
+      "ms": 68237,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.6.0",
-        "commit": "2f1e7bd",
-        "time": "2026-12-23T09:57:24.525Z",
+        "commit": "81c9eaa",
+        "time": "2026-12-23T10:15:25.891Z",
         "page": "http://localhost:4173/",
         "side": "human",
         "mode": "skirmish",
@@ -811,24 +808,24 @@
           "control": "human",
           "camera": {
             "pos": [
-              320.88,
-              1.8,
-              -2.95
+              321.93,
+              1.76,
+              -2.96
             ],
             "quat": [
               0,
               0.7072,
               0,
-              0.7071
+              0.707
             ],
             "fov": 75
           }
         },
         "human": {
           "pos": [
-            318.33,
-            0,
-            -2.19
+            319.37,
+            -0.04,
+            -2.2
           ],
           "yaw": 1.5707963267948966,
           "hp": 1000000,
@@ -838,9 +835,9 @@
         "bot": {
           "type": "quad",
           "pos": [
-            316.73,
-            0.44,
-            -2.19
+            317.77,
+            0.43,
+            -2.2
           ],
           "energy": 20000,
           "alive": true,
@@ -850,31 +847,30 @@
         "enemies": {
           "alive": 33,
           "kinds": [
-            "runner",
+            "artillery",
             "walker",
             "infiltrator",
+            "runner",
+            "heavy",
             "crawler",
-            "swarmer",
-            "artillery",
-            "hk",
-            "sniper",
-            "heavy"
+            "scout",
+            "sniper"
           ]
         },
         "perf": {
-          "fps": 17.709330319640653,
+          "fps": 18.47202378105858,
           "preset": "high",
           "pixelRatio": 0.8,
           "size": [
             768,
             432
           ],
-          "calls": 2024,
-          "triangles": 2268739,
+          "calls": 1942,
+          "triangles": 2284557,
           "programs": 67,
-          "geometries": 1676,
+          "geometries": 1649,
           "textures": 45,
-          "heapMB": 382
+          "heapMB": 361
         },
         "device": {
           "input": "kbm",
@@ -1009,7 +1005,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 6741.900000000023,
+          "t0": 11218.70000000007,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -1035,14 +1031,14 @@
     {
       "name": "night",
       "ok": true,
-      "ms": 12311,
+      "ms": 25779,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.6.0",
-        "commit": "2f1e7bd",
-        "time": "2026-12-23T09:58:46.210Z",
+        "commit": "81c9eaa",
+        "time": "2026-12-23T10:18:18.180Z",
         "page": "http://localhost:4173/",
         "side": "human",
         "mode": "skirmish",
@@ -1071,9 +1067,9 @@
           "control": "human",
           "camera": {
             "pos": [
-              320.88,
+              320.83,
               1.8,
-              -2.95
+              1.56
             ],
             "quat": [
               0.0002,
@@ -1086,9 +1082,9 @@
         },
         "human": {
           "pos": [
-            318.33,
+            318.28,
             0,
-            -2.19
+            2.33
           ],
           "yaw": 1.5707963267948966,
           "hp": 1000000,
@@ -1097,33 +1093,32 @@
         },
         "bot": null,
         "enemies": {
-          "alive": 34,
+          "alive": 36,
           "kinds": [
+            "hk",
             "runner",
             "walker",
+            "heavy",
+            "sniper",
             "infiltrator",
             "crawler",
-            "swarmer",
-            "artillery",
-            "hk",
-            "sniper",
-            "heavy"
+            "scout"
           ]
         },
         "perf": {
-          "fps": 33.17431649427605,
+          "fps": 33.36785550628245,
           "preset": "high",
           "pixelRatio": 0.8,
           "size": [
             768,
             432
           ],
-          "calls": 943,
-          "triangles": 1109847,
+          "calls": 864,
+          "triangles": 1126279,
           "programs": 67,
-          "geometries": 1528,
+          "geometries": 1506,
           "textures": 44,
-          "heapMB": 378
+          "heapMB": 392
         },
         "device": {
           "input": "kbm",
@@ -1258,7 +1253,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 4740.700000000012,
+          "t0": 7822.79999999993,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -1284,14 +1279,14 @@
     {
       "name": "phone-foot",
       "ok": true,
-      "ms": 3729,
+      "ms": 5658,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.6.0",
-        "commit": "2f1e7bd",
-        "time": "2026-12-23T09:59:21.214Z",
+        "commit": "81c9eaa",
+        "time": "2026-12-23T10:19:22.289Z",
         "page": "http://localhost:4173/",
         "side": "human",
         "mode": "skirmish",
@@ -1320,14 +1315,14 @@
           "control": "human",
           "camera": {
             "pos": [
-              319.57,
-              2.7,
-              1.44
+              320.88,
+              1.8,
+              -2.95
             ],
             "quat": [
-              0.0001,
+              0.0002,
               0.7072,
-              -0.0001,
+              -0.0002,
               0.707
             ],
             "fov": 75
@@ -1335,9 +1330,9 @@
         },
         "human": {
           "pos": [
-            317.01,
-            0.9,
-            2.21
+            318.33,
+            0,
+            -2.18
           ],
           "yaw": 1.5707963267948966,
           "hp": 1000000,
@@ -1346,30 +1341,33 @@
         },
         "bot": null,
         "enemies": {
-          "alive": 36,
+          "alive": 33,
           "kinds": [
-            "crawler",
-            "walker",
-            "hk",
-            "runner",
+            "sniper",
+            "swarmer",
             "heavy",
-            "diver"
+            "walker",
+            "crawler",
+            "hk",
+            "scout",
+            "runner",
+            "artillery"
           ]
         },
         "perf": {
-          "fps": 31.17611318579028,
+          "fps": 33.1948724861671,
           "preset": "low",
           "pixelRatio": 0.75,
           "size": [
             647,
             270
           ],
-          "calls": 473,
-          "triangles": 802973,
+          "calls": 534,
+          "triangles": 784231,
           "programs": 67,
-          "geometries": 1165,
+          "geometries": 1171,
           "textures": 40,
-          "heapMB": 324
+          "heapMB": 356
         },
         "device": {
           "input": "kbm",
@@ -1504,7 +1502,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 6078.20000000007,
+          "t0": 10340.09999999986,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -1530,14 +1528,14 @@
     {
       "name": "phone-flight",
       "ok": true,
-      "ms": 8164,
+      "ms": 11320,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.6.0",
-        "commit": "2f1e7bd",
-        "time": "2026-12-23T09:59:28.962Z",
+        "commit": "81c9eaa",
+        "time": "2026-12-23T10:19:33.201Z",
         "page": "http://localhost:4173/",
         "side": "human",
         "mode": "skirmish",
@@ -1566,9 +1564,9 @@
           "control": "drone",
           "camera": {
             "pos": [
-              314.86,
-              0.31,
-              2.21
+              316.18,
+              0.29,
+              -2.18
             ],
             "quat": [
               0.147,
@@ -1581,9 +1579,9 @@
         },
         "human": {
           "pos": [
-            317.01,
-            0.9,
-            2.21
+            318.33,
+            0,
+            -2.18
           ],
           "yaw": 1.5707963267948966,
           "hp": 1000000,
@@ -1593,9 +1591,9 @@
         "bot": {
           "type": "quad",
           "pos": [
-            315.41,
-            0.27,
-            2.21
+            316.73,
+            0.26,
+            -2.18
           ],
           "energy": 20000,
           "alive": true,
@@ -1603,30 +1601,33 @@
           "sentry": true
         },
         "enemies": {
-          "alive": 36,
+          "alive": 33,
           "kinds": [
-            "crawler",
-            "walker",
-            "hk",
-            "runner",
+            "sniper",
+            "swarmer",
             "heavy",
-            "diver"
+            "walker",
+            "crawler",
+            "hk",
+            "scout",
+            "runner",
+            "artillery"
           ]
         },
         "perf": {
-          "fps": 22.523456673001657,
+          "fps": 25.801103852661296,
           "preset": "low",
           "pixelRatio": 0.75,
           "size": [
             647,
             270
           ],
-          "calls": 462,
-          "triangles": 807790,
+          "calls": 558,
+          "triangles": 791180,
           "programs": 67,
-          "geometries": 1281,
+          "geometries": 1288,
           "textures": 40,
-          "heapMB": 340
+          "heapMB": 345
         },
         "device": {
           "input": "kbm",
@@ -1761,7 +1762,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 6078.20000000007,
+          "t0": 10340.09999999986,
           "money0": 0,
           "spent": 0,
           "s0": {
