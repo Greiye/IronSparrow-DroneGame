@@ -76,7 +76,7 @@ function parseFittings(f, place, y0, a) {
   // Parts that follow the power: on / off are colours, null hides the part in that state.
   for (const row of (Array.isArray(f?.live) ? f.live : []).slice(0, MAX_FITTINGS)) {
     if (!Array.isArray(row) || !at.has(row[0]) || !Number.isInteger(row[1])) continue;
-    live.push({ part: at.get(row[0]), id: row[1], what: row[2] === 1 ? 'closed' : 'powered', on: hex(row[3]), off: hex(row[4]) });
+    live.push({ part: at.get(row[0]), id: row[1], what: ['powered', 'closed', 'panel'][row[2]] || 'powered', on: hex(row[3]), off: hex(row[4]) });
   }
   return { parts, solids, live };
 }

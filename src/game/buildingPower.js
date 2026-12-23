@@ -1,5 +1,5 @@
 /* Working power in imported buildings: switches, buttons, breakers and generators you can use, lamps that
-   light the room, and devices that can be shot out. The BuildingModule bakes the circuits into the file
+   light the room, shutter doors that open with the power, and devices that can be shot out. The BuildingModule bakes the circuits into the file
    (prefab.power) and PowerRuntime reads them, so nothing is simulated here: a building costs nothing per
    frame, and a flipped switch costs one pass over its devices.
 
@@ -9,8 +9,9 @@ import * as THREE from 'three';
 import { PowerRuntime } from '../world/grid/powerRuntime.js';
 
 const REACH = 2.1, LOOK = Math.cos(THREE.MathUtils.degToRad(24));
-const VERBS = { switch: ['Flip the switch off', 'Flip the switch on'], button: ['Press the button', 'Press the button'], breaker: ['Open the breaker', 'Close the breaker'], source: ['Stop the generator', 'Start the generator'] }; // [while on, while off]
-const HP = { source: 140, battery: 110, solar: 60, mains: 90, breaker: 50, load: 12, switch: 12, button: 12, junction: 12 };
+const VERBS = { switch: ['Flip the switch off', 'Flip the switch on'], button: ['Press the button', 'Press the button'], breaker: ['Open the breaker', 'Close the breaker'], source: ['Stop the generator', 'Start the generator'], door: ['Shutter shut: it opens when it has power', ''] }; // [while on, while off]
+const HP = { source: 140, battery: 110, solar: 60, mains: 90, breaker: 50, load: 12, switch: 12, button: 12, junction: 12, door: 220 };
+const ROLL = 1.1; // seconds for a shutter to travel its height
 const PAD = 0.08; // how close to a device a shot has to pass, metres
 
 /** Does the segment a -> b (building frame) touch the device's box? */
@@ -42,14 +43,15 @@ export class BuildingPower {
     for (const b of world.buildings || []) if (b.power) this.sites.push(this.wire(b));
   }
   wire(b) {
-    const run = new PowerRuntime(b.power), site = { b, run, lamps: new Map(), hp: new Map(), at: new Map() };
+    const run = new PowerRuntime(b.power), site = { b, run, lamps: new Map(), hp: new Map(), at: new Map(), doors: [], moving: false };
     for (const d of run.devices.values()) {
-      const m = middle(d); site.at.set(d.id, b.toWorld(m.x, m.z, m.y)); site.hp.set(d.id, HP[d.kind] ?? 40);
+      const m = middle(d); site.at.set(d.id, b.toWorld(m.x, m.z, m.y)); site.hp.set(d.id, HP[d.door ? 'door' : d.kind] ?? 40);
       if (!d.light) continue;
       const row = b.live?.ranges.find((r) => r.row.id === d.id && r.row.what === 'powered')?.row, bright = Math.sqrt(Math.max(20, d.watts) / 40);
       const lamp = { pos: site.at.get(d.id).clone(), color: new THREE.Color(row?.on || '#ffe7b0'), full: 5 * bright, reach: 8 * Math.sqrt(bright), power: 0, on: false };
       site.lamps.set(d.id, lamp); this.world.lamps.push(lamp);
     }
+    for (const door of b.doors || []) { const open = run.powered(door.id) ? 1 : 0; site.doors.push({ door, open, want: open }); door.set(open); }
     run.on(() => { site.dirty = true; });
     this.show(site);
     return site;
@@ -59,6 +61,23 @@ export class BuildingPower {
     this.world.showLive(b, (id, what) => !b.wrecked && (what === 'closed' ? run.closed(id) : run.powered(id)));
     for (const [id, l] of site.lamps) { l.on = !b.wrecked && run.powered(id); l.power = l.full * run.level(id); }
     this.world.relight();
+    // A shutter is up while it has power and down while it has not; one that was blown apart stays open.
+    for (const s of site.doors) {
+      const want = run.powered(s.door.id) || run.dead.has(s.door.id) ? 1 : 0;
+      if (want !== s.want) { s.want = want; site.moving = true; if (!b.wrecked) this.fx.door?.(site.at.get(s.door.id), !!want); }
+    }
+  }
+  /** Roll the shutters. One that is coming down goes back up while someone stands under it. */
+  roll(site, dt) {
+    site.moving = false;
+    if (site.b.wrecked) return;
+    for (const s of site.doors) {
+      if (s.open === s.want) continue;
+      const up = s.want || !s.door.clear();
+      s.open = Math.max(0, Math.min(1, s.open + (up ? dt : -dt) / ROLL));
+      s.door.set(s.open);
+      if (s.open !== s.want) site.moving = true;
+    }
   }
   site(i) { return this.sites.find((s) => s.b.i === i); }
 
@@ -69,17 +88,18 @@ export class BuildingPower {
       const b = site.b;
       if (b.wrecked || eye.x < b.ax - REACH || eye.x > b.bx + REACH || eye.z < b.az - REACH || eye.z > b.bz + REACH) continue;
       for (const d of site.run.devices.values()) {
-        if (!VERBS[d.kind] || site.run.dead.has(d.id)) continue;
+        const kind = d.door ? 'door' : d.kind;
+        if (!VERBS[kind] || site.run.dead.has(d.id) || (d.door && site.run.powered(d.id))) continue;
         const to = site.at.get(d.id).clone().sub(eye), far = to.length();
         if (far > REACH + (d.kind === 'source' ? d.size[0] / 2 : 0)) continue;
         const look = to.dot(dir) / (far || 1);
-        if (look > most) { most = look; best = { site, id: d.id, kind: d.kind, slack: d.mount === 'floor' ? Math.max(...d.size) : 0.05, on: site.run.closed(d.id), verb: VERBS[d.kind][site.run.closed(d.id) ? 0 : 1] }; }
+        if (look > most) { most = look; best = { site, id: d.id, kind, slack: d.mount === 'floor' ? Math.max(...d.size) : 0.05, on: site.run.closed(d.id), verb: VERBS[kind][site.run.closed(d.id) ? 0 : 1] }; }
       }
     }
     return best && this.seen(eye, best.site.at.get(best.id), best.slack) ? best : null;
   }
   use(t) {
-    if (!t.site.run.use(t.id)) return false;
+    if (t.kind === 'door' || !t.site.run.use(t.id)) return false;
     this.show(t.site); this.tell(t.site, t.id);
     return true;
   }
@@ -114,7 +134,7 @@ export class BuildingPower {
       if (q.wrecked || Math.max(a.x, b.x) < q.ax - 1 || Math.min(a.x, b.x) > q.bx + 1 || Math.max(a.z, b.z) < q.az - 1 || Math.min(a.z, b.z) > q.bz + 1) continue;
       const inside = (p) => { const dx = p.x - q.cx, dz = p.z - q.cz; return { x: q.c * dx - q.s * dz, y: p.y - q.y0, z: q.s * dx + q.c * dz }; };
       const from = inside(a), to = inside(b);
-      for (const d of site.run.devices.values()) if (!site.run.dead.has(d.id) && segmentHits(d, from, to) && this.hurt(site, d.id, dmg)) this.tell(site, d.id);
+      for (const d of site.run.devices.values()) if (!site.run.dead.has(d.id) && !(d.door && site.run.powered(d.id)) && segmentHits(d, from, to) && this.hurt(site, d.id, dmg)) this.tell(site, d.id);
     }
   }
   /** An explosion. Every peer runs the same blast, so nothing is sent. */
@@ -128,7 +148,7 @@ export class BuildingPower {
   /** The building came down. */
   wreck(i) { const s = this.site(i); if (s) this.show(s); }
 
-  update(dt) { for (const s of this.sites) { if (s.run.held.size) s.run.update(dt); if (s.dirty) this.show(s); } }
+  update(dt) { for (const s of this.sites) { if (s.run.held.size) s.run.update(dt); if (s.dirty) this.show(s); if (s.moving) this.roll(s, dt); } }
   snapshots() { return this.sites.map((s) => [s.b.i, s.run.snapshot()]); }
   restore(list) { for (const [i, snap] of list || []) { const s = this.site(i); if (s) { s.run.restore(snap); this.show(s); } } }
 }

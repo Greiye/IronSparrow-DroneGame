@@ -1654,7 +1654,7 @@ function interactions(dt, hin) {
   }
   const wired = h.weapon === 'hack' ? null : game.power?.near(h.eye, h.aimDir);
   if (wired) {
-    prompt = `${key} ${wired.verb}`;
+    prompt = wired.kind === 'door' ? wired.verb : `${key} ${wired.verb}`;
     if (tap && game.power.use(wired)) {
       sfx.ui();
       if (wired.kind === 'breaker' && !wired.on && !wired.site.run.closed(wired.id)) hud.toast('The breaker trips again: too much load behind it', 1800);
@@ -2114,7 +2114,7 @@ async function buildZone(cfg) {
   game.power = game.world.buildings?.some((b) => b.power) ? new BuildingPower(game.world, {
     send: (m) => game.net?.send(m),
     seen: (from, to, slack) => { const d = to.clone().sub(from), len = d.length(), hit = raycast(from, d.divideScalar(len), len, { groups: pgroups(0xffff, GROUP.STATIC) }); return !hit || hit.distance > len - slack; },
-    fx: { spark: (p) => { game.combat?.sparks(p.clone(), new THREE.Vector3(0, 1, 0), 10); sfx.short(); }, out: (site, d) => { if (d.kind === 'source' && game.human && game.human.pos.distanceTo(site.at.get(d.id)) < 60) hud.toast('The generator is dead', 1600); } },
+    fx: { door: (p) => { if (game.human && game.human.pos.distanceTo(p) < 25) sfx.servo(1.5); }, spark: (p) => { game.combat?.sparks(p.clone(), new THREE.Vector3(0, 1, 0), 10); sfx.short(); }, out: (site, d) => { if (d.kind === 'source' && game.human && game.human.pos.distanceTo(site.at.get(d.id)) < 60) hud.toast('The generator is dead', 1600); } },
   }) : null;
   game.hangar ||= new Hangar(game, game.design);
   game.deck ||= new HackDeck(game);

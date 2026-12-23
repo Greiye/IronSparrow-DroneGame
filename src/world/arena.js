@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { SHADOW_ONLY_LAYER } from '../game/camRig.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
-import { R, phys, GROUPS, own, disown, raycast } from '../core/physics.js';
+import { R, phys, GROUP, GROUPS, groups as pgroups, own, disown, raycast } from '../core/physics.js';
 import { pixelTextures, projUV, facadeAtlas } from './pixeltex.js';
 import { generateCity } from './citygen.js';
 import { generateGridWard } from './grid/gridgen.js';
@@ -2132,9 +2132,12 @@ export function createArena(ctx, opts = {}) {
   // shapes. showLive() picks which shapes each draws, so a switch rewrites a few index entries and nothing else.
   for (const b of buildings) {
     if (!b.live) continue;
-    const { rows, geos } = b.live, order = [...rows.keys()].sort((x, y) => rows[x].part - rows[y].part); // the order prefabFittings pushed them in
-    const ranges = [], list = geos.map((g) => (g.index ? g.toNonIndexed() : g));
-    let n = 0; list.forEach((g, k) => { ranges.push({ row: rows[order[k]], from: n, to: n += g.attributes.position.count }); });
+    const all = b.live.rows, order = [...all.keys()].sort((x, y) => all[x].part - all[y].part); // the order prefabFittings pushed them in
+    const pairs = b.live.geos.map((g, k) => ({ row: all[order[k]], g: g.index ? g.toNonIndexed() : g }));
+    shutterDoors(b, pairs.filter((p) => p.row.what === 'panel'));
+    const still = pairs.filter((p) => p.row.what !== 'panel'), geos = still.map((p) => p.g), ranges = [], list = geos;
+    if (!list.length) { b.live = null; continue; }
+    let n = 0; still.forEach(({ row, g }) => { ranges.push({ row, from: n, to: n += g.attributes.position.count }); });
     const unlit = mergeGeometries(list), lit = new THREE.BufferGeometry(), on = new Float32Array(n * 3), c = new THREE.Color();
     for (const { row, from, to } of ranges) { c.set(row.on || '#000000'); for (let v = from; v < to; v++) c.toArray(on, v * 3); }
     for (const [k, a] of Object.entries(unlit.attributes)) lit.setAttribute(k, k === 'color' ? new THREE.BufferAttribute(on, 3) : a);
@@ -2147,7 +2150,44 @@ export function createArena(ctx, opts = {}) {
       return m;
     });
     b.live = { ranges, meshes };
-    for (const g of geos) g.dispose();
+    for (const g of list) g.dispose();
+  }
+  // Shutter doors: the panel is a mesh hung from its header, so rolling it up is a scale, and its collider
+  // follows the bottom edge. set(open 0..1) moves both; clear() says whether anyone stands in the doorway.
+  function shutterDoors(b, panels) {
+    b.doors = [];
+    for (const d of b.power.devices) {
+      const list = panels.filter((p) => p.row.id === d.id).map((p) => p.g);
+      if (!d.door || !list.length) continue;
+      const geo = mergeGeometries(list); for (const g of list) g.dispose();
+      geo.computeBoundingBox();
+      const [w, , dp] = d.size, top = geo.boundingBox.max.y, foot = geo.boundingBox.min.y, H = top - foot, at = b.toWorld(d.pos.x, d.pos.z, 0);
+      geo.translate(-at.x, -top, -at.z); setBy(geo, b.y0 - top); // the rise and collapse shaders work from the building's foot
+      geo.computeBoundingSphere();
+      const mesh = new THREE.Mesh(geo, flatMat);
+      mesh.position.set(at.x, top, at.z); mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = depthMat;
+      mesh.userData = { cullC: new THREE.Vector3(at.x, top, at.z), cullR: geo.boundingSphere.radius };
+      cullMeshes.push(mesh); root.add(mesh);
+      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), b.yaw + d.yaw);
+      const col = addStatic(R.ColliderDesc.cuboid(w / 2, H / 2, 0.05).setTranslation(at.x, foot + H / 2, at.z).setRotation(q), 'building');
+      b.parts.cols.push(col); // goes with the building when it collapses
+      const zone = new R.Cuboid(w / 2 - 0.02, H / 2 - 0.05, Math.min(dp / 2, 0.2)), mid = { x: at.x, y: foot + H / 2, z: at.z };
+      b.doors.push({
+        id: d.id,
+        set(open) {
+          mesh.scale.y = Math.max(0.06, 1 - open);
+          if (b.wrecked) return; // the collapse took the collider
+          const h = H * (1 - open);
+          col.setEnabled(h > 0.1);
+          if (h > 0.1) { col.setHalfExtents({ x: w / 2, y: h / 2, z: 0.05 }); col.setTranslation({ x: at.x, y: top - h / 2, z: at.z }); }
+        },
+        clear() {
+          let free = true;
+          world.intersectionsWithShape(mid, q, zone, (c) => { free = c.isSensor(); return free; }, undefined, pgroups(0xffff, 0xffff & ~(GROUP.STATIC | GROUP.DEBRIS | GROUP.PROJ | GROUP.FENCE)));
+          return free;
+        },
+      });
+    }
   }
   // state(id, what) -> true / false, what = 'powered' | 'closed'.
   function showLive(b, state) {

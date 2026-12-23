@@ -83,3 +83,37 @@ test('segmentHits: a box test in the device frame', () => {
   assert.ok(!segmentHits(d, { x: 5, y: 0.5, z: 0 }, { x: 0.7, y: 0.5, z: 0 }), 'stopped short');
   assert.ok(!segmentHits(d, { x: 5, y: 1.2, z: 0 }, { x: -5, y: 1.2, z: 0 }), 'over the top');
 });
+
+const HUT = JSON.parse(readFileSync(new URL('../fixtures/gate-hut.building.json', import.meta.url))), SHUTTER = 30, HUT_GEN = 31, HUT_SWITCH = 32;
+function hut() {
+  const P = parseBuildingFile(HUT), door = { id: SHUTTER, at: null, free: true, set(k) { this.at = k; }, clear() { return this.free; } };
+  const b = { i: 1, power: P.power, live: null, doors: [door], cx: 0, cz: 0, c: 1, s: 0, y0: 0, ax: -4, bx: 4, az: -4, bz: 4, wrecked: false, toWorld: (x, z, y = 0) => new THREE.Vector3(x, y, z) };
+  const power = new BuildingPower({ buildings: [b], lamps: [], relight() {}, showLive() {} });
+  return { P, b, door, power, site: power.sites[0], run: (s) => { for (let t = 0; t < s; t += 0.05) power.update(0.05); } };
+}
+
+test('a shutter comes with its panel, up while it has power', () => {
+  const { P, door } = hut();
+  assert.equal(P.fittings.live.filter((l) => l.what === 'panel' && l.id === SHUTTER).length, 9, 'nine slats');
+  assert.equal(P.power.devices.find((d) => d.id === SHUTTER).door, true);
+  assert.equal(door.at, 1);
+});
+
+test('a shutter rolls down when the power goes and up when it returns, but never onto someone', () => {
+  const { door, power, site, run } = hut(), flip = () => power.use({ site, id: HUT_SWITCH });
+  flip(); run(0.5); assert.ok(door.at > 0.3 && door.at < 0.8, `part way: ${door.at}`);
+  run(1); assert.equal(door.at, 0); assert.equal(site.moving, false, 'at rest it costs nothing');
+  flip(); run(1.5); assert.equal(door.at, 1);
+  door.free = false; flip(); run(3); assert.ok(door.at > 0.9, 'held up by whoever stands there');
+  door.free = true; run(1.5); assert.equal(door.at, 0);
+});
+
+test('a shut shutter can be shot through and then stays open; an open one is not in the way of shots', () => {
+  const { door, power, site, run } = hut(), at = site.at.get(SHUTTER), from = at.clone().add(new THREE.Vector3(0, 0, -5)), far = at.clone().add(new THREE.Vector3(0, 0, 3));
+  for (let i = 0; i < 20; i++) power.shot(from, far, 100);
+  assert.equal(site.run.dead.has(SHUTTER), false);
+  power.kill(site, HUT_GEN); run(1.5); assert.equal(door.at, 0, 'a dead generator shuts it');
+  assert.equal(power.near(at.clone().add(new THREE.Vector3(0, 0.3, -1.5)), new THREE.Vector3(0, -0.2, 1).normalize()).kind, 'door');
+  for (let i = 0; i < 3; i++) power.shot(from, at, 100);
+  run(1.5); assert.equal(site.run.dead.has(SHUTTER), true); assert.equal(door.at, 1);
+});
