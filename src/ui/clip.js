@@ -46,6 +46,8 @@ export class Clips {
   constructor() { this.state = 'off'; this.fails = 0; this.stats = { frames: 0, skipped: 0, ms: 0 }; }
 
   get on() { return this.state !== 'off'; }
+  /** Seconds a save would give now. */
+  get seconds() { return this.rec ? this.rec.seconds() : this.ring?.seconds || 0; }
 
   /** End of every rendered frame while the option is on. `footer()` gives { left, right }; `ward` changing redraws it. */
   frame(gl, now, { seconds = 15, long = 1280, hud = null, ward = null, footer }) {
@@ -207,6 +209,7 @@ function recorders(cv, seconds) {
   const end = (s) => new Promise((res) => { if (s.r.state === 'inactive') { res(); return; } s.r.onstop = res; s.r.stop(); });
   let list = [make()], last = null;
   return {
+    seconds: () => list[0].ms / 1000,
     tick(now) {
       const dt = last == null ? 0 : Math.min(3000, now - last); last = now;
       for (const s of list) { if (s.r.state === 'paused') s.r.resume(); s.ms += dt; }
