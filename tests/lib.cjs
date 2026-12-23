@@ -13,8 +13,8 @@ const HINTS_SEEN = ['start', 'drone', 'signal', 'seen', 'slate', 'trace', 'junct
 class AssertionError extends Error {}
 function check(cond, msg, data) { if (!cond) throw new AssertionError(`${msg}${data !== undefined ? ` — got ${JSON.stringify(data)}` : ''}`); }
 
-async function openPage(url, { mobile = false, storage = {}, browser, init, query = '' } = {}) {
-  const ctx = await browser.newContext(mobile ? { ...devices['Pixel 7 landscape'] } : { viewport: { width: 960, height: 540 } });
+async function openPage(url, { mobile = false, storage = {}, browser, init, query = '', viewport = { width: 960, height: 540 } } = {}) {
+  const ctx = await browser.newContext(mobile ? { ...devices['Pixel 7 landscape'] } : { viewport });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -65,6 +65,17 @@ async function shot(page, name, { hud = false, embed = false, dir = process.env.
   return { file, bundle: r.bundle };
 }
 
+// The rolling clip so far (option "Rolling clip" on), written next to the shots. Returns its facts.
+async function clip(page, name, { dir = process.env.SHOTS || 'test-shots' } = {}) {
+  const r = await page.evaluate(() => window.__clip());
+  check(r?.dataUrl, `t.clip(${name}): the game gave no clip`, r);
+  const fs = require('node:fs'), path = require('node:path');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${name.replace(/[^\w.-]+/g, '-')}.${r.ext}`);
+  fs.writeFileSync(file, Buffer.from(r.dataUrl.split(',')[1], 'base64'));
+  return { ...r, dataUrl: undefined, file };
+}
+
 function noErrors(errors, where = '') { check(errors.length === 0, `page errors${where ? ` (${where})` : ''}`, errors.slice(0, 5)); }
 
-module.exports = { chromium, devices, GL_ARGS, check, openPage, startGame, noErrors, shot, AssertionError };
+module.exports = { chromium, devices, GL_ARGS, check, openPage, startGame, noErrors, shot, clip, AssertionError };

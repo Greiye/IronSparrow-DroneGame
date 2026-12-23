@@ -46,7 +46,8 @@ import { Session } from './net/session.js';
 import { Ambient } from './world/ambient.js';
 import { soldierMaterial, SOLDIER_MODELS } from './game/models.js';
 import { snapshot as photoSnapshot, encode as photoEncode, save as photoSave } from './ui/photo.js';
-import { scrub, vec, photoName } from './core/bundle.js';
+import { scrub, vec, photoName, footerText } from './core/bundle.js';
+import { Clips } from './ui/clip.js';
 import { readTextChunks, BUNDLE_KEY } from './core/pngText.js';
 import { reproOf, reproLink, decodeRepro } from './core/repro.js';
 import { physicsBudget, SETTLE_STEPS } from './core/physicsBudget.js';
@@ -1341,6 +1342,7 @@ function frame(now) {
     renderDroneCam(dt);
     renderHackCam(dt);
     renderSlateFeed(dt);
+    if (settings.clips === true || clips.on) clipFrame(now);
     if (game.photoReq) flushPhoto(); // after every pass of this frame, while the drawing buffer is intact
   } catch (e) { loopError('render', e); }
 }
@@ -2331,11 +2333,42 @@ function flushPhoto() {
   }
   const flash = $('#photo-flash'); flash.hidden = false; flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
   setTimeout(() => { flash.hidden = true; }, 400);
-  photoEncode(shot, bundle)
-    .then((blob) => photoSave(blob, photoName(bundle), { share: document.body.classList.contains('phone') }))
-    .then((how) => { if (how !== 'cancelled') hud.toast(how === 'shared' ? 'Photo shared' : 'Photo saved · the ward\'s details are inside the file', 2200); req.resolve({ bundle, how }); })
+  // The photo never waits for the clip on a computer: it saves first and the clip follows under the same
+  // name. A phone's share sheet takes both at once, so there it waits, but not longer than 4 s.
+  const phone = document.body.classList.contains('phone'), name = photoName(bundle);
+  const clipJob = clips.on ? clips.save(bundle).catch((err) => { console.warn('clip', err); return null; }) : null;
+  const file = (clip) => ({ blob: clip.blob, name: name.replace(/png$/, clip.ext) }), secs = (clip) => `${Math.round(clip.seconds)} s clip`;
+  const both = phone && clipJob ? Promise.race([clipJob, new Promise((r) => { setTimeout(r, 4000, null); })]) : null;
+  Promise.all([photoEncode(shot, bundle), both])
+    .then(async ([blob, clip]) => {
+      const how = await photoSave(blob, name, { share: phone, also: clip ? [file(clip)] : [] }), what = clip ? `Photo and ${secs(clip)}` : 'Photo';
+      if (how !== 'cancelled') hud.toast(how === 'shared' ? `${what} shared` : `${what} saved · the ward's details are inside the file`, 2200);
+      if (!phone && (clip = await clipJob)) { const f = file(clip); await photoSave(f.blob, f.name); hud.toast(`Photo and ${secs(clip)} saved · the ward's details are inside both`, 2200); }
+      req.resolve({ bundle, how, clip: clip && { ext: clip.ext, seconds: clip.seconds } });
+    })
     .catch((err) => { console.warn('photo', err); hud.toast('Photo failed', 1600); req.resolve(null); });
 }
+/* Rolling clips (src/ui/clip.js): opt-in, never on the Low preset. Runs at the end of the frame, like the photo. */
+const clips = new Clips();
+clips.onfail = () => hud.toast('This browser can\'t record clips', 2600);
+function clipFrame(now) {
+  if (settings.clips !== true || game.perfLow) { clips.stop(); return; }
+  if (game.paused || game.traveling) { clips.hold(now); return; }
+  clips.frame(renderer.domElement, now, {
+    seconds: settings.clipLen || 15, long: perf().preset === 'medium' ? 960 : 1280, ward: game.world?.seed,
+    hud: settings.clipHud === true && !$('#hud').hidden ? document.body : null,
+    footer: () => { const b = debugBundle(); return { left: footerText(b).left, right: `v${b.version}${b.commit ? ` ${b.commit}` : ''}` }; },
+  });
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) clips.hold(); });
+// Tests (t.clip): the clip as a data URL with its facts, nothing saved to disk. peek: the facts alone.
+window.__clip = async ({ peek = false } = {}) => {
+  const c = clips.on && !peek ? await clips.save(debugBundle()) : null;
+  const facts = { state: clips.state, fails: clips.fails, stats: { ...clips.stats }, held: clips.held, step: clips.step, sound: clips.sound, size: clips.size, hw: clips.pick?.hw, bytes: clips.ring?.bytes };
+  if (!c) return { ...facts, dataUrl: null };
+  const dataUrl = await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(c.blob); });
+  return { ...facts, dataUrl, ext: c.ext, seconds: c.seconds, codec: c.codec, audio: c.audio };
+};
 // What the game was doing when the photo was taken. scrub() drops the pilot name, room code and peer ids.
 function debugBundle() {
   const h = game.human, b = game.bot, ri = renderer.info, gl = renderer.getContext();
@@ -3144,6 +3177,7 @@ function leaveGame() {
   game.runlog.end(game, 'left');
   if (game.repro) { game.camMode = settings.cam || 'fpv'; game.thirdPerson = settings.shoulderCam !== false; }
   game.running = false; game.testing = false; game.repro = null; setTimeout(syncContinue, 0);
+  clips.stop();
   teardownZone();
   game.hangar = null;
   game.net?.close(); game.net = null;
@@ -3312,6 +3346,7 @@ function syncMenu() {
   $('#opt-padnav').checked = settings.padNav !== false;
   $('#opt-hudmin').checked = settings.hudMin !== false;
   $('#opt-photohud').checked = settings.photoHud === true;
+  $('#opt-clips').checked = settings.clips === true; $('#opt-cliplen').value = String(settings.clipLen || 15); $('#opt-cliphud').checked = settings.clipHud === true;
   $('#opt-padscale').value = settings.padScale ?? 100; $('#padscale-label').textContent = `${$('#opt-padscale').value}%`;
   applyPadUI();
   $('#opt-adssens').value = settings.adsSens ?? 1.5; $('#adssens-label').textContent = `${Math.round($('#opt-adssens').value * 100)}%`;
@@ -3359,6 +3394,7 @@ function readMenu() {
   settings.blur = $('#opt-dof').checked;
   settings.crouchMode = $('#opt-crouch').value; game.crouchMode = settings.crouchMode;
   settings.padTouch = $('#opt-padtouch').value; settings.padLayout = $('#opt-padlayout').value; settings.padNav = $('#opt-padnav').checked; settings.hudMin = $('#opt-hudmin').checked; settings.photoHud = $('#opt-photohud').checked;
+  settings.clips = $('#opt-clips').checked; settings.clipLen = +$('#opt-cliplen').value || 15; settings.clipHud = $('#opt-cliphud').checked;
   settings.padScale = +$('#opt-padscale').value; $('#padscale-label').textContent = `${settings.padScale}%`;
   applyPadUI();
   settings.adsSens = +$('#opt-adssens').value; game.adsSens = settings.adsSens; $('#adssens-label').textContent = `${Math.round(settings.adsSens * 100)}%`;
@@ -3429,7 +3465,7 @@ $('#city-span').addEventListener('input', showSpan);
 $('#city-span').addEventListener('change', () => { settings.citySpan = snapSpan(+$('#city-span').value); saveSettings(); });
 $('#veg').addEventListener('input', () => { $('#veg-label').textContent = `${$('#veg').value}%`; });
 $('#opt-fogd').addEventListener('input', () => { $('#fogd-label').textContent = `${$('#opt-fogd').value}%`; readMenu(); });
-['#city-size', '#city-layout', '#veg', '#opt-time', '#opt-dark', '#opt-hud', '#opt-shoulder', '#opt-flatlight', '#opt-wear', '#opt-hudskin', '#opt-fog', '#opt-mvdither', '#opt-grade', '#opt-bodycam', '#opt-telemetry', '#opt-artfx', '#opt-hints', '#opt-intro', '#opt-crouch', '#opt-adsmode', '#opt-aimstyle', '#opt-adssens', '#opt-padtouch', '#opt-padlayout', '#opt-padnav', '#opt-padscale', '#opt-hudmin', '#opt-photohud'].forEach((q) => $(q).addEventListener('change', readMenu));
+['#city-size', '#city-layout', '#veg', '#opt-time', '#opt-dark', '#opt-hud', '#opt-shoulder', '#opt-flatlight', '#opt-wear', '#opt-hudskin', '#opt-fog', '#opt-mvdither', '#opt-grade', '#opt-bodycam', '#opt-telemetry', '#opt-artfx', '#opt-hints', '#opt-intro', '#opt-crouch', '#opt-adsmode', '#opt-aimstyle', '#opt-adssens', '#opt-padtouch', '#opt-padlayout', '#opt-padnav', '#opt-padscale', '#opt-hudmin', '#opt-photohud', '#opt-clips', '#opt-cliplen', '#opt-cliphud'].forEach((q) => $(q).addEventListener('change', readMenu));
 $('#opt-padscale').addEventListener('input', readMenu);
 $('#opt-adssens').addEventListener('input', () => { $('#adssens-label').textContent = `${Math.round($('#opt-adssens').value * 100)}%`; });
 $('#btn-sb-close').addEventListener('click', () => { $('#scoreboard').hidden = true; });

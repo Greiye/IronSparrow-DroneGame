@@ -84,6 +84,40 @@ jobs:
       - name: Cold-open test
         run: node tests/run.cjs 11-cold-open
 
+  e2e-clips:
+    # Rolling clips recorded, read back and played in a real page (tests/e2e/14-clips.cjs). Its own job
+    # and informational, like the other browser tests. The clips are kept as an artifact.
+    name: Clips browser test
+    if: ${{ !inputs.skip_e2e }}
+    needs: test
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save playwright@1.66.0
+          npx playwright install --with-deps chromium
+      - name: Recorder alone, at full speed
+        run: node tests/run.cjs 14-clip-recorder
+      - name: Clips in the game
+        if: ${{ !cancelled() }}
+        run: node tests/run.cjs 14-clips
+      - name: Keep the clips
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clips
+          path: test-shots/
+          if-no-files-found: ignore
+          retention-days: 14
+
   e2e-photo:
     # Photos and repro links in a real page (tests/e2e/14-photo.cjs, 14-repro.cjs). Informational, like the smoke test.
     name: Photo and repro browser test

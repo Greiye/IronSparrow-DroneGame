@@ -28,6 +28,7 @@
     "@dimforge/rapier3d-compat": "0.21.0",
     "@greiye/character-designer": "github:Greiye/character-designer#1a6242bc8bb056e7738285bf6978b1c9e5cdb82f",
     "3d-tiles-renderer": "0.5.4",
+    "mediabunny": "1.66.8",
     "peerjs": "1.5.5",
     "three": "0.187.0",
     "yuka": "0.7.8"

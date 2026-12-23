@@ -28,6 +28,8 @@ The tests need Playwright with Chromium installed. To install it: `npm i -D play
 | `12-pad-phone` | Phone + stubbed gamepad: auto mode hides touch controls on pad input and restores them on touch; Full layout, hide menu buttons, HUD scale; Connected / Always-show modes; unplugging restores touch; phones get the minimal HUD (no boxes). `SHOT_MIN=path` saves a piloting screenshot |
 | `13-bird-orders` | Classic HUD: on foot with a Sparrow parked, the orders box names it and its orders (the default Field HUD leaves the box out); it hides while flying; O and a click toggle Sentry (armed builds). `MOBILE=1` for the phone profile, `SHOT=path` for a screenshot |
 | `14-photo` | `t.shot()` returns the game's own photo and debug bundle (ward, mission, camera, render stats; pilot name scrubbed); P, View + Menu on a stub pad (no pause, no Sparrow) and the pause-menu Photo each save `ironsparrow-w<ward>-<stamp>.png` with the bundle inside. Images go to `$SHOTS` (default `test-shots/`, git-ignored) |
+| `14-clips` | Clips are off by default and copy no frame. On: the ring gives a file that opens on a keyframe, has the scrubbed bundle, and plays with a picture; P saves it next to the photo under the same name; a pause is left out; the Low preset turns it off. |
+| `14-clip-recorder` | The recorder alone, at full speed on a plain page: the saved clip plays, has sound, and a flash and a beep made together stay within a quarter second; without WebCodecs the MediaRecorder pair gives a playable clip. |
 | `14-repro` | A photo's bundle becomes a `?repro=` link; opening it in a fresh page starts the same ward (seed, size, layout), writ (seed, type, params, time) and spot, with the Sparrow back in the air. The saved run, stash, standing and run log stay as they were, leaving returns to the menu, dropping the photo on the page does the same, and a broken link only shows a message |
 | `14-acro` | Acro on a stubbed Mode 2 gamepad: 25° camera uptilt, full right stick rolls at over 300°/s, centred sticks stop the rotation and keep the tilt |
 | `15-forgeworks` | Every forge has its four shops; each fallen shop weakens that forge's machines already in the field (hp, sight and aim, plate, shot); new machines get the same; a slain hall leaves nowhere to rearm; the Margrave is never weakened |
@@ -169,6 +171,10 @@ Still open: GPU textures grow by about 4 per ward crossing. That is small for a 
 `t.shot(page, name, { hud })` takes a photo through the game's own capture path (`window.__photo`) and writes it to `$SHOTS` (default `test-shots/`). It returns `{ file, bundle }`; the bundle is the same JSON a player's photo carries. `node tools/bundle.cjs photo.png` prints the bundle from any saved photo (`--json` for all of it).
 
 `node tools/bundle.cjs photo.png --link http://localhost:5173/` prints a `?repro=` link (`src/core/repro.js`; without an address it uses the live site). It opens the photo's ward with the same writ, standing where the photo was taken. The game does the same with a photo dropped on the title page, and **Copy link to this spot** in the pause menu makes a link without a photo. A repro is off the record: no save, stash, standing or run log. It does not restore where the machines were, how far the writ had got, wrecks, or the design of the Sparrow. Links are read as untrusted input: known fields only, clamped.
+
+## Clips in tests
+
+`t.clip(page, name)` saves the rolling clip so far (the "Rolling clip" option has to be on) through the game's own path (`window.__clip`) to `$SHOTS` and returns `{ file, seconds, codec, audio, stats }`. `stats` has the frames copied, the frames skipped because the encoder was behind, and `ms`, the average main-thread time a copied frame takes. Clips are MP4 (H.264) where the browser can encode it, as Playwright's Chromium 160 can, and WebM elsewhere; CI's have Opus sound. The clip's `comment` tag holds the same debug bundle as the photo.
 
 ## Play shots on pull requests
 

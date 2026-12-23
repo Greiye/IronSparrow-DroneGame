@@ -15,20 +15,25 @@ export function snapshot(gl, bundle, { hud = null } = {}) {
   const sx = w / gl.clientWidth, sy = h / gl.clientHeight;
   if (hud) drawHud(ctx, hud, gl.getBoundingClientRect(), sx, sy, gl);
   // Footer: a dark strip with the ward, seed, build and time, readable at any resolution.
-  const fh = Math.max(16, Math.round(h * 0.03)), f = footerText(bundle);
+  drawFooter(ctx, w, h, footerText(bundle));
+  return c;
+}
+
+/** The footer strip along the bottom, from { left, right } (also stamped on clips). */
+export function drawFooter(ctx, w, h, f) {
+  const fh = Math.max(16, Math.round(h * 0.03));
   ctx.fillStyle = 'rgba(8,10,12,.72)'; ctx.fillRect(0, h - fh, w, fh);
   ctx.font = `${Math.round(fh * 0.62)}px ui-monospace, Menlo, Consolas, monospace`;
   ctx.textBaseline = 'middle'; ctx.fillStyle = '#d8e2d0';
   ctx.textAlign = 'left'; ctx.fillText(f.left, fh * 0.4, h - fh / 2);
   ctx.textAlign = 'right'; ctx.fillText(f.right, w - fh * 0.4, h - fh / 2);
-  return c;
 }
 
 // The DOM HUD can't be read as pixels, so redraw what is showing over the game: panel backgrounds,
 // each element's own text at its place in its colour and size, bars as outline plus fill, and HUD
 // canvases (compass, minimap) copied as they are. SVG and CSS effects are left out.
 const SKIP = new Set(['menu', 'loading', 'photo-flash', 'dead', 'mission-end']);
-function drawHud(ctx, root, box, sx, sy, gl) {
+export function drawHud(ctx, root, box, sx, sy, gl) {
   ctx.save();
   ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   const X = (v) => (v - box.left) * sx, Y = (v) => (v - box.top) * sy;
@@ -79,15 +84,19 @@ export async function encode(canvas, bundle) {
   return new Blob([png], { type: 'image/png' });
 }
 
-/** Phones: the share sheet when it takes files. Elsewhere (or if sharing is cancelled): a download. */
-export async function save(blob, name, { share = false } = {}) {
-  const file = typeof File === 'function' ? new File([blob], name, { type: 'image/png' }) : null;
-  if (share && file && navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Iron Sparrow' }); return 'shared'; } catch (e) { if (e?.name === 'AbortError') return 'cancelled'; }
+/** Phones: the share sheet when it takes files. Elsewhere (or if sharing is cancelled): a download.
+    also: more { blob, name } to hand over in the same go (the clip), since a tap allows one share sheet. */
+export async function save(blob, name, { share = false, also = [] } = {}) {
+  const all = [{ blob, name }, ...also];
+  const files = typeof File === 'function' ? all.map((f) => new File([f.blob], f.name, { type: f.blob.type })) : null;
+  if (share && files && navigator.canShare?.({ files })) {
+    try { await navigator.share({ files, title: 'Iron Sparrow' }); return 'shared'; } catch (e) { if (e?.name === 'AbortError') return 'cancelled'; }
   }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = name;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  for (const f of all) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(f.blob); a.download = f.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  }
   return 'saved';
 }

@@ -571,6 +571,14 @@
         </select>
         <label class="check"><input type="checkbox" id="opt-hudmin" checked> Minimal HUD on phones</label>
         <label class="check"><input type="checkbox" id="opt-photohud"> HUD in photos (P, or View + Menu on a pad)</label>
+        <label class="check"><input type="checkbox" id="opt-clips"> Rolling clip: a photo also saves the last seconds as video (not on Low graphics)</label>
+        <label for="opt-cliplen">Clip length</label>
+        <select id="opt-cliplen">
+          <option value="10">10 seconds</option>
+          <option value="15" selected>15 seconds</option>
+          <option value="30">30 seconds</option>
+        </select>
+        <label class="check"><input type="checkbox" id="opt-cliphud"> HUD in clips</label>
         <label class="check"><input type="checkbox" id="opt-shoulder" checked> Over-the-shoulder camera</label>
         <label class="check"><input type="checkbox" id="opt-bodycam"> Bodycam filter</label>
         <label class="check"><input type="checkbox" id="opt-wear" checked> Screen wear</label>
