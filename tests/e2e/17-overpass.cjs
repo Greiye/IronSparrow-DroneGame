@@ -25,4 +25,4 @@ module.exports = async (t) => {
   t.check(r.maxY > r.deck - 0.4, 'the walker climbs the ramp onto the overpass deck', r);
   t.noErrors(errors);
 };
-module.exports.timeout = 300;
+module.exports.timeout = 420; // the walk is in game time, slow on software GL

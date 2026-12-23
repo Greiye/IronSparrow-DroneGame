@@ -63,6 +63,9 @@ export const PROP_RULES = {
   sandbags: { sockets: ['road.end', 'road.junction', 'ramp.head', 'deck.edge'], spacing: 6, inset: 3, yaw: 'socket', clear: 1.5, footprint: [2.5, 1], cover: 'low', onRoad: true },
   hedgehog: { sockets: ['road.end'], spacing: 2.5, inset: 5, yaw: 'any', jitter: 0.4, clear: 0.8, footprint: [1.5, 1.5], onRoad: true },
   nest: { sockets: ['road.junction', 'wall.top', 'deck.edge'], spacing: 30, inset: 1.5, yaw: 'socket', clear: 2, footprint: [3, 3], cover: 'low', onRoad: true },
+  // war assets left where the fighting stopped (dead hulks; still no gun posts)
+  armour: { sockets: ['plaza.centre', 'tile.centre', 'road.side'], tiles: ['walk', 'plaza', 'lot', 'verge', 'street', 'main'], spacing: 45, yaw: 'any', jitter: 0.12, clear: 1, footprint: [4, 7], cover: 'high', onRoad: true, cap: 0.22 },
+  lorry: { sockets: ['plaza.centre', 'tile.centre', 'road.side'], tiles: ['walk', 'plaza', 'lot', 'verge', 'street', 'main'], spacing: 40, yaw: 'any', jitter: 0.12, clear: 1, footprint: [3, 5.5], cover: 'high', onRoad: true, cap: 0.26 },
   // dead ends: a rubble wall closes one end of some alleys
   rubble: { sockets: ['road.deadend'], yaw: 'socket', clear: 0.5, footprint: [4, 1.5], cover: 'high', onRoad: true, spansLane: true },
   // ruined
@@ -124,3 +127,6 @@ export const DEADEND_RECIPE = [{ prop: 'rubble', chance: 1, sockets: ['road.dead
 
 // Top decks of towers, galleries, gantries and scaffolds (deck.edge sockets): a nest, then sandbags.
 export const DECK_RECIPE = [{ prop: 'nest', chance: 0.55 }, { prop: 'sandbags', chance: 0.35 }];
+
+// War assets, anywhere in the ward, after everything else has its place (so they only fill gaps).
+export const WAR_RECIPE = [{ prop: 'armour', chance: 0.5 }, { prop: 'lorry', chance: 0.5 }];

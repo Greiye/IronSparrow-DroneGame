@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { R, phys, GROUP, groups, own, disown, v3, quat } from '../core/physics.js';
 import { rng } from '../world/arena.js';
+import { modelGeometry, modelInfo, modelMaterial } from '../world/cc0.js';
 import { sfx } from '../core/audio.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -44,15 +45,16 @@ function buildMesh(kind, color) {
   const m = (c, extra = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.4, ...extra });
   const add = (geo, mat, x, y, z, p = lean) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
   const body = m(color), dark = m('#1b1d20'), glass = m('#9fc3d6', { transparent: true, opacity: 0.35, roughness: 0.1 }), chrome = m('#c9ced6', { metalness: 0.9, roughness: 0.25 });
-  const wheels = [];
-  if (kind === 'car') {
-    add(new THREE.BoxGeometry(1.9, 0.55, 4.2), body, 0, 0.05, 0);
-    add(new THREE.BoxGeometry(1.7, 0.55, 2.0), body, 0, 0.6, 0.15);
-    add(new THREE.BoxGeometry(1.72, 0.45, 0.06), glass, 0, 0.62, -0.86).rotation.x = -0.45;
-    add(new THREE.BoxGeometry(1.72, 0.4, 0.06), glass, 0, 0.62, 1.16).rotation.x = 0.4;
-    for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.04, 0.38, 1.7), glass, sx * 0.86, 0.62, 0.15);
-    for (const sx of [-1, 1]) { add(new THREE.BoxGeometry(0.3, 0.12, 0.05), m('#fff6d0', { emissive: '#ffe9a0', emissiveIntensity: 0.6 }), sx * 0.65, 0.12, -2.11); add(new THREE.BoxGeometry(0.3, 0.1, 0.05), m('#c81e1e', { emissive: '#ff2a2a', emissiveIntensity: 0.4 }), sx * 0.7, 0.15, 2.11); }
-    add(new THREE.BoxGeometry(1.95, 0.18, 0.15), chrome, 0, -0.15, -2.12);
+  const wheels = [], HUB = -K.half[1] + 0.05; // wheel centres below the body's
+  if (kind === 'car') { // an armoured pickup (CC0, src/world/cc0.js), its paint tinted by the vehicle's colour
+    const paint = modelMaterial({ color: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.55) }), at = modelInfo('driveWheel').at;
+    add(modelGeometry('driveBody').clone(), paint, 0, HUB - at[1], 0);
+    K.wheels.forEach(([x, z]) => {
+      const w = new THREE.Group(); w.position.set(Math.sign(x) * Math.abs(at[0]), HUB, Math.sign(z) * Math.abs(at[2]));
+      const tyre = new THREE.Mesh(modelGeometry('driveWheel').clone(), paint); tyre.castShadow = true;
+      if (x > 0) tyre.rotation.y = Math.PI; // hubcaps outward
+      w.add(tyre); lean.add(w); wheels.push(w);
+    });
   } else {
     add(new THREE.BoxGeometry(0.26, 0.32, 1.1), body, 0, 0.15, 0);
     add(new THREE.BoxGeometry(0.3, 0.16, 0.5), body, 0, 0.42, -0.15);
@@ -62,16 +64,16 @@ function buildMesh(kind, color) {
     add(new THREE.BoxGeometry(0.14, 0.1, 0.05), m('#fff6d0', { emissive: '#ffe9a0', emissiveIntensity: 0.6 }), 0, 0.5, -0.78);
   }
   // Visual wheels (moto shows only one per axle).
-  K.wheels.forEach(([x, z], i) => {
-    if (kind === 'moto' && x < 0) { wheels.push(null); return; }
-    const w = new THREE.Group(); w.position.set(kind === 'moto' ? 0 : x, -K.half[1] + 0.05, z);
-    const tire = new THREE.Mesh(new THREE.CylinderGeometry(K.radius, K.radius, kind === 'moto' ? 0.12 : 0.26, 18), dark); tire.rotation.z = Math.PI / 2; tire.castShadow = true;
-    w.add(tire, new THREE.Mesh(new THREE.BoxGeometry(kind === 'moto' ? 0.13 : 0.27, K.radius * 1.1, 0.08), chrome));
+  if (kind !== 'car') K.wheels.forEach(([x, z], i) => {
+    if (x < 0) { wheels.push(null); return; }
+    const w = new THREE.Group(); w.position.set(0, -K.half[1] + 0.05, z);
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(K.radius, K.radius, 0.12, 18), dark); tire.rotation.z = Math.PI / 2; tire.castShadow = true;
+    w.add(tire, new THREE.Mesh(new THREE.BoxGeometry(0.13, K.radius * 1.1, 0.08), chrome));
     lean.add(w); wheels.push(w);
   });
   // Wreck dressing: rust patches and a smoke emitter point.
   const rust = new THREE.Mesh(new THREE.BoxGeometry(kind === 'car' ? 1.6 : 0.2, 0.02, kind === 'car' ? 1.4 : 0.6), m('#6b3a1f', { roughness: 1 }));
-  rust.position.set(0, kind === 'car' ? 0.89 : 0.51, kind === 'car' ? 0.15 : -0.15);
+  rust.position.set(0, kind === 'car' ? 0.92 : 0.51, kind === 'car' ? 0.35 : -0.15);
   lean.add(rust);
   bakeParts(lean, [rust]);
   return { group: g, lean, wheels, rust };
