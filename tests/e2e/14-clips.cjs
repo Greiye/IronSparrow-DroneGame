@@ -59,9 +59,10 @@ module.exports = async (t) => {
   page.on('download', (d) => got.push(d));
   page.on('console', (m) => { if (m.type() === 'warning') said.push(m.text().slice(0, 200)); });
   const frames = (n) => page.evaluate((k) => new Promise((r) => { const g = () => (k-- <= 0 ? r() : requestAnimationFrame(g)); g(); }), n);
+  await page.evaluate(() => { window.__keys = []; for (const k of ['keydown', 'keyup']) addEventListener(k, (e) => window.__keys.push(k + ' ' + e.code + ' ' + Math.round(performance.now())), true); });
   await page.keyboard.down('KeyP'); await frames(2); await page.keyboard.up('KeyP');
   for (let i = 0; i < 480 && got.length < 2; i++) await page.waitForTimeout(500);
-  const why = got.length < 2 && await page.evaluate(async () => ({ running: window.__game.running, paused: window.__game.paused, waiting: !!window.__game.photoReq, focus: document.activeElement?.id || document.activeElement?.tagName, clip: await window.__clip({ peek: true }) }));
+  const why = got.length < 2 && await page.evaluate(async () => ({ running: window.__game.running, paused: window.__game.paused, waiting: !!window.__game.photoReq, keys: window.__keys, now: Math.round(performance.now()), toast: document.querySelector('#toast')?.textContent, dead: window.__game.human?.alive === false, focus: document.activeElement?.id || document.activeElement?.tagName, clip: await window.__clip({ peek: true }) }));
   const names = got.map((d) => d.suggestedFilename()).sort();
   t.check(names.length === 2 && names[0].endsWith('.png') && names[1] === names[0].replace(/png$/, c.ext), 'P saves the photo and the clip', { names, why, said });
 

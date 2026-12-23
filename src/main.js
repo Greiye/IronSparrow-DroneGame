@@ -2329,7 +2329,9 @@ function flushPhoto() {
   }
   const flash = $('#photo-flash'); flash.hidden = false; flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
   setTimeout(() => { flash.hidden = true; }, 400);
-  const name = photoName(bundle), clipJob = clips.on ? clips.save(bundle).catch((err) => { console.warn('clip', err); return null; }) : null;
+  // A clip that can't be finished must not cost the photo: after 20 s the photo goes out alone.
+  const late = () => new Promise((_, no) => { setTimeout(() => no(new Error(`the clip was not ready (${clips.step})`)), 20000); });
+  const name = photoName(bundle), clipJob = clips.on ? Promise.race([clips.save(bundle), late()]).catch((err) => { console.warn('clip', err.message || err); return null; }) : null;
   Promise.all([photoEncode(shot, bundle), clipJob])
     .then(([blob, clip]) => photoSave(blob, name, { share: document.body.classList.contains('phone'), also: clip ? [{ blob: clip.blob, name: name.replace(/png$/, clip.ext) }] : [] }).then((how) => [how, clip]))
     .then(([how, clip]) => {
@@ -2355,7 +2357,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) clips
 // Tests (t.clip): the clip as a data URL with its facts, nothing saved to disk. peek: the facts alone.
 window.__clip = async ({ peek = false } = {}) => {
   const c = clips.on && !peek ? await clips.save(debugBundle()) : null;
-  const facts = { state: clips.state, fails: clips.fails, stats: { ...clips.stats }, held: clips.held, sound: clips.sound, size: clips.size, hw: clips.pick?.hw, bytes: clips.ring?.bytes };
+  const facts = { state: clips.state, fails: clips.fails, stats: { ...clips.stats }, held: clips.held, step: clips.step, sound: clips.sound, size: clips.size, hw: clips.pick?.hw, bytes: clips.ring?.bytes };
   if (!c) return { ...facts, dataUrl: null };
   const dataUrl = await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(c.blob); });
   return { ...facts, dataUrl, ext: c.ext, seconds: c.seconds, codec: c.codec, audio: c.audio };

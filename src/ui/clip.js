@@ -47,7 +47,7 @@ export class Clips {
 
   get on() { return this.state !== 'off'; }
   /** Where the sound stands, for tests: the audio context's state, the tap and the blocks kept. */
-  get sound() { return { ctx: audioTap()?.ctx.state || null, tap: !!this.tap, codec: this.audioPick?.codec || null, kept: this.ring?.audio.length || 0 }; }
+  get sound() { return { ctx: audioTap()?.ctx.state || null, tap: !!this.tap, codec: this.audioPick?.codec || null, time: audioTap()?.ctx.currentTime, enc: this.audio?.state, ...this.blocks, kept: this.ring?.audio.length || 0 }; }
   /** Seconds a save would give now. */
   get held() { return this.rec ? this.rec.seconds() : this.ring?.seconds || 0; }
 
@@ -153,9 +153,12 @@ export class Clips {
     const node = new AudioWorkletNode(tap.ctx, 'clip-tap', { channelCount: 2, channelCountMode: 'explicit' });
     tap.node.connect(node); node.connect(tap.ctx.destination);
     const when = new SoundClock(this.clock, 2048, rate);
+    this.blocks = { heard: 0, placed: 0 };
     node.port.onmessage = ({ data: { b, end } }) => {
       const timestamp = when.place(end, performance.now());
+      this.blocks.heard++;
       if (timestamp == null || enc.state !== 'configured') return;
+      this.blocks.placed++;
       const d = new AudioData({ format: 'f32-planar', sampleRate: rate, numberOfFrames: 2048, numberOfChannels: 2, timestamp, data: b });
       enc.encode(d); d.close();
     };
@@ -179,12 +182,16 @@ export class Clips {
     if (this.state !== 'on') return null;
     if (this.rec) return this.rec.take();
     const { ring, video, audio, pick, audioPick } = this;
+    this.step = 'video';
     await video.flush();
-    if (audio?.state === 'configured') await audio.flush().catch(() => {});
+    this.step = 'audio';
+    if (audio?.state === 'configured' && this.blocks.placed) await audio.flush().catch(() => {});
+    this.step = 'mux';
     if (ring.seconds < 0.5 || !this.videoMeta) return null;
     const parts = ring.take(), seconds = ring.seconds, videoMeta = this.videoMeta, audioMeta = this.audioMeta;
     const { mux } = await loadMuxer(), a = audioMeta && parts.some((p) => p.track === 'audio') ? { codec: audioPick.mux, meta: audioMeta } : null;
     const blob = await mux(parts, { ext: pick.ext, video: { codec: pick.mux, meta: videoMeta }, audio: a, comment: bundle ? JSON.stringify(bundle) : '' });
+    this.step = 'done';
     return { blob, ext: pick.ext, seconds, codec: pick.codec, audio: a ? audioPick.codec : null };
   }
 }
