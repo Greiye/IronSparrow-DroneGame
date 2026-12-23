@@ -67,6 +67,29 @@ Measured Dec 23, 2026, mean ms per step with every machine hunting the player (p
 | 40, phone | 9.3 | 6.2 |
 | 100, desktop | 7.8 | 3.3 |
 
+## Physics budget
+
+`src/core/physicsBudget.js` limits rigid-body physics to about a fifth of a frame at worst.
+
+| | Phone | Desktop |
+|---|---|---|
+| Loose wreckage pieces kept at once | 80 | 160 |
+| Most 60 Hz steps in one frame | 2 | 4 |
+
+- `createWorld()` skips Rapier 0.21's soft-body bookkeeping, which walked every collider in the ward after every step. If you upgrade Rapier, `tests/unit/physicsbudget.test.mjs` fails if that walk comes back. If the game ever uses soft bodies, the bookkeeping turns itself back on.
+- The ward's loose crates and barrels land behind the loading screen (`SETTLE_STEPS`), not in the first seconds of play.
+- Measure with `npm run build && npm run bench:physics`.
+
+Measured Dec 23, 2026, on the medium ward (seed 1337, 35,401 colliders), mean ms per 60 Hz step:
+
+| Situation | Before | After |
+|---|---|---|
+| Ward settled | 4.0 | 0.2 |
+| 80 pieces of wreckage tumbling | not measured | 0.6 |
+| 160 pieces of wreckage tumbling | not measured | 0.7 |
+
+Multiply by 4 for a rough phone estimate. None of this has been timed on a real phone.
+
 ## Soak test
 
 A long unattended run that watches memory, GPU resources and frame hitches: `tools/soak.cjs` (`npm run soak`). It runs for 30–50 minutes, so it isn't part of `npm test`. Serve a build first:

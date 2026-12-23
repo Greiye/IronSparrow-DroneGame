@@ -1,6 +1,7 @@
 /* Weapons, explosions, debris and visual effects. */
 import * as THREE from 'three';
 import { R, phys, GROUPS, own, removeBody, raycast, v3 } from '../core/physics.js';
+import { PHYSICS_BUDGET } from '../core/physicsBudget.js';
 import { sfx } from '../core/audio.js';
 import { PRY } from '../enemies/weakpoints.js';
 import { freeTree } from '../core/dispose.js';
@@ -355,7 +356,8 @@ export class Combat {
       this.game.thermal.add(m, heat);
       this.debris.push(d);
     }
-    while (this.debris.length > 160) this.removeDebris(this.debris.shift());
+    const max = (this.game.physicsBudget || PHYSICS_BUDGET.desktop).debris;
+    while (this.debris.length > max) this.removeDebris(this.debris.shift());
   }
   removeDebris(d) {
     this.game.thermal.remove(d.mesh);
