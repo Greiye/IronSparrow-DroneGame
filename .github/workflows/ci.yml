@@ -84,6 +84,37 @@ jobs:
       - name: Cold-open test
         run: node tests/run.cjs 11-cold-open
 
+  e2e-clips:
+    # Rolling clips recorded, read back and played in a real page (tests/e2e/14-clips.cjs). Its own job
+    # and informational, like the other browser tests. The clips are kept as an artifact.
+    name: Clips browser test
+    if: ${{ !inputs.skip_e2e }}
+    needs: test
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save playwright@1.66.0
+          npx playwright install --with-deps chromium
+      - name: Clips test
+        run: node tests/run.cjs 14-clips
+      - name: Keep the clips
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clips
+          path: test-shots/
+          if-no-files-found: ignore
+          retention-days: 14
+
   perf-budget:
     # Draw calls and frame time on fixed-seed wards (bench/run.mjs) against bench/perf-budget.json.
     # Fails when a scene goes over budget. For an intended change, refresh the budget: download the

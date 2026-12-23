@@ -1,0 +1,82 @@
+// Rolling clips: off by default and free then; on, the ring gives a playable file with sound and the
+// bundle inside, P saves it next to the photo, the Low preset turns it off, and a browser without
+// WebCodecs records through MediaRecorder. CI's Chromium has no H.264, so the files here are WebM.
+const fs = require('node:fs');
+
+module.exports = async (t) => {
+  const M = await import('mediabunny');
+  const read = async (file) => {
+    const inp = new M.Input({ formats: M.ALL_FORMATS, source: new M.BufferSource(fs.readFileSync(file)) });
+    const v = await inp.getPrimaryVideoTrack(), a = await inp.getPrimaryAudioTrack();
+    const first = v && await new M.EncodedPacketSink(v).getFirstPacket();
+    return { seconds: await inp.computeDuration(), w: v?.displayWidth, h: v?.displayHeight, codec: v?.codec, key: first?.type === 'key', t0: first?.timestamp, audio: a?.codec || null, comment: (await inp.getMetadataTags()).comment || '' };
+  };
+  // The page itself has to be able to play what it made, and the picture has to be the game, not black.
+  const plays = (page, file, ext) => page.evaluate(async ([b64, mime]) => {
+    const el = document.createElement('video'); el.muted = true;
+    el.src = URL.createObjectURL(await (await fetch(`data:${mime};base64,${b64}`)).blob());
+    const on = (e) => new Promise((res, rej) => { el.addEventListener(e, res, { once: true }); el.addEventListener('error', () => rej(new Error(el.error?.message || 'video error')), { once: true }); });
+    await on('loadeddata'); el.currentTime = 1; await on('seeked');
+    const c = document.createElement('canvas'); c.width = 64; c.height = 36;
+    const x = c.getContext('2d'); x.drawImage(el, 0, 0, 64, 36);
+    const px = x.getImageData(0, 0, 64, 30).data; let lo = 255, hi = 0;
+    for (let i = 0; i < px.length; i += 4) { const l = (px[i] + px[i + 1] + px[i + 2]) / 3; lo = Math.min(lo, l); hi = Math.max(hi, l); }
+    return { duration: el.duration, range: hi - lo };
+  }, [fs.readFileSync(file).toString('base64'), `video/${ext}`]);
+  const until = async (page, fn, what, ms = 180000) => { try { await page.waitForFunction(fn, null, { timeout: ms, polling: 1000 }); } catch { t.check(false, what, await page.evaluate(async () => ({ ...(await window.__clip()), dataUrl: undefined }))); } };
+
+  // Off (the default): no recorder.
+  const { page, ctx, errors } = await t.open({ storage: { 'skydrone.settings': { pilot: 'Testpilot Zed' } } });
+  await t.startGame(page);
+  const off = await page.evaluate(() => window.__clip());
+  t.check(off.state === 'off' && off.stats.frames === 0, 'clips are off by default and copy no frame', off);
+
+  // On, through the option itself.
+  await page.evaluate(() => { const c = document.querySelector('#opt-clips'); c.checked = true; document.querySelector('#opt-cliplen').value = '10'; c.dispatchEvent(new Event('change')); });
+  await page.waitForTimeout(12000);
+  await until(page, async () => (await window.__clip()).seconds > 3, 'the ring fills once the option is on');
+  const c = await t.clip(page, '14-clip');
+  t.log('clip', { ...c });
+  const f = await read(c.file);
+  t.log('file', { ...f, comment: f.comment.length });
+  t.check(f.key && f.t0 === 0 && f.seconds > 2 && f.seconds < 14, 'the file opens on a keyframe at 0 and lasts no longer than asked', { ...f, comment: 0 });
+  t.check(f.w === c.size.w && f.h === c.size.h && f.w % 2 === 0, 'the picture has the capped size', { w: f.w, h: f.h, size: c.size });
+  t.check(f.audio === 'opus', 'the game sound is in it', f.audio);
+  t.check(JSON.parse(f.comment).ward.seed != null && !f.comment.includes('Testpilot Zed'), 'the scrubbed bundle is in the clip');
+  const p = await plays(page, c.file, c.ext);
+  t.check(p.range > 12, 'the clip plays and shows a picture', p);
+
+  // P saves the photo and the clip under one name.
+  const got = [];
+  page.on('download', (d) => got.push(d));
+  const frames = (n) => page.evaluate((k) => new Promise((r) => { const g = () => (k-- <= 0 ? r() : requestAnimationFrame(g)); g(); }), n);
+  await page.keyboard.down('KeyP'); await frames(2); await page.keyboard.up('KeyP');
+  for (let i = 0; i < 60 && got.length < 2; i++) await page.waitForTimeout(500);
+  const names = got.map((d) => d.suggestedFilename()).sort();
+  t.check(names.length === 2 && names[0].endsWith('.png') && names[1] === names[0].replace(/png$/, c.ext), 'P saves the photo and the clip', names);
+
+  // A pause is left out of the clip; the Low preset turns recording off.
+  await page.keyboard.press('Escape'); await page.waitForFunction(() => window.__game.paused, null, { timeout: 30000 });
+  await frames(2);
+  const n1 = await page.evaluate(async () => (await window.__clip()).stats.frames);
+  await page.waitForTimeout(4000);
+  const n2 = await page.evaluate(async () => (await window.__clip()).stats.frames);
+  t.check(n1 === n2, 'nothing is recorded while paused', { n1, n2 });
+  await page.evaluate(() => { window.__game.perfLow = true; }); await frames(3);
+  const low = await page.evaluate(() => window.__clip());
+  t.check(low.state === 'off', 'the Low preset turns clips off', low.state);
+  t.noErrors(errors);
+  await ctx.close();
+
+  // No WebCodecs: the MediaRecorder pair.
+  const b = await t.open({ init: () => { delete window.VideoEncoder; }, storage: { 'skydrone.settings': { clips: true, clipLen: 10 } } });
+  await t.startGame(b.page);
+  await b.page.waitForTimeout(8000);
+  const m = await t.clip(b.page, '14-clip-recorder');
+  t.log('recorder', { ...m });
+  t.check(fs.statSync(m.file).size > 2000 && m.seconds > 1, 'MediaRecorder gives a clip where WebCodecs is missing', m);
+  const mp = await plays(b.page, m.file, m.ext);
+  t.check(mp.range > 12, 'and it plays', mp);
+  t.noErrors(b.errors);
+};
+module.exports.timeout = 600;

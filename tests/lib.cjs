@@ -65,6 +65,17 @@ async function shot(page, name, { hud = false, dir = process.env.SHOTS || 'test-
   return { file, bundle: r.bundle };
 }
 
+// The rolling clip so far (option "Rolling clip" on), written next to the shots. Returns its facts.
+async function clip(page, name, { dir = process.env.SHOTS || 'test-shots' } = {}) {
+  const r = await page.evaluate(() => window.__clip());
+  check(r?.dataUrl, `t.clip(${name}): the game gave no clip`, r);
+  const fs = require('node:fs'), path = require('node:path');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${name.replace(/[^\w.-]+/g, '-')}.${r.ext}`);
+  fs.writeFileSync(file, Buffer.from(r.dataUrl.split(',')[1], 'base64'));
+  return { ...r, dataUrl: undefined, file };
+}
+
 function noErrors(errors, where = '') { check(errors.length === 0, `page errors${where ? ` (${where})` : ''}`, errors.slice(0, 5)); }
 
-module.exports = { chromium, devices, GL_ARGS, check, openPage, startGame, noErrors, shot, AssertionError };
+module.exports = { chromium, devices, GL_ARGS, check, openPage, startGame, noErrors, shot, clip, AssertionError };

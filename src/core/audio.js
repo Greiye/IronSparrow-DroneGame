@@ -16,6 +16,9 @@ export function setBackgroundMute(on) {
   if (master) master.gain.setTargetAtTime(0.5 * volume * (bgMuted ? 0 : 1), ctx.currentTime, 0.05);
 }
 
+/** The game's whole mix, for clips (src/ui/clip.js); null before the first click. */
+export const audioTap = () => (ctx ? { ctx, node: uwf } : null);
+
 export function initAudio() {
   if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); return; }
   // iPhone: play through the ring / silent switch like a game, not like a ringtone (Safari 16.4+).
