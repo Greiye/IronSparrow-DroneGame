@@ -119,3 +119,15 @@ Still open: GPU textures grow by about 4 per ward crossing. That is small for a 
 ## Photos in tests
 
 `t.shot(page, name, { hud })` takes a photo through the game's own capture path (`window.__photo`) and writes it to `$SHOTS` (default `test-shots/`). It returns `{ file, bundle }`; the bundle is the same JSON a player's photo carries. `node tools/bundle.cjs photo.png` prints the bundle from any saved photo (`--json` for all of it).
+
+## Play shots on pull requests
+
+`.github/workflows/play-shots.yml` runs on PRs that touch the game. `tools/play-shots.cjs <url> <dir>` tours one fixed ward (seed 20261223, seeded `Math.random`, pinned settings) and takes an in-game photo (HUD redrawn, bundle embedded) at each moment: `foot`, `flight`, `pip`, `slate`, `night`, `phone-foot`, `phone-flight`. It runs on the live site (before) and on the PR's build (after). `tools/play-shots-report.cjs` turns the two manifests into a PR comment: a before/after table and, from each photo's bundle, draw calls, triangles, shader programs, late compiles and errors. The images go to the `play-shots` branch (`pr-<n>/<sha>/`); the comment is updated in place on each push. Fork PRs get the workflow artifact and the job summary only.
+
+Run it locally against a dev server:
+
+```
+node tools/play-shots.cjs http://localhost:5173/ play-shots
+```
+
+Frame stats now count every pass of a frame (`renderer.info.autoReset` is off and `frame()` resets it), so a photo's `perf.calls` is the whole frame, not its last pass.

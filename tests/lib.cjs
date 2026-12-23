@@ -29,7 +29,7 @@ async function openPage(url, { mobile = false, storage = {}, browser, init } = {
     localStorage.setItem('skydrone.hints', JSON.stringify(hints));
     for (const [k, v] of Object.entries(st)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
   }, [storage, HINTS_SEEN]);
-  if (init) await page.addInitScript(init); // e.g. stub browser APIs (a fake gamepad) before the game loads
+  if (init) await (Array.isArray(init) ? page.addInitScript(init[0], init[1]) : page.addInitScript(init)); // e.g. stub browser APIs (a fake gamepad) before the game loads; [fn, arg] passes an argument
   await page.goto(url);
   await page.waitForFunction(() => window.__game && document.querySelector('#loading').hidden, null, { timeout: 120000 });
   return { page, ctx, errors };

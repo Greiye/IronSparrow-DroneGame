@@ -1,0 +1,84 @@
+# Play shots: a scripted tour of one fixed ward (tools/play-shots.cjs), photographed on the live site
+# (main) and on this PR, posted on the PR as a before/after table with what each photo's debug bundle
+# measured. For human and AI review alike: the images and numbers sit next to the diff.
+# Images are pushed to the `play-shots` branch (pr-<n>/<sha>/), one folder per PR, replaced on each run.
+# PRs from forks get the artifact only (their token can't push or comment).
+name: Play shots
+
+on:
+  pull_request:
+    paths: ['src/**', 'index.html', 'public/**', 'vite.config.js', 'package.json', 'package-lock.json', 'tools/play-shots*.cjs', 'tests/lib.cjs', '.github/workflows/play-shots.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write       # push the images to the play-shots branch
+  pull-requests: write  # post / update the comment
+
+concurrency:
+  group: play-shots-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shots:
+    name: Play shots
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save playwright@1.66.0
+          npx playwright install --with-deps chromium
+      - name: Build and serve this branch
+        run: |
+          npm run build
+          npx vite preview --port 4173 --strictPort > preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:4173/ > /dev/null && break; sleep 1; done
+      - name: Before (live site)
+        continue-on-error: true
+        run: node tools/play-shots.cjs https://greiye.github.io/IronSparrow-DroneGame/ shots/before
+      - name: After (this branch)
+        run: node tools/play-shots.cjs http://localhost:4173/ shots/after
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: play-shots
+          path: shots/
+          if-no-files-found: warn
+      - name: Publish the images and comment on the PR
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -e
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          dir="pr-$PR/${SHA:0:7}"
+          if git ls-remote --exit-code --heads origin play-shots > /dev/null; then
+            git fetch -q --depth 1 origin play-shots
+            git worktree add -q ps FETCH_HEAD && cd ps && git checkout -q -B play-shots
+          else
+            git worktree add -q --detach ps && cd ps && git checkout -q --orphan play-shots && { git rm -rfq . || true; }
+            echo 'Images for the play-shots PR comments (.github/workflows/play-shots.yml). Safe to delete.' > README.md
+          fi
+          rm -rf "pr-$PR" && mkdir -p "$dir"
+          for side in before after; do [ -d "../shots/$side" ] && cp -r "../shots/$side" "$dir/"; done
+          git add -A && { git commit -qm "Play shots for PR #$PR at ${SHA:0:7}" || true; } && git push -q origin play-shots
+          cd ..
+          node tools/play-shots-report.cjs shots/before shots/after "https://github.com/$REPO/raw/play-shots/$dir" "$SHA" > body.md
+          id=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" --jq '[.[] | select(.body | contains("<!-- play-shots -->"))][0].id // empty')
+          if [ -n "$id" ]; then gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@body.md > /dev/null
+          else gh api "repos/$REPO/issues/$PR/comments" -F body=@body.md > /dev/null; fi
+      - name: Report in the job summary
+        if: always()
+        run: |
+          [ -f body.md ] || node tools/play-shots-report.cjs shots/before shots/after "(see artifact)" "${{ github.sha }}" > body.md || true
+          cat body.md >> "$GITHUB_STEP_SUMMARY" || true

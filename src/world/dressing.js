@@ -27,6 +27,10 @@ export class Dressing {
     this.flocks = Array.from({ length: CROWS }, (_, i) => ({ e: null, c: new THREE.Vector3(), ph: i * 1.7, r: 5 + i }));
   }
 
+  // The moss rings need the mission's forges, which arrive after the dressing; built at the first
+  // chance, and by warmShaders() before play so its shader compiles behind the loading screen.
+  ensureBlight() { if (!this.blighted && this.game.mission?.cores?.length) { this.blighted = true; this.blight(); } }
+
   blight() {
     const cores = this.game.mission?.cores || [];
     if (!cores.length) return;
@@ -110,7 +114,7 @@ export class Dressing {
   update(dt) {
     this.t += dt;
     const g = this.game, w = g.world;
-    if (!this.blighted && g.mission?.cores?.length) { this.blighted = true; this.blight(); }
+    this.ensureBlight();
     // Crows: each flock picks a machine and wheels high over it.
     if (this.crowIm) {
       const E = (g.enemies?.list || []).filter((e) => e.alive);

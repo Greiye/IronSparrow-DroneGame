@@ -150,6 +150,7 @@ let menuUI = null; // the main menu (src/ui/menuView.js), mounted once the menu'
 // ---------- renderer ----------
 const canvas = $('#view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.info.autoReset = false; // frame() resets it once per frame, so the counts cover every pass
 // Fetching shader info logs forces a synchronous wait on every compile; only worth it while developing.
 renderer.debug.checkShaderErrors = !!import.meta.env.DEV;
 // If the GPU drops the context (phones under memory pressure), say so instead of freezing silently.
@@ -1252,6 +1253,7 @@ function frame(now) {
       game._shadowAt = now;
       game._shadowPos = focus?.clone();
     }
+    renderer.info.reset(); // counted across the whole frame (autoReset is off): photos and play shots report it
     if (!game.loom?.render(renderer, now / 1000)) feed.render(now / 1000, camera);
     mapSlate();
     if (!game.paused) animateWorld(dt);
@@ -2153,6 +2155,7 @@ async function step(text) { loading(text); await new Promise((r) => { requestAni
    lists anything that still compiles late: game.lateShaders). */
 async function warmShaders() {
   const t0 = performance.now();
+  game.dressing?.ensureBlight?.(); // forge-blight moss: built once the mission's forges exist
   const hidden = [];
   // Unhide hidden meshes for the one real pass below, so their shadow-depth programs compile too
   // (e.g. the props the city-rise hides). Phones unhide only shadow casters (peak GPU memory).
@@ -2223,7 +2226,13 @@ function flushPhoto() {
     bundle = debugBundle();
     shot = photoSnapshot(renderer.domElement, bundle, { hud: (req.opts.hud ?? settings.photoHud === true) && !$('#hud').hidden ? document.body : null });
   } catch (err) { console.warn('photo', err); hud.toast('Photo failed', 1600); req.resolve(null); return; }
-  if (req.opts.save === false) { req.resolve({ dataUrl: shot.toDataURL('image/png'), bundle }); return; }
+  if (req.opts.save === false) {
+    if (!req.opts.embed) { req.resolve({ dataUrl: shot.toDataURL('image/png'), bundle }); return; }
+    // embed: the same PNG a player saves, bundle inside (play shots, tools/play-shots.cjs)
+    photoEncode(shot, bundle).then((blob) => new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); }))
+      .then((dataUrl) => req.resolve({ dataUrl, bundle }), (err) => { console.warn('photo', err); req.resolve(null); });
+    return;
+  }
   const flash = $('#photo-flash'); flash.hidden = false; flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
   setTimeout(() => { flash.hidden = true; }, 400);
   photoEncode(shot, bundle)
@@ -2252,7 +2261,7 @@ function debugBundle() {
     device: { input: input.device, ua: navigator.userAgent, platform: navigator.platform, dpr: devicePixelRatio, screen: [screen.width, screen.height], viewport: [innerWidth, innerHeight], cores: navigator.hardwareConcurrency, memGB: navigator.deviceMemory, gpu, body: document.body.className },
     settings,
     errors: errLog.slice(-20),
-    lateShaders: (game.lateShaders || []).slice(-30).map((l) => ({ name: l.name, t: l.t })),
+    lateShaders: (game.lateShaders || []).slice(-30).map((l) => ({ program: l.name, t: l.t })), // not 'name': scrub() drops that key
     runlog: game.runlog?.ward || null,
   });
 }
