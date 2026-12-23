@@ -1,27 +1,31 @@
 {
   "url": "http://localhost:4173/",
   "seed": 20261223,
-  "at": "2026-12-23T22:18:57.119Z",
+  "at": "2026-12-23T23:42:50.320Z",
   "shots": [
     {
       "name": "foot",
       "ok": true,
-      "ms": 12970,
+      "ms": 22220,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.7.0",
-        "commit": "2e71826",
-        "time": "2026-12-23T22:20:09.898Z",
+        "commit": "1f64ed6",
+        "time": "2026-12-23T23:44:49.105Z",
         "page": "http://localhost:4173/",
         "side": "human",
         "mode": "skirmish",
         "net": "solo",
         "ward": {
+          "kind": "arena",
           "index": 0,
           "seed": 20261223,
           "size": "medium",
+          "span": 0,
+          "layout": "angled",
+          "veg": 0.6,
           "mission": "Quench the Forges",
           "missionCfg": {
             "seed": 141828562,
@@ -40,11 +44,14 @@
         },
         "view": {
           "control": "human",
+          "cam": "fpv",
+          "third": true,
+          "gimbal": 0,
           "camera": {
             "pos": [
-              322.01,
+              321.93,
               1.76,
-              -2.97
+              -2.96
             ],
             "quat": [
               0.0002,
@@ -57,18 +64,19 @@
         },
         "human": {
           "pos": [
-            319.46,
+            319.37,
             -0.04,
             -2.2
           ],
           "yaw": 1.5707963267948966,
+          "pitch": 0,
           "hp": 1000000,
           "alive": true,
           "machine": false
         },
         "bot": null,
         "enemies": {
-          "alive": 36,
+          "alive": 37,
           "kinds": [
             "sniper",
             "runner",
@@ -83,19 +91,19 @@
           ]
         },
         "perf": {
-          "fps": 33.82884997693793,
+          "fps": 34.27070466293296,
           "preset": "high",
           "pixelRatio": 0.8,
           "size": [
             768,
             432
           ],
-          "calls": 880,
-          "triangles": 1222369,
+          "calls": 887,
+          "triangles": 1223271,
           "programs": 70,
-          "geometries": 1493,
+          "geometries": 1492,
           "textures": 50,
-          "heapMB": 352
+          "heapMB": 344
         },
         "device": {
           "input": "kbm",
@@ -238,7 +246,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 7115.5,
+          "t0": 9695.800000000047,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -264,22 +272,26 @@
     {
       "name": "flight",
       "ok": true,
-      "ms": 22056,
+      "ms": 38695,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.7.0",
-        "commit": "2e71826",
-        "time": "2026-12-23T22:20:31.743Z",
+        "commit": "1f64ed6",
+        "time": "2026-12-23T23:45:24.972Z",
         "page": "http://localhost:4173/",
         "side": "human",
         "mode": "skirmish",
         "net": "solo",
         "ward": {
+          "kind": "arena",
           "index": 0,
           "seed": 20261223,
           "size": "medium",
+          "span": 0,
+          "layout": "angled",
+          "veg": 0.6,
           "mission": "Quench the Forges",
           "missionCfg": {
             "seed": 141828562,
@@ -298,10 +310,13 @@
         },
         "view": {
           "control": "drone",
+          "cam": "fpv",
+          "third": true,
+          "gimbal": 0.4188790204786391,
           "camera": {
             "pos": [
-              317.31,
-              0.31,
+              317.22,
+              0.3,
               -2.2
             ],
             "quat": [
@@ -315,11 +330,12 @@
         },
         "human": {
           "pos": [
-            319.46,
+            319.37,
             -0.04,
             -2.2
           ],
           "yaw": 1.5707963267948966,
+          "pitch": 0,
           "hp": 1000000,
           "alive": true,
           "machine": false
@@ -327,17 +343,18 @@
         "bot": {
           "type": "quad",
           "pos": [
-            317.86,
-            0.27,
+            317.77,
+            0.26,
             -2.2
           ],
+          "yaw": 1.570796461153735,
           "energy": 20000,
           "alive": true,
           "lost": false,
           "sentry": true
         },
         "enemies": {
-          "alive": 36,
+          "alive": 37,
           "kinds": [
             "sniper",
             "runner",
@@ -352,19 +369,19 @@
           ]
         },
         "perf": {
-          "fps": 27.247267297648225,
+          "fps": 27.925592563474016,
           "preset": "high",
           "pixelRatio": 0.8,
           "size": [
             768,
             432
           ],
-          "calls": 954,
-          "triangles": 1287805,
+          "calls": 969,
+          "triangles": 1288167,
           "programs": 70,
-          "geometries": 1629,
+          "geometries": 1628,
           "textures": 51,
-          "heapMB": 349
+          "heapMB": 368
         },
         "device": {
           "input": "kbm",
@@ -507,7 +524,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 7115.5,
+          "t0": 9695.800000000047,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -533,22 +550,26 @@
     {
       "name": "pip",
       "ok": true,
-      "ms": 32864,
+      "ms": 52401,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.7.0",
-        "commit": "2e71826",
-        "time": "2026-12-23T22:21:00.170Z",
+        "commit": "1f64ed6",
+        "time": "2026-12-23T23:46:15.057Z",
         "page": "http://localhost:4173/",
         "side": "human",
         "mode": "skirmish",
         "net": "solo",
         "ward": {
+          "kind": "arena",
           "index": 0,
           "seed": 20261223,
           "size": "medium",
+          "span": 0,
+          "layout": "angled",
+          "veg": 0.6,
           "mission": "Quench the Forges",
           "missionCfg": {
             "seed": 141828562,
@@ -567,28 +588,32 @@
         },
         "view": {
           "control": "human",
+          "cam": "fpv",
+          "third": true,
+          "gimbal": 0.4188790204786391,
           "camera": {
             "pos": [
-              322.01,
+              321.93,
               1.76,
               -2.96
             ],
             "quat": [
-              0,
-              0.7071,
-              0,
-              0.7071
+              -0.0001,
+              0.707,
+              0.0001,
+              0.7072
             ],
             "fov": 75
           }
         },
         "human": {
           "pos": [
-            319.46,
+            319.37,
             -0.04,
             -2.2
           ],
           "yaw": 1.5707963267948966,
+          "pitch": 0,
           "hp": 1000000,
           "alive": true,
           "machine": false
@@ -596,17 +621,18 @@
         "bot": {
           "type": "quad",
           "pos": [
-            317.86,
-            0.36,
+            317.77,
+            0.35,
             -2.2
           ],
+          "yaw": 1.570796461153735,
           "energy": 20000,
           "alive": true,
           "lost": false,
           "sentry": true
         },
         "enemies": {
-          "alive": 35,
+          "alive": 36,
           "kinds": [
             "sniper",
             "runner",
@@ -621,19 +647,19 @@
           ]
         },
         "perf": {
-          "fps": 21.749401162143773,
+          "fps": 22.2114984630705,
           "preset": "high",
           "pixelRatio": 0.8,
           "size": [
             768,
             432
           ],
-          "calls": 1933,
-          "triangles": 2495965,
+          "calls": 1940,
+          "triangles": 2506503,
           "programs": 70,
-          "geometries": 1630,
+          "geometries": 1629,
           "textures": 51,
-          "heapMB": 357
+          "heapMB": 369
         },
         "device": {
           "input": "kbm",
@@ -776,7 +802,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 7115.5,
+          "t0": 9695.800000000047,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -802,22 +828,26 @@
     {
       "name": "slate",
       "ok": true,
-      "ms": 33558,
+      "ms": 54615,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.7.0",
-        "commit": "2e71826",
-        "time": "2026-12-23T22:21:34.969Z",
+        "commit": "1f64ed6",
+        "time": "2026-12-23T23:47:13.531Z",
         "page": "http://localhost:4173/",
         "side": "human",
         "mode": "skirmish",
         "net": "solo",
         "ward": {
+          "kind": "arena",
           "index": 0,
           "seed": 20261223,
           "size": "medium",
+          "span": 0,
+          "layout": "angled",
+          "veg": 0.6,
           "mission": "Quench the Forges",
           "missionCfg": {
             "seed": 141828562,
@@ -836,28 +866,32 @@
         },
         "view": {
           "control": "human",
+          "cam": "fpv",
+          "third": true,
+          "gimbal": 0.4188790204786391,
           "camera": {
             "pos": [
-              322.01,
+              321.93,
               1.76,
               -2.96
             ],
             "quat": [
               0,
-              0.7071,
+              0.7072,
               0,
-              0.7071
+              0.707
             ],
             "fov": 75
           }
         },
         "human": {
           "pos": [
-            319.46,
+            319.37,
             -0.04,
             -2.2
           ],
           "yaw": 1.5707963267948966,
+          "pitch": 0,
           "hp": 1000000,
           "alive": true,
           "machine": false
@@ -865,17 +899,18 @@
         "bot": {
           "type": "quad",
           "pos": [
-            317.86,
-            0.44,
+            317.77,
+            0.43,
             -2.2
           ],
+          "yaw": 1.570796461153735,
           "energy": 20000,
           "alive": true,
           "lost": false,
           "sentry": true
         },
         "enemies": {
-          "alive": 35,
+          "alive": 36,
           "kinds": [
             "sniper",
             "runner",
@@ -890,19 +925,19 @@
           ]
         },
         "perf": {
-          "fps": 17.843993879195757,
+          "fps": 18.31887114389893,
           "preset": "high",
           "pixelRatio": 0.8,
           "size": [
             768,
             432
           ],
-          "calls": 1921,
-          "triangles": 2495871,
+          "calls": 1933,
+          "triangles": 2506419,
           "programs": 70,
-          "geometries": 1630,
+          "geometries": 1629,
           "textures": 51,
-          "heapMB": 357
+          "heapMB": 378
         },
         "device": {
           "input": "kbm",
@@ -1045,7 +1080,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 7115.5,
+          "t0": 9695.800000000047,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -1071,22 +1106,26 @@
     {
       "name": "night",
       "ok": true,
-      "ms": 14404,
+      "ms": 22245,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.7.0",
-        "commit": "2e71826",
-        "time": "2026-12-23T22:23:02.933Z",
+        "commit": "1f64ed6",
+        "time": "2026-12-23T23:49:36.369Z",
         "page": "http://localhost:4173/",
         "side": "human",
         "mode": "skirmish",
         "net": "solo",
         "ward": {
+          "kind": "arena",
           "index": 0,
           "seed": 20261223,
           "size": "medium",
+          "span": 0,
+          "layout": "angled",
+          "veg": 0.6,
           "mission": "Quench the Forges",
           "missionCfg": {
             "seed": 141828562,
@@ -1105,16 +1144,19 @@
         },
         "view": {
           "control": "human",
+          "cam": "fpv",
+          "third": true,
+          "gimbal": 0,
           "camera": {
             "pos": [
-              321.18,
+              322.28,
               1.8,
-              1.49
+              1.44
             ],
             "quat": [
-              0.0001,
+              0.0002,
               0.7072,
-              -0.0001,
+              -0.0002,
               0.707
             ],
             "fov": 75
@@ -1122,44 +1164,44 @@
         },
         "human": {
           "pos": [
-            318.63,
+            319.73,
             0,
-            2.26
+            2.21
           ],
           "yaw": 1.5707963267948966,
+          "pitch": 0,
           "hp": 1000000,
           "alive": true,
           "machine": false
         },
         "bot": null,
         "enemies": {
-          "alive": 37,
+          "alive": 35,
           "kinds": [
-            "walker",
-            "runner",
-            "crawler",
-            "scout",
-            "diver",
-            "infiltrator",
             "heavy",
-            "artillery",
-            "swarmer"
+            "walker",
+            "infiltrator",
+            "scout",
+            "sniper",
+            "hk",
+            "swarmer",
+            "crawler"
           ]
         },
         "perf": {
-          "fps": 33.438799126182914,
+          "fps": 33.21559062908253,
           "preset": "high",
           "pixelRatio": 0.8,
           "size": [
             768,
             432
           ],
-          "calls": 842,
-          "triangles": 1225164,
+          "calls": 934,
+          "triangles": 1214300,
           "programs": 70,
-          "geometries": 1485,
+          "geometries": 1504,
           "textures": 50,
-          "heapMB": 345
+          "heapMB": 363
         },
         "device": {
           "input": "kbm",
@@ -1302,7 +1344,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 5484.5,
+          "t0": 6838.5,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -1328,22 +1370,26 @@
     {
       "name": "phone-foot",
       "ok": true,
-      "ms": 3000,
+      "ms": 5746,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.7.0",
-        "commit": "2e71826",
-        "time": "2026-12-23T22:23:39.882Z",
+        "commit": "1f64ed6",
+        "time": "2026-12-23T23:50:31.336Z",
         "page": "http://localhost:4173/",
         "side": "human",
         "mode": "skirmish",
         "net": "solo",
         "ward": {
+          "kind": "arena",
           "index": 0,
           "seed": 20261223,
           "size": "medium",
+          "span": 0,
+          "layout": "angled",
+          "veg": 0.6,
           "mission": "Quench the Forges",
           "missionCfg": {
             "seed": 141828562,
@@ -1362,6 +1408,9 @@
         },
         "view": {
           "control": "human",
+          "cam": "fpv",
+          "third": true,
+          "gimbal": 0,
           "camera": {
             "pos": [
               320.88,
@@ -1384,39 +1433,40 @@
             -2.18
           ],
           "yaw": 1.5707963267948966,
+          "pitch": 0,
           "hp": 1000000,
           "alive": true,
           "machine": false
         },
         "bot": null,
         "enemies": {
-          "alive": 36,
+          "alive": 33,
           "kinds": [
             "walker",
-            "sniper",
             "runner",
-            "crawler",
             "artillery",
             "heavy",
+            "crawler",
+            "sniper",
             "scout",
             "diver",
             "swarmer"
           ]
         },
         "perf": {
-          "fps": 31.883791656021497,
+          "fps": 32.296759437628694,
           "preset": "low",
           "pixelRatio": 0.75,
           "size": [
             647,
             270
           ],
-          "calls": 509,
-          "triangles": 948808,
+          "calls": 517,
+          "triangles": 940000,
           "programs": 70,
-          "geometries": 1146,
+          "geometries": 1151,
           "textures": 46,
-          "heapMB": 340
+          "heapMB": 312
         },
         "device": {
           "input": "kbm",
@@ -1559,7 +1609,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 7041.099999999977,
+          "t0": 8978.400000000023,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -1585,22 +1635,26 @@
     {
       "name": "phone-flight",
       "ok": true,
-      "ms": 7998,
+      "ms": 9669,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.7.0",
-        "commit": "2e71826",
-        "time": "2026-12-23T22:23:46.922Z",
+        "commit": "1f64ed6",
+        "time": "2026-12-23T23:50:41.531Z",
         "page": "http://localhost:4173/",
         "side": "human",
         "mode": "skirmish",
         "net": "solo",
         "ward": {
+          "kind": "arena",
           "index": 0,
           "seed": 20261223,
           "size": "medium",
+          "span": 0,
+          "layout": "angled",
+          "veg": 0.6,
           "mission": "Quench the Forges",
           "missionCfg": {
             "seed": 141828562,
@@ -1619,10 +1673,13 @@
         },
         "view": {
           "control": "drone",
+          "cam": "fpv",
+          "third": true,
+          "gimbal": 0.4188790204786391,
           "camera": {
             "pos": [
               316.18,
-              0.31,
+              0.29,
               -2.18
             ],
             "quat": [
@@ -1641,6 +1698,7 @@
             -2.18
           ],
           "yaw": 1.5707963267948966,
+          "pitch": 0,
           "hp": 1000000,
           "alive": true,
           "machine": false
@@ -1649,42 +1707,43 @@
           "type": "quad",
           "pos": [
             316.73,
-            0.27,
+            0.26,
             -2.18
           ],
+          "yaw": 1.570796461153735,
           "energy": 20000,
           "alive": true,
           "lost": false,
           "sentry": true
         },
         "enemies": {
-          "alive": 36,
+          "alive": 33,
           "kinds": [
             "walker",
-            "sniper",
             "runner",
-            "crawler",
             "artillery",
             "heavy",
+            "crawler",
+            "sniper",
             "scout",
             "diver",
             "swarmer"
           ]
         },
         "perf": {
-          "fps": 23.750621010244373,
+          "fps": 24.587784457969224,
           "preset": "low",
           "pixelRatio": 0.75,
           "size": [
             647,
             270
           ],
-          "calls": 507,
-          "triangles": 959114,
+          "calls": 517,
+          "triangles": 950374,
           "programs": 70,
-          "geometries": 1263,
+          "geometries": 1270,
           "textures": 46,
-          "heapMB": 320
+          "heapMB": 315
         },
         "device": {
           "input": "kbm",
@@ -1827,7 +1886,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 7041.099999999977,
+          "t0": 8978.400000000023,
           "money0": 0,
           "spent": 0,
           "s0": {
