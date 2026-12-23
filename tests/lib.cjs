@@ -13,8 +13,8 @@ const HINTS_SEEN = ['start', 'drone', 'signal', 'seen', 'slate', 'trace', 'junct
 class AssertionError extends Error {}
 function check(cond, msg, data) { if (!cond) throw new AssertionError(`${msg}${data !== undefined ? ` — got ${JSON.stringify(data)}` : ''}`); }
 
-async function openPage(url, { mobile = false, storage = {}, browser, init } = {}) {
-  const ctx = await browser.newContext(mobile ? { ...devices['Pixel 7 landscape'] } : { viewport: { width: 960, height: 540 } });
+async function openPage(url, { mobile = false, storage = {}, browser, init, viewport = { width: 960, height: 540 } } = {}) {
+  const ctx = await browser.newContext(mobile ? { ...devices['Pixel 7 landscape'] } : { viewport });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));

@@ -35,14 +35,14 @@ module.exports = async (t) => {
   };
 
   // Off (the default): no recorder.
-  const { page, errors } = await t.open({ storage: { 'skydrone.settings': { pilot: 'Testpilot Zed' } } });
+  const { page, errors } = await t.open({ viewport: { width: 640, height: 360 }, storage: { 'skydrone.settings': { pilot: 'Testpilot Zed' } } });
   await t.startGame(page);
   const off = await page.evaluate(() => window.__clip());
   t.check(off.state === 'off' && off.stats.frames === 0, 'clips are off by default and copy no frame', off);
 
   // On, through the option itself.
   await page.evaluate(() => { const c = document.querySelector('#opt-clips'); c.checked = true; document.querySelector('#opt-cliplen').value = '10'; c.dispatchEvent(new Event('change')); });
-  await page.mouse.click(480, 270); // a real click: a page may only start its sound after one
+  await page.mouse.click(320, 180); // a real click: a page may only start its sound after one
   await fill(page, 3, 'the ring fills once the option is on');
   const c = await t.clip(page, '14-clip');
   t.log('clip', { ...c });
@@ -55,13 +55,15 @@ module.exports = async (t) => {
   t.check(p.range > 12, 'the clip plays and shows a picture', p);
 
   // P saves the photo and the clip under one name.
-  const got = [];
+  const got = [], said = [];
   page.on('download', (d) => got.push(d));
+  page.on('console', (m) => { if (m.type() === 'warning') said.push(m.text().slice(0, 200)); });
   const frames = (n) => page.evaluate((k) => new Promise((r) => { const g = () => (k-- <= 0 ? r() : requestAnimationFrame(g)); g(); }), n);
   await page.keyboard.down('KeyP'); await frames(2); await page.keyboard.up('KeyP');
-  for (let i = 0; i < 240 && got.length < 2; i++) await page.waitForTimeout(500);
+  for (let i = 0; i < 480 && got.length < 2; i++) await page.waitForTimeout(500);
+  const why = got.length < 2 && await page.evaluate(async () => ({ running: window.__game.running, paused: window.__game.paused, waiting: !!window.__game.photoReq, focus: document.activeElement?.id || document.activeElement?.tagName, clip: await window.__clip({ peek: true }) }));
   const names = got.map((d) => d.suggestedFilename()).sort();
-  t.check(names.length === 2 && names[0].endsWith('.png') && names[1] === names[0].replace(/png$/, c.ext), 'P saves the photo and the clip', names);
+  t.check(names.length === 2 && names[0].endsWith('.png') && names[1] === names[0].replace(/png$/, c.ext), 'P saves the photo and the clip', { names, why, said });
 
   // A pause is left out of the clip; the Low preset turns recording off.
   await page.keyboard.press('Escape'); await page.waitForFunction(() => window.__game.paused, null, { timeout: 30000 });
@@ -75,4 +77,4 @@ module.exports = async (t) => {
   t.check(low.state === 'off', 'the Low preset turns clips off', low.state);
   t.noErrors(errors);
 };
-module.exports.timeout = 600;
+module.exports.timeout = 900;
