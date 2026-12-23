@@ -1458,6 +1458,7 @@ function simStep(dt) {
     while (game.aiAcc >= 1 / 30 && aiSteps < 2) { game.enemies.update(1 / 30); game.aiAcc -= 1 / 30; aiSteps++; }
     if (aiSteps === 2) game.aiAcc = 0;
     game.mission?.update(dt);
+    game.warfront?.update?.(dt);
     if (game.mission && h) {
       const obs = [];
       if (h.alive) obs.push({ pos: h.pos, r: 30 });

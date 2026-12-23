@@ -7,7 +7,7 @@ import { FEEL, freshFeel, feelTick, feelPose, feelRoll, feelReset } from '../gam
 import { EnemyFire } from './fire.js';
 import { sfx } from '../core/audio.js';
 import { stepIndex, nextTell } from '../core/audiomath.js';
-import { zoneAt, localHit, freshPlates, strike, PLATE_BIT, PLATE_TOAST } from './weakpoints.js';
+import { zoneAt, localHit, freshPlates, strike, PLATE_BIT, PLATE_TOAST, SHIELD, hasShield, shieldBlocks, POD, podHit, cookOff } from './weakpoints.js';
 import { freeTree } from '../core/dispose.js';
 import { sel, seq, cond, act, SUCCESS, FAILURE, RUNNING } from '../ai/bt.js';
 import { Blackboard } from '../ai/blackboard.js';
@@ -206,6 +206,7 @@ function sigilFor(seed) {
 }
 
 // ---------- GPU-instanced humanoid renderer ----------
+const GEAR = {}; // shared shield / rocket-rack geometry and materials
 class Instanced {
   constructor(game, style, tint, max) {
     this.tpl = buildHumanoid(style);
@@ -223,6 +224,10 @@ class Instanced {
     const front = bb.isEmpty() ? -0.15 : bb.min.z - 0.006, mid = bb.isEmpty() ? 0.05 : (bb.min.y + bb.max.y) / 2 + 0.03;
     this.sigilLocal = new THREE.Matrix4().compose(new THREE.Vector3(0, mid, front), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI), new THREE.Vector3(0.17, 0.17, 1));
     this.sigils = [0, 1].map((k) => { const im = new THREE.InstancedMesh(SIGIL_GEO, sigilMat(k), this.max); im.count = 0; im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.userData.heat = 0.5; this.gameScene().add(im); return im; });
+    // Gear on the chest frame: a shield slab out in front of the off side, a rocket rack on the upper back.
+    const back = bb.isEmpty() ? 0.15 : bb.max.z;
+    this.shieldLocal = new THREE.Matrix4().compose(new THREE.Vector3(0.12, mid - 0.32, front - 0.3), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -0.25), new THREE.Vector3(1, 1, 1));
+    this.podLocal = new THREE.Matrix4().compose(new THREE.Vector3(0, mid + 0.12, back + 0.14), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1));
     // Blue hull drawn around machines the hack deck can reach (outline.js); not in the thermal view.
     this.outlines = this.tpl.parts.map((p) => {
       const im = new THREE.InstancedMesh(hullGeo(p.mesh.geometry), outlineMat, this.max);
@@ -231,6 +236,18 @@ class Instanced {
     });
     this.game = game;
     this.idle = true; // every count starts at 0
+  }
+  // Built on first use: most kinds never draw a shield or a rack.
+  gear(k) {
+    this.gearIm ||= {};
+    if (!this.gearIm[k]) {
+      GEAR.mat ||= new THREE.MeshStandardMaterial({ color: '#3a3e44', metalness: 0.7, roughness: 0.5 });
+      GEAR.hot ||= new THREE.MeshStandardMaterial({ color: '#7a2a1a', emissive: '#ff4a1a', emissiveIntensity: 1.2 });
+      GEAR.shield ||= new THREE.BoxGeometry(0.62, 1.05, 0.06);
+      GEAR.pod ||= mergeGeometries([new THREE.BoxGeometry(0.46, 0.34, 0.26), ...[-0.12, 0.12].map((x) => new THREE.CylinderGeometry(0.06, 0.06, 0.02, 8).rotateX(Math.PI / 2).translate(x, 0.04, 0.14))].map((g) => g.toNonIndexed()));
+      this.gearIm[k] = this.make(k === 'shield' ? GEAR.shield : GEAR.pod, k === 'shield' ? GEAR.mat : GEAR.hot, k === 'shield' ? 0.4 : 0.9);
+    }
+    return this.gearIm[k];
   }
   make(geo, mat, heat, tint) {
     const im = new THREE.InstancedMesh(geo, mat, this.max);
@@ -280,7 +297,7 @@ class Instanced {
     // (prewarm builds every kind's renderer, most of them empty most of the time).
     if (!list.length && this.idle) return;
     this.idle = !list.length;
-    let n = 0, no = 0;
+    let n = 0, no = 0, ns = 0, np = 0;
     const wCounts = {}, sg = [0, 0];
     sigilFor(this.game?.world?.seed ?? Instanced.seed ?? 1);
     const now = performance.now(), dt = this.lastT ? Math.min(0.05, (now - this.lastT) / 1000) : 0;
@@ -296,6 +313,9 @@ class Instanced {
       for (const im of this.meshes) if (im.userData.tint) im.setColorAt(n, paint);
       if (e.hackOutline) { this.tpl.parts.forEach((p, j) => this.outlines[j].setMatrixAt(no, p.mesh.matrixWorld)); no++; }
       { const k = e.host === 1 ? 1 : 0; sg[k] = sg[k] || 0; this.sigils[k].setMatrixAt(sg[k]++, _sm.multiplyMatrices(this.tpl.chest.matrixWorld, this.sigilLocal)); }
+      const off = e.plates?.off || 0;
+      if (hasShield(e.type, e.id) && !(off & PLATE_BIT.shield) && !(br & PART_BIT.armL)) this.gear('shield').setMatrixAt(ns++, _sm.multiplyMatrices(this.tpl.chest.matrixWorld, this.shieldLocal));
+      if (e.T.weapons?.includes('rocket') && !(off & PLATE_BIT.pod)) this.gear('pod').setMatrixAt(np++, _sm.multiplyMatrices(this.tpl.chest.matrixWorld, this.podLocal));
       if (e.weaponModel && !((e.broken || 0) & PART_BIT.armR)) {
         const parts = this.weaponMesh(e.weaponModel);
         const k = wCounts[e.weaponModel] || 0;
@@ -308,6 +328,7 @@ class Instanced {
     for (const im of this.meshes) { im.count = n; im.instanceMatrix.needsUpdate = true; if (im.userData.tint && im.instanceColor) im.instanceColor.needsUpdate = true; }
     for (const im of this.outlines) { im.count = no; if (no) im.instanceMatrix.needsUpdate = true; }
     this.sigils.forEach((im, k) => { im.count = sg[k]; im.instanceMatrix.needsUpdate = true; });
+    for (const [k, c] of [['shield', ns], ['pod', np]]) { const im = this.gearIm?.[k]; if (im) { im.count = c; im.instanceMatrix.needsUpdate = true; } }
     for (const [kind, parts] of Object.entries(this.weapons)) for (const wp of parts) { wp.im.count = wCounts[kind] || 0; wp.im.instanceMatrix.needsUpdate = true; }
   }
   // Real meshes in world space for death debris.
@@ -325,6 +346,7 @@ class Instanced {
     for (const im of [...this.meshes, ...Object.values(this.weapons).flat().map((w) => w.im)]) { this.gameThermal().remove(im); this.gameScene().remove(im); }
     for (const im of this.outlines) { this.gameScene().remove(im); im.dispose(); }
     for (const im of this.sigils) { this.gameScene().remove(im); im.dispose(); }
+    for (const im of Object.values(this.gearIm || {})) { this.gameThermal().remove(im); this.gameScene().remove(im); im.dispose(); }
   }
 }
 
@@ -411,6 +433,13 @@ class Enemy {
     this.mind = new MemoryBook(); this.utility = null; this.utilT = 0; this.suppressUntil = 0; this.callCd = 8 + rand() * 8;
     this.bt = this.T.kind !== 'flyer' && !this.proxy ? buildTree(this) : null;
     this.weapons = (opts.weapons || mgr.pickWeapons(this.T)).map((w) => ({ id: w, W: ENEMY_WEAPONS[w], left: ENEMY_WEAPONS[w].burst, cd: rand() * 2, charge: 0, ammo: AMMO[ENEMY_WEAPONS[w].proj] ?? Infinity, full: AMMO[ENEMY_WEAPONS[w].proj] ?? Infinity }));
+    // Gear (weakpoints.js): one Ironclad in four bears a shield; a rocket carrier wears a rack that can cook off.
+    if (this.T.kind === 'humanoid') {
+      this.shieldHp = hasShield(type, this.id) ? SHIELD.hp : 0;
+      if (this.shieldHp) this.usesCover = false; // it walks up behind the shield instead of hiding
+      this.podHp = POD.hp;
+      if (!this.proxy && !this.weapons.some((w) => w.id === 'rocket')) { this.plates = freshPlates(); this.plates.off |= PLATE_BIT.pod; }
+    }
     const gunModel = this.weapons.find((w) => GUN_MODELS.includes(w.id));
     this.weaponModel = this.T.kind === 'humanoid' ? (gunModel?.id || (this.proxy ? this.T.weapons.find((w) => GUN_MODELS.includes(w)) : null)) : null;
     this.alt = this.T.alt ? this.T.alt[0] + rand() * (this.T.alt[1] - this.T.alt[0]) : 0;
@@ -1752,6 +1781,7 @@ export class Enemies {
     sfx.thud(0.8); sfx.hit?.();
     if (r === 'head') { e.blindT = Math.max(e.blindT || 0, 2.5); e.aw = {}; }
     if (r === 'legs') e.lameT = Infinity;
+    if (r === 'armL' && e.shieldHp > 0) this.dropShield(e, point);
     let gun = null;
     if (r === 'armR') {
       gun = e.weapons.find((w) => CAPTURABLE[w.id]);
@@ -1801,6 +1831,53 @@ export class Enemies {
     if (res.knocked) this.knockPlate(e, res.knocked, point);
     return res.dmg;
   }
+  /* Shield and rocket rack (weakpoints.js). Returns false when the shield took the whole hit. */
+  gearHit(e, point, amount, impulse) {
+    const d = impulse && impulse.lengthSq() > 1e-8 ? impulse.clone().normalize() : null;
+    const loc = localHit(point, { px: e.position.x, py: e.position.y, pz: e.position.z, yaw: e.yaw, scale: e.T.scale || 1 }, d);
+    e.plates ||= freshPlates();
+    if (e.shieldHp > 0 && !(e.plates.off & PLATE_BIT.shield) && !((e.broken || 0) & PART_BIT.armL) && shieldBlocks(loc, d ? d.y : 0)) {
+      e.shieldHp -= amount;
+      e.aggro = true; e.aggroT = Math.max(e.aggroT || 0, 10);
+      this.game.combat?.sparks?.(point.clone(), d ? d.clone().negate() : new THREE.Vector3(0, 1, 0), 8);
+      sfx.hit?.();
+      if (e.shieldHp <= 0) this.dropShield(e, point);
+      return false;
+    }
+    if (!(e.plates.off & PLATE_BIT.pod) && podHit(loc) && (e.podHp -= amount) <= 0) this.cookOffPod(e, point);
+    return true;
+  }
+  dropShield(e, point) {
+    if (!e.plates || e.plates.off & PLATE_BIT.shield) return;
+    e.plates.off |= PLATE_BIT.shield; e.shieldHp = 0;
+    const g = this.game;
+    g.combat?.sparks?.((point || e.center).clone(), new THREE.Vector3(0, 1, 0), 20);
+    sfx.thud(0.8);
+    if (e.weapons.some((w) => w.id !== 'melee')) e.usesCover = true; // bare now: it starts hiding
+    if (g.hud && g.camera && e.position.distanceTo(g.camera.position) < 90) g.hud.toast(`${e.T.name}: shield shattered`, 1300);
+  }
+  // The rack goes up with whatever rockets are left in it, hurting the carrier, its neighbours and anyone close.
+  cookOffPod(e, point) {
+    e.plates.off |= PLATE_BIT.pod;
+    const w = e.weapons.find((x) => x.id === 'rocket');
+    const n = !w ? 0 : w.ammo === Infinity ? AMMO.rocket : Math.max(0, w.ammo);
+    if (w) {
+      e.weapons = e.weapons.filter((x) => x !== w);
+      if (!e.weapons.length) e.weapons = [{ id: 'melee', W: ENEMY_WEAPONS.melee, left: 1, cd: 0.5, charge: 0, ammo: Infinity }];
+      if (e.weaponModel === 'rocket') e.weaponModel = e.weapons.find((x) => GUN_MODELS.includes(x.id))?.id || null;
+    }
+    const { r, dmg } = cookOff(n);
+    const at = e.position.clone(); at.y += POD.h * (e.T.scale || 1) + 0.3;
+    this.game.combat?.explosionFx?.(at.clone(), Math.min(4, 1 + n * 0.6));
+    this.game.enemyBlast?.(at, r, dmg, 'Rocket pod cook-off');
+    for (const o of [...this.list]) {
+      if (!o.alive || o === e) continue;
+      const dd = o.center.distanceTo(at);
+      if (dd < r) this.damage(o, dmg * (1 - dd / r), o.position.clone().sub(at).setY(0.5).normalize().multiplyScalar(4), at, null);
+    }
+    if (this.game.hud && this.game.camera && e.position.distanceTo(this.game.camera.position) < 120) this.game.hud.toast(`${e.T.name}: rocket pod cooked off${n ? ` (${n} rocket${n > 1 ? 's' : ''})` : ''}`, 1600);
+    if (e.alive) this.damage(e, dmg * 0.8, new THREE.Vector3(0, 2, 0), at, null);
+  }
   knockPlate(e, name, point) {
     const g = this.game, at = (point || e.center).clone();
     g.combat?.sparks?.(at, new THREE.Vector3(0, 1, 0), 24);
@@ -1813,6 +1890,7 @@ export class Enemies {
   damage(e, amount, impulse, point, by, opt = {}) {
     if (!e.alive) return false;
     if (e.dormant) this.wake(e, point); // a shot wakes a sleeper, whatever the Song says
+    if (opt.aimed && !e.proxy && point && e.T.kind === 'humanoid' && !this.gearHit(e, point, amount, impulse)) return false; // into the shield
     if (opt.aimed && !e.proxy) amount = this.weakHit(e, point, amount, opt.pry || 0);
     if (e.fk) amount *= e.fk.taken; // its forge's Plate-shop is down: thinner plate
     this.partHit(e, point, amount);

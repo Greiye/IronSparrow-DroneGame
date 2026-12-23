@@ -5,11 +5,11 @@
   "ticks": 1200,
   "outcome": "standoff",
   "player": {
-    "hp": 2678,
+    "hp": 2766,
     "shots": 0,
     "hits": 0,
-    "hitsTaken": 16,
-    "damageTaken": 322
+    "hitsTaken": 12,
+    "damageTaken": 234
   },
   "kills": [],
   "machines": {
@@ -42,7 +42,7 @@
       "hp": 100,
       "role": "flanker",
       "broken": 1,
-      "action": "Suppressing",
+      "action": "Engaging",
       "sawPlayerAt": 3.5,
       "shots": 26,
       "coverSpots": 0,
@@ -51,8 +51,8 @@
         0
       ],
       "at": [
-        12.07,
-        29.33
+        19.46,
+        23.84
       ],
       "actions": [
         "0 Idle",
@@ -63,9 +63,8 @@
         "7.5 Engaging",
         "7.83 Suppressing",
         "20.17 Engaging",
-        "29.17 Rearming",
-        "29.23 Engaging",
-        "35.17 Suppressing"
+        "29.9 Rearming",
+        "29.97 Engaging"
       ]
     },
     "walker#103": {
@@ -75,15 +74,15 @@
       "broken": 2,
       "action": "Engaging",
       "sawPlayerAt": 12.53,
-      "shots": 13,
+      "shots": 9,
       "coverSpots": 0,
       "lastSeen": [
         0,
         0
       ],
       "at": [
-        -0.12,
-        -0.9
+        0.54,
+        0.75
       ],
       "actions": [
         "0 Patrolling",
@@ -98,17 +97,17 @@
       "hp": 100,
       "role": "flanker",
       "broken": 0,
-      "action": "Suppressing",
+      "action": "Engaging",
       "sawPlayerAt": 3.3,
-      "shots": 24,
+      "shots": 17,
       "coverSpots": 0,
       "lastSeen": [
         0,
         0
       ],
       "at": [
-        12.58,
-        30.38
+        2.74,
+        18.7
       ],
       "actions": [
         "0 Idle",
@@ -116,10 +115,7 @@
         "0.97 Investigating",
         "3.3 Engaging",
         "4.97 Suppressing",
-        "20.17 Engaging",
-        "33.3 Rearming",
-        "33.37 Engaging",
-        "33.97 Suppressing"
+        "17.63 Engaging"
       ]
     }
   }

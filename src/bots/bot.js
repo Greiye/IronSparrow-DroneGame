@@ -9,6 +9,7 @@ import { buildBotMesh } from './meshes.js';
 import { createTool } from './tools.js';
 import { sfx } from '../core/audio.js';
 import { tetherPath } from './tether.js';
+import { jamSignal } from '../game/forgeworks.js';
 import { subDepthStep, subBallastForce, subThrust, subPower } from './ballast.js';
 import { RateLoop, stickRates, propwashAmp, propwashNoise, impactSpin, MOTOR_TAU, IMPACT_MIN_DV } from './acro.js';
 
@@ -448,6 +449,8 @@ export class Bot {
       best = (this.laser ? path0(this) : this._tl.eff + vLoss) / R0 * (this === game.bot && U.has('laser') ? (this.laser ? 0.5 : 1.35) : 1);
       this.tetherCause = best > 0.35 ? (vLoss ? 'vault' : this._tl.cause) : null;
       if (this.game.song?.jammed(this.pos)) { best = Math.max(best, 0.92); this.tetherCause = 'WITCH-STATIC'; }
+      // A forge's Hush-mast floods the air (forgeworks.js): the feed breaks up, and close in the tether is lost.
+      { const jm = game.warfront?.jamAt?.(this.pos) || 0; if (jm > 0) { best = Math.max(best, jamSignal(jm)); this.tetherCause = 'HUSH-MAST'; } }
       this.signalRatio = best;
       this.lost = best > 1;
     }
