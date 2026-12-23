@@ -1,20 +1,20 @@
 {
-  "url": "https://greiye.github.io/IronSparrow-DroneGame/",
+  "url": "http://localhost:4173/",
   "seed": 20261223,
-  "at": "2026-12-23T10:01:04.988Z",
+  "at": "2026-12-23T12:35:03.674Z",
   "shots": [
     {
       "name": "foot",
       "ok": true,
-      "ms": 23185,
+      "ms": 20474,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.6.0",
-        "commit": "17ed9ca",
-        "time": "2026-12-23T10:03:20.536Z",
-        "page": "https://greiye.github.io/IronSparrow-DroneGame/",
+        "commit": "f7dd688",
+        "time": "2026-12-23T12:37:16.175Z",
+        "page": "http://localhost:4173/",
         "side": "human",
         "mode": "skirmish",
         "net": "solo",
@@ -42,9 +42,9 @@
           "control": "human",
           "camera": {
             "pos": [
-              321.91,
-              1.8,
-              1.44
+              321.94,
+              1.76,
+              -2.96
             ],
             "quat": [
               0,
@@ -57,9 +57,9 @@
         },
         "human": {
           "pos": [
-            319.36,
-            0,
-            2.21
+            319.39,
+            -0.04,
+            -2.2
           ],
           "yaw": 1.5707963267948966,
           "hp": 1000000,
@@ -68,29 +68,33 @@
         },
         "bot": null,
         "enemies": {
-          "alive": 36,
+          "alive": 35,
           "kinds": [
-            "heavy",
+            "swarmer",
+            "artillery",
             "walker",
+            "infiltrator",
             "runner",
+            "heavy",
             "crawler",
+            "scout",
             "sniper"
           ]
         },
         "perf": {
-          "fps": 35.206094044847276,
+          "fps": 34.80473216915371,
           "preset": "high",
           "pixelRatio": 0.8,
           "size": [
             768,
             432
           ],
-          "calls": 807,
-          "triangles": 1120209,
+          "calls": 887,
+          "triangles": 1112669,
           "programs": 67,
-          "geometries": 1491,
+          "geometries": 1511,
           "textures": 44,
-          "heapMB": 360
+          "heapMB": 372
         },
         "device": {
           "input": "kbm",
@@ -182,6 +186,11 @@
             "v2": true,
             "count": 24,
             "maxCount": 100,
+            "budget": {
+              "maxMachines": 100,
+              "ambient": 90,
+              "updatesPerStep": 30
+            },
             "behavior": "patrol",
             "difficulty": "veteran",
             "types": {
@@ -225,7 +234,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 12962.199999999997,
+          "t0": 11398.099999999977,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -251,15 +260,15 @@
     {
       "name": "flight",
       "ok": true,
-      "ms": 45171,
+      "ms": 41535,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.6.0",
-        "commit": "17ed9ca",
-        "time": "2026-12-23T10:03:59.825Z",
-        "page": "https://greiye.github.io/IronSparrow-DroneGame/",
+        "commit": "f7dd688",
+        "time": "2026-12-23T12:37:51.940Z",
+        "page": "http://localhost:4173/",
         "side": "human",
         "mode": "skirmish",
         "net": "solo",
@@ -287,24 +296,24 @@
           "control": "drone",
           "camera": {
             "pos": [
-              317.02,
+              317.24,
               0.3,
-              2.2
+              -2.2
             ],
             "quat": [
               0.147,
-              0.6912,
-              -0.1468,
-              0.6922
+              0.6917,
+              -0.147,
+              0.6917
             ],
             "fov": 100
           }
         },
         "human": {
           "pos": [
-            319.36,
-            0,
-            2.21
+            319.39,
+            -0.04,
+            -2.2
           ],
           "yaw": 1.5707963267948966,
           "hp": 1000000,
@@ -314,9 +323,9 @@
         "bot": {
           "type": "quad",
           "pos": [
-            317.58,
+            317.79,
             0.26,
-            2.2
+            -2.2
           ],
           "energy": 20000,
           "alive": true,
@@ -324,29 +333,33 @@
           "sentry": true
         },
         "enemies": {
-          "alive": 36,
+          "alive": 35,
           "kinds": [
-            "heavy",
+            "swarmer",
+            "artillery",
             "walker",
+            "infiltrator",
             "runner",
+            "heavy",
             "crawler",
+            "scout",
             "sniper"
           ]
         },
         "perf": {
-          "fps": 28.99636965295766,
+          "fps": 29.075394397679542,
           "preset": "high",
           "pixelRatio": 0.8,
           "size": [
             768,
             432
           ],
-          "calls": 886,
-          "triangles": 1192834,
+          "calls": 964,
+          "triangles": 1175724,
           "programs": 67,
-          "geometries": 1630,
+          "geometries": 1647,
           "textures": 45,
-          "heapMB": 363
+          "heapMB": 374
         },
         "device": {
           "input": "kbm",
@@ -438,6 +451,11 @@
             "v2": true,
             "count": 24,
             "maxCount": 100,
+            "budget": {
+              "maxMachines": 100,
+              "ambient": 90,
+              "updatesPerStep": 30
+            },
             "behavior": "patrol",
             "difficulty": "veteran",
             "types": {
@@ -481,7 +499,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 12962.199999999997,
+          "t0": 11398.099999999977,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -507,15 +525,15 @@
     {
       "name": "pip",
       "ok": true,
-      "ms": 64768,
+      "ms": 61172,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.6.0",
-        "commit": "17ed9ca",
-        "time": "2026-12-23T10:04:57.437Z",
-        "page": "https://greiye.github.io/IronSparrow-DroneGame/",
+        "commit": "f7dd688",
+        "time": "2026-12-23T12:38:46.813Z",
+        "page": "http://localhost:4173/",
         "side": "human",
         "mode": "skirmish",
         "net": "solo",
@@ -543,14 +561,14 @@
           "control": "human",
           "camera": {
             "pos": [
-              321.91,
-              1.8,
-              1.44
+              321.94,
+              1.76,
+              -2.96
             ],
             "quat": [
-              -0.0002,
+              -0.0001,
               0.707,
-              0.0002,
+              0.0001,
               0.7072
             ],
             "fov": 75
@@ -558,9 +576,9 @@
         },
         "human": {
           "pos": [
-            319.36,
-            0,
-            2.21
+            319.39,
+            -0.04,
+            -2.2
           ],
           "yaw": 1.5707963267948966,
           "hp": 1000000,
@@ -570,9 +588,9 @@
         "bot": {
           "type": "quad",
           "pos": [
-            317.11,
+            317.79,
             0.35,
-            2.09
+            -2.2
           ],
           "energy": 20000,
           "alive": true,
@@ -580,29 +598,33 @@
           "sentry": true
         },
         "enemies": {
-          "alive": 36,
+          "alive": 34,
           "kinds": [
-            "heavy",
+            "swarmer",
+            "artillery",
             "walker",
+            "infiltrator",
             "runner",
+            "heavy",
             "crawler",
+            "scout",
             "sniper"
           ]
         },
         "perf": {
-          "fps": 22.9409467497154,
+          "fps": 23.259980595859368,
           "preset": "high",
           "pixelRatio": 0.8,
           "size": [
             768,
             432
           ],
-          "calls": 1774,
-          "triangles": 2300643,
+          "calls": 1940,
+          "triangles": 2276091,
           "programs": 67,
-          "geometries": 1631,
+          "geometries": 1647,
           "textures": 45,
-          "heapMB": 381
+          "heapMB": 397
         },
         "device": {
           "input": "kbm",
@@ -694,6 +716,11 @@
             "v2": true,
             "count": 24,
             "maxCount": 100,
+            "budget": {
+              "maxMachines": 100,
+              "ambient": 90,
+              "updatesPerStep": 30
+            },
             "behavior": "patrol",
             "difficulty": "veteran",
             "types": {
@@ -737,7 +764,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 12962.199999999997,
+          "t0": 11398.099999999977,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -763,15 +790,15 @@
     {
       "name": "slate",
       "ok": true,
-      "ms": 69015,
+      "ms": 72114,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.6.0",
-        "commit": "17ed9ca",
-        "time": "2026-12-23T10:06:10.312Z",
-        "page": "https://greiye.github.io/IronSparrow-DroneGame/",
+        "commit": "f7dd688",
+        "time": "2026-12-23T12:39:55.922Z",
+        "page": "http://localhost:4173/",
         "side": "human",
         "mode": "skirmish",
         "net": "solo",
@@ -799,14 +826,14 @@
           "control": "human",
           "camera": {
             "pos": [
-              321.91,
-              1.8,
-              1.44
+              321.94,
+              1.76,
+              -2.96
             ],
             "quat": [
-              0,
+              0.0001,
               0.7072,
-              0,
+              -0.0001,
               0.707
             ],
             "fov": 75
@@ -814,9 +841,9 @@
         },
         "human": {
           "pos": [
-            319.36,
-            0,
-            2.21
+            319.39,
+            -0.04,
+            -2.2
           ],
           "yaw": 1.5707963267948966,
           "hp": 1000000,
@@ -826,9 +853,9 @@
         "bot": {
           "type": "quad",
           "pos": [
-            316.62,
-            0.43,
-            1.97
+            317.79,
+            0.42,
+            -2.2
           ],
           "energy": 20000,
           "alive": true,
@@ -836,29 +863,33 @@
           "sentry": true
         },
         "enemies": {
-          "alive": 36,
+          "alive": 33,
           "kinds": [
-            "heavy",
+            "swarmer",
+            "artillery",
             "walker",
+            "infiltrator",
             "runner",
+            "heavy",
             "crawler",
+            "scout",
             "sniper"
           ]
         },
         "perf": {
-          "fps": 18.63947921216818,
+          "fps": 19.033131378687333,
           "preset": "high",
           "pixelRatio": 0.8,
           "size": [
             768,
             432
           ],
-          "calls": 1780,
-          "triangles": 2300489,
+          "calls": 1952,
+          "triangles": 2276065,
           "programs": 67,
-          "geometries": 1631,
+          "geometries": 1648,
           "textures": 45,
-          "heapMB": 358
+          "heapMB": 403
         },
         "device": {
           "input": "kbm",
@@ -950,6 +981,11 @@
             "v2": true,
             "count": 24,
             "maxCount": 100,
+            "budget": {
+              "maxMachines": 100,
+              "ambient": 90,
+              "updatesPerStep": 30
+            },
             "behavior": "patrol",
             "difficulty": "veteran",
             "types": {
@@ -993,7 +1029,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 12962.199999999997,
+          "t0": 11398.099999999977,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -1019,15 +1055,15 @@
     {
       "name": "night",
       "ok": true,
-      "ms": 26069,
+      "ms": 28517,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.6.0",
-        "commit": "17ed9ca",
-        "time": "2026-12-23T10:09:02.625Z",
-        "page": "https://greiye.github.io/IronSparrow-DroneGame/",
+        "commit": "f7dd688",
+        "time": "2026-12-23T12:42:50.550Z",
+        "page": "http://localhost:4173/",
         "side": "human",
         "mode": "skirmish",
         "net": "solo",
@@ -1055,9 +1091,9 @@
           "control": "human",
           "camera": {
             "pos": [
-              321.91,
-              1.8,
-              1.44
+              321.93,
+              1.76,
+              -2.96
             ],
             "quat": [
               0.0002,
@@ -1070,9 +1106,9 @@
         },
         "human": {
           "pos": [
-            319.36,
-            0,
-            2.21
+            319.37,
+            -0.04,
+            -2.2
           ],
           "yaw": 1.5707963267948966,
           "hp": 1000000,
@@ -1081,29 +1117,33 @@
         },
         "bot": null,
         "enemies": {
-          "alive": 36,
+          "alive": 35,
           "kinds": [
-            "heavy",
+            "swarmer",
+            "artillery",
             "walker",
+            "infiltrator",
             "runner",
+            "heavy",
             "crawler",
+            "scout",
             "sniper"
           ]
         },
         "perf": {
-          "fps": 33.24127013974532,
+          "fps": 33.26366566425252,
           "preset": "high",
           "pixelRatio": 0.8,
           "size": [
             768,
             432
           ],
-          "calls": 833,
-          "triangles": 1129683,
+          "calls": 875,
+          "triangles": 1117877,
           "programs": 67,
-          "geometries": 1493,
+          "geometries": 1500,
           "textures": 44,
-          "heapMB": 360
+          "heapMB": 367
         },
         "device": {
           "input": "kbm",
@@ -1195,6 +1235,11 @@
             "v2": true,
             "count": 24,
             "maxCount": 100,
+            "budget": {
+              "maxMachines": 100,
+              "ambient": 90,
+              "updatesPerStep": 30
+            },
             "behavior": "patrol",
             "difficulty": "veteran",
             "types": {
@@ -1238,7 +1283,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 7921.799999999988,
+          "t0": 7925,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -1264,15 +1309,15 @@
     {
       "name": "phone-foot",
       "ok": true,
-      "ms": 6116,
+      "ms": 6501,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.6.0",
-        "commit": "17ed9ca",
-        "time": "2026-12-23T10:10:07.242Z",
-        "page": "https://greiye.github.io/IronSparrow-DroneGame/",
+        "commit": "f7dd688",
+        "time": "2026-12-23T12:43:58.038Z",
+        "page": "http://localhost:4173/",
         "side": "human",
         "mode": "skirmish",
         "net": "solo",
@@ -1300,8 +1345,8 @@
           "control": "human",
           "camera": {
             "pos": [
-              321.91,
-              1.8,
+              319.57,
+              2.7,
               1.44
             ],
             "quat": [
@@ -1315,8 +1360,8 @@
         },
         "human": {
           "pos": [
-            319.36,
-            0,
+            317.01,
+            0.9,
             2.21
           ],
           "yaw": 1.5707963267948966,
@@ -1328,29 +1373,28 @@
         "enemies": {
           "alive": 36,
           "kinds": [
-            "runner",
-            "crawler",
-            "diver",
-            "scout",
-            "sniper",
-            "heavy",
             "walker",
-            "hk",
-            "infiltrator"
+            "runner",
+            "scout",
+            "diver",
+            "artillery",
+            "heavy",
+            "sniper",
+            "crawler"
           ]
         },
         "perf": {
-          "fps": 33.15905016744461,
+          "fps": 33.159207633108515,
           "preset": "low",
           "pixelRatio": 0.75,
           "size": [
             647,
             270
           ],
-          "calls": 539,
-          "triangles": 779317,
+          "calls": 543,
+          "triangles": 793921,
           "programs": 67,
-          "geometries": 1173,
+          "geometries": 1172,
           "textures": 40,
           "heapMB": 335
         },
@@ -1444,6 +1488,11 @@
             "v2": true,
             "count": 24,
             "maxCount": 100,
+            "budget": {
+              "maxMachines": 40,
+              "ambient": 30,
+              "updatesPerStep": 12
+            },
             "behavior": "patrol",
             "difficulty": "veteran",
             "types": {
@@ -1487,7 +1536,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 10120.100000000093,
+          "t0": 10593.5,
           "money0": 0,
           "spent": 0,
           "s0": {
@@ -1513,15 +1562,15 @@
     {
       "name": "phone-flight",
       "ok": true,
-      "ms": 11941,
+      "ms": 10966,
       "method": "photo",
       "bundle": {
         "app": "iron-sparrow",
         "bundle": 1,
         "version": "0.6.0",
-        "commit": "17ed9ca",
-        "time": "2026-12-23T10:10:18.609Z",
-        "page": "https://greiye.github.io/IronSparrow-DroneGame/",
+        "commit": "f7dd688",
+        "time": "2026-12-23T12:44:09.655Z",
+        "page": "http://localhost:4173/",
         "side": "human",
         "mode": "skirmish",
         "net": "solo",
@@ -1549,23 +1598,23 @@
           "control": "drone",
           "camera": {
             "pos": [
-              317.23,
-              0.1,
+              314.86,
+              0.29,
               2.21
             ],
             "quat": [
-              0.113,
-              0.6988,
-              -0.1134,
-              0.6972
+              0.147,
+              0.6917,
+              -0.147,
+              0.6917
             ],
             "fov": 100
           }
         },
         "human": {
           "pos": [
-            319.36,
-            0,
+            317.01,
+            0.9,
             2.21
           ],
           "yaw": 1.5707963267948966,
@@ -1576,8 +1625,8 @@
         "bot": {
           "type": "quad",
           "pos": [
-            317.78,
-            0.12,
+            315.41,
+            0.26,
             2.21
           ],
           "energy": 20000,
@@ -1588,19 +1637,18 @@
         "enemies": {
           "alive": 36,
           "kinds": [
-            "runner",
-            "crawler",
-            "diver",
-            "scout",
-            "sniper",
-            "heavy",
             "walker",
-            "hk",
-            "infiltrator"
+            "runner",
+            "scout",
+            "diver",
+            "artillery",
+            "heavy",
+            "sniper",
+            "crawler"
           ]
         },
         "perf": {
-          "fps": 25.461166510062185,
+          "fps": 25.461271635394677,
           "preset": "low",
           "pixelRatio": 0.75,
           "size": [
@@ -1608,11 +1656,11 @@
             270
           ],
           "calls": 541,
-          "triangles": 785738,
+          "triangles": 798756,
           "programs": 67,
-          "geometries": 1293,
+          "geometries": 1288,
           "textures": 40,
-          "heapMB": 326
+          "heapMB": 323
         },
         "device": {
           "input": "kbm",
@@ -1704,6 +1752,11 @@
             "v2": true,
             "count": 24,
             "maxCount": 100,
+            "budget": {
+              "maxMachines": 40,
+              "ambient": 30,
+              "updatesPerStep": 12
+            },
             "behavior": "patrol",
             "difficulty": "veteran",
             "types": {
@@ -1747,7 +1800,7 @@
             "swarm"
           ],
           "time": "dusk",
-          "t0": 10120.100000000093,
+          "t0": 10593.5,
           "money0": 0,
           "spent": 0,
           "s0": {
