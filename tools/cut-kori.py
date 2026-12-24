@@ -1,10 +1,9 @@
-# Headless Blender: bake KORI (assets-src/models/kori.glb, made in Tripo and rigged with the
-# asset-pipeline fallback rig, Mixamo bone names) onto the humanoid pivot skeleton used by
+# Headless Blender: bake a rigged figure with Mixamo bone names (the trooper; KORI is now built and
+# skinned by tools/make-kori.py) onto the humanoid pivot skeleton used by
 # src/game/humanoid.js (pelvis/chest/head + sh/el/hip/kn per side), like tools/cut-robot.py.
 # Each triangle goes to the pivot of the bone that carries most of its skin weight. Limb pieces are
-# rotated so the segment hangs straight down (-Y), facing -Z. Keeps KORI's own UVs and texture.
-# Run: python3 -I tools/cut-kori.py assets-src/models/kori.glb src/assets/koriModel.js public/models/kori.webp [tris]
-# Also bakes the trooper: python3 -I tools/cut-kori.py assets-src/models/trooper.glb src/assets/trooperModel.js public/models/trooper.webp 4000
+# rotated so the segment hangs straight down (-Y), facing -Z. Keeps the figure's own UVs and texture.
+# Run: python3 -I tools/cut-kori.py assets-src/models/trooper.glb src/assets/trooperModel.js public/models/trooper.webp 4000
 import bpy, sys, os, base64, json, numpy as np
 from mathutils import Vector, Matrix
 

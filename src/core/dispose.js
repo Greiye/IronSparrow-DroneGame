@@ -5,7 +5,13 @@
 export function freeTree(root, all = false) {
   if (!root) return;
   root.traverse((o) => {
+    if (o.isSkinnedMesh) o.skeleton.dispose(); // its bone texture; the geometry may be shared
     if (o.geometry && !o.userData.keepGeometry && !o.isSprite) o.geometry.dispose();
     if (o.material && (all || o.userData.ownMat)) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
   });
+}
+
+// Free only the bone textures of skinned figures that share geometry and materials (KORI).
+export function freeSkins(root) {
+  root?.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.dispose(); });
 }

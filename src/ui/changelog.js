@@ -5,6 +5,13 @@
 
 export const CHANGELOG = [
   {
+    version: '0.8.1', date: '2026-12-24', title: 'KORI, rebuilt',
+    items: [
+      { text: 'KORI has a new low-poly body and a proper rig: knees, elbows and coat bend with every move instead of coming apart' },
+      { text: 'Ankles: soles stay flat when standing, crouching and walking, and toes drop in the air' },
+    ],
+  },
+  {
     version: '0.8.0', date: '2026-12-24', title: 'Hand over hand',
     items: [
       { text: 'Climb by hand: catch a ledge, shimmy along it, climb up, leap to the next one, or climb down over an edge' },

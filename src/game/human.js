@@ -21,6 +21,7 @@ import { loadoutStats } from './loadout.js';
 import { modStats, applyModVisuals } from './gunsmith.js';
 import { sfx } from '../core/audio.js';
 import { stepIndex, stepLoudness } from '../core/audiomath.js';
+import { freeSkins } from '../core/dispose.js';
 import { STAMINA, freshStamina, tickStamina, spend, canSprint, canJump, groundAccel, breathing, swayAt } from './stamina.js';
 import { BOLT_TRACER, newAmmo, spareBolts, reloadPlan, swapMagazine, finishLegacy, thumbBolt, thumbTime, packBolt, canPack, pickUpMagazine, fitCapacity, COUNT_TIME } from './magazine.js';
 import { HUMAN_WEAPONS } from './weapons.js';
@@ -1165,6 +1166,7 @@ export class Human {
     this.droppedMags.length = 0;
     this.game.thermal.remove(this.model.root);
     this.game.scene.remove(this.model.root, this.aura);
+    freeSkins(this.model.root);
     this.game.camera.remove(this.vmGroup, this.light, this.light.target, this.vmFill, this.wristArm);
     removeBody(this.body);
     phys.world.removeCharacterController(this.ctl);
@@ -1199,7 +1201,7 @@ export class RemoteHuman {
     if (this.side === side) return;
     this.side = side;
     const g = this.game, old = this.model;
-    g.scene.remove(old.root); g.thermal.remove(old.root);
+    g.scene.remove(old.root); g.thermal.remove(old.root); freeSkins(old.root);
     this.model = buildHumanoid(side === 'machine' ? 'terminator' : 'kori');
     this.guns = {}; this.gunKind = null;
     this.showGun(side === 'machine' ? 'plasma' : 'xb-repeater');
@@ -1270,6 +1272,7 @@ export class RemoteHuman {
   dispose(physicsGone = false) {
     this.game.thermal.remove(this.model.root);
     this.game.scene.remove(this.model.root, this.aura);
+    freeSkins(this.model.root);
     if (!physicsGone) removeBody(this.body);
   }
 }
