@@ -31,7 +31,8 @@ module.exports = async (t) => {
   t.check(link && link.length < 1200 && !link.includes('Zed'), 'the photo gives a link', link);
   // The pause menu makes the same kind of link.
   await a.page.evaluate(() => { window.prompt = (m, v) => { window.__link = v; return v; }; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (v) => { window.__link = v; return Promise.resolve(); } } }); });
-  await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(500);
+  // Keys are read once a frame: held until the menu opens, so a slow frame can't miss the press.
+  await a.page.keyboard.down('Escape'); await a.page.waitForFunction(() => !document.querySelector('#menu').hidden, null, { timeout: 20000 }); await a.page.keyboard.up('Escape'); await a.page.waitForTimeout(500);
   await a.page.click('#btn-repro');
   await a.page.waitForFunction(() => /\?repro=/.test(window.__link || ''), null, { timeout: 20000 });
   t.noErrors(a.errors, 'photo page');
