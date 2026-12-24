@@ -1,0 +1,1911 @@
+{
+  "url": "https://greiye.github.io/IronSparrow-DroneGame/",
+  "seed": 20261223,
+  "at": "2026-12-24T06:37:26.597Z",
+  "shots": [
+    {
+      "name": "foot",
+      "ok": true,
+      "ms": 15684,
+      "method": "photo",
+      "bundle": {
+        "app": "iron-sparrow",
+        "bundle": 1,
+        "version": "0.8.0",
+        "commit": "1b5e837",
+        "time": "2026-12-24T06:39:24.859Z",
+        "page": "https://greiye.github.io/IronSparrow-DroneGame/",
+        "side": "human",
+        "mode": "skirmish",
+        "net": "solo",
+        "ward": {
+          "kind": "arena",
+          "index": 0,
+          "seed": 20261223,
+          "size": "medium",
+          "span": 0,
+          "layout": "angled",
+          "veg": 0.6,
+          "mission": "Quench the Forges",
+          "missionCfg": {
+            "seed": 141828562,
+            "type": "sabotage",
+            "params": {
+              "n": 4
+            },
+            "time": "golden",
+            "mods": [
+              "swarm"
+            ],
+            "dark": "dark"
+          },
+          "time": "golden",
+          "road": null
+        },
+        "view": {
+          "control": "human",
+          "cam": "fpv",
+          "third": true,
+          "gimbal": 0,
+          "camera": {
+            "pos": [
+              322.01,
+              1.76,
+              -2.97
+            ],
+            "quat": [
+              0.0002,
+              0.7072,
+              -0.0002,
+              0.707
+            ],
+            "fov": 75
+          }
+        },
+        "human": {
+          "pos": [
+            319.46,
+            -0.04,
+            -2.2
+          ],
+          "yaw": 1.5707963267948966,
+          "pitch": 0,
+          "hp": 1000000,
+          "alive": true,
+          "machine": false
+        },
+        "bot": null,
+        "enemies": {
+          "alive": 36,
+          "kinds": [
+            "walker",
+            "heavy",
+            "runner",
+            "infiltrator",
+            "hk",
+            "crawler",
+            "scout"
+          ]
+        },
+        "perf": {
+          "fps": 34.359578191771085,
+          "preset": "high",
+          "pixelRatio": 0.8,
+          "size": [
+            768,
+            432
+          ],
+          "calls": 840,
+          "triangles": 1236019,
+          "programs": 70,
+          "geometries": 1502,
+          "textures": 50,
+          "heapMB": 344
+        },
+        "device": {
+          "input": "kbm",
+          "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.8195.19 Safari/537.36",
+          "platform": "Linux x86_64",
+          "dpr": 1,
+          "screen": [
+            960,
+            540
+          ],
+          "viewport": [
+            960,
+            540
+          ],
+          "cores": 4,
+          "memGB": 16,
+          "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "body": "art-fx side-human hud-term mode-human field sf-on"
+        },
+        "settings": {
+          "__pinned": 1,
+          "citySize": "medium",
+          "cityLayout": "angled",
+          "timeOfDay": "golden",
+          "hints": false,
+          "telemetry": false,
+          "dayDefault": 1,
+          "goldenDefault": 1,
+          "gradeOff": 1,
+          "angledDefault": 1,
+          "blur": false,
+          "blurDefault": 1,
+          "bodycam": true,
+          "bodycamDefault": 1,
+          "perf": {
+            "preset": "high",
+            "scale": "auto",
+            "dist": 4000,
+            "shadows": true,
+            "shadowQ": 2048,
+            "pixel": true,
+            "detail": true,
+            "grow": true,
+            "grass": true,
+            "grassD": 1,
+            "fx": true,
+            "fires": true,
+            "pip": true,
+            "dof": false,
+            "fps": false,
+            "fpsCap": 0
+          },
+          "padLook": {},
+          "flightMode": "beginner",
+          "blackHot": false,
+          "shadows": true,
+          "sens": 1,
+          "invert": false,
+          "radio": "auto",
+          "fullscreen": false,
+          "mission": "random",
+          "side": "human",
+          "citySpan": 0,
+          "veg": 60,
+          "nightDark": "dark",
+          "hudStyle": "field",
+          "flatLight": false,
+          "wear": true,
+          "hudSkin": "terminal",
+          "fogOn": true,
+          "mvDither": true,
+          "grade": 0,
+          "fogMult": 1,
+          "artFx": true,
+          "replayIntro": false,
+          "crouchMode": "toggle",
+          "padTouch": "auto",
+          "padLayout": "phone",
+          "padNav": true,
+          "hudMin": true,
+          "photoHud": false,
+          "clips": false,
+          "clipLen": 15,
+          "clipHud": false,
+          "padScale": 100,
+          "adsSens": 1.5,
+          "adsMode": "hold",
+          "aimStyle": "bodycam",
+          "netKind": "peerjs",
+          "wsUrl": "",
+          "enemy": {
+            "v2": true,
+            "count": 24,
+            "maxCount": 100,
+            "budget": {
+              "maxMachines": 100,
+              "ambient": 90,
+              "updatesPerStep": 30
+            },
+            "behavior": "patrol",
+            "difficulty": "veteran",
+            "types": {
+              "walker": true,
+              "runner": true,
+              "heavy": true,
+              "sniper": true,
+              "infiltrator": true,
+              "crawler": true,
+              "hk": true,
+              "diver": true,
+              "scout": true,
+              "artillery": true,
+              "swarmer": true
+            },
+            "weapons": {
+              "plasma": true,
+              "minigun": true,
+              "rocket": true,
+              "railgun": true,
+              "emp": true,
+              "melee": true,
+              "talon": true
+            },
+            "npc": {
+              "on": true,
+              "squads": 2
+            },
+            "unlock": false
+          }
+        },
+        "errors": [],
+        "lateShaders": [],
+        "runlog": {
+          "ward": 1,
+          "road": null,
+          "wmode": "medium",
+          "k": 1,
+          "mission": "sabotage",
+          "mods": [
+            "swarm"
+          ],
+          "time": "dusk",
+          "t0": 10135.900000000001,
+          "money0": 0,
+          "spent": 0,
+          "s0": {
+            "kills": 0,
+            "downs": 0,
+            "drones": 0,
+            "handoffs": 0
+          },
+          "bb0": {
+            "seen": 0,
+            "traced": 0,
+            "intrusions": 0,
+            "hijacks": 0,
+            "lost": 0,
+            "drops": 0,
+            "trace": 0
+          },
+          "result": null
+        }
+      },
+      "errors": []
+    },
+    {
+      "name": "flight",
+      "ok": true,
+      "ms": 35430,
+      "method": "photo",
+      "bundle": {
+        "app": "iron-sparrow",
+        "bundle": 1,
+        "version": "0.8.0",
+        "commit": "1b5e837",
+        "time": "2026-12-24T06:39:53.889Z",
+        "page": "https://greiye.github.io/IronSparrow-DroneGame/",
+        "side": "human",
+        "mode": "skirmish",
+        "net": "solo",
+        "ward": {
+          "kind": "arena",
+          "index": 0,
+          "seed": 20261223,
+          "size": "medium",
+          "span": 0,
+          "layout": "angled",
+          "veg": 0.6,
+          "mission": "Quench the Forges",
+          "missionCfg": {
+            "seed": 141828562,
+            "type": "sabotage",
+            "params": {
+              "n": 4
+            },
+            "time": "golden",
+            "mods": [
+              "swarm"
+            ],
+            "dark": "dark"
+          },
+          "time": "golden",
+          "road": null
+        },
+        "view": {
+          "control": "drone",
+          "cam": "fpv",
+          "third": true,
+          "gimbal": 0.4188790204786391,
+          "camera": {
+            "pos": [
+              317.31,
+              0.3,
+              -2.2
+            ],
+            "quat": [
+              0.147,
+              0.6917,
+              -0.147,
+              0.6917
+            ],
+            "fov": 100
+          }
+        },
+        "human": {
+          "pos": [
+            319.46,
+            -0.04,
+            -2.2
+          ],
+          "yaw": 1.5707963267948966,
+          "pitch": 0,
+          "hp": 1000000,
+          "alive": true,
+          "machine": false
+        },
+        "bot": {
+          "type": "quad",
+          "pos": [
+            317.86,
+            0.26,
+            -2.2
+          ],
+          "yaw": 1.570796461153735,
+          "energy": 20000,
+          "alive": true,
+          "lost": false,
+          "sentry": true
+        },
+        "enemies": {
+          "alive": 36,
+          "kinds": [
+            "walker",
+            "heavy",
+            "runner",
+            "infiltrator",
+            "hk",
+            "crawler",
+            "scout"
+          ]
+        },
+        "perf": {
+          "fps": 29.115368390208292,
+          "preset": "high",
+          "pixelRatio": 0.8,
+          "size": [
+            768,
+            432
+          ],
+          "calls": 917,
+          "triangles": 1302709,
+          "programs": 70,
+          "geometries": 1638,
+          "textures": 51,
+          "heapMB": 358
+        },
+        "device": {
+          "input": "kbm",
+          "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.8195.19 Safari/537.36",
+          "platform": "Linux x86_64",
+          "dpr": 1,
+          "screen": [
+            960,
+            540
+          ],
+          "viewport": [
+            960,
+            540
+          ],
+          "cores": 4,
+          "memGB": 16,
+          "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "body": "art-fx side-human hud-term field mode-drone"
+        },
+        "settings": {
+          "__pinned": 1,
+          "citySize": "medium",
+          "cityLayout": "angled",
+          "timeOfDay": "golden",
+          "hints": false,
+          "telemetry": false,
+          "dayDefault": 1,
+          "goldenDefault": 1,
+          "gradeOff": 1,
+          "angledDefault": 1,
+          "blur": false,
+          "blurDefault": 1,
+          "bodycam": true,
+          "bodycamDefault": 1,
+          "perf": {
+            "preset": "high",
+            "scale": "auto",
+            "dist": 4000,
+            "shadows": true,
+            "shadowQ": 2048,
+            "pixel": true,
+            "detail": true,
+            "grow": true,
+            "grass": true,
+            "grassD": 1,
+            "fx": true,
+            "fires": true,
+            "pip": true,
+            "dof": false,
+            "fps": false,
+            "fpsCap": 0
+          },
+          "padLook": {},
+          "flightMode": "beginner",
+          "blackHot": false,
+          "shadows": true,
+          "sens": 1,
+          "invert": false,
+          "radio": "auto",
+          "fullscreen": false,
+          "mission": "random",
+          "side": "human",
+          "citySpan": 0,
+          "veg": 60,
+          "nightDark": "dark",
+          "hudStyle": "field",
+          "flatLight": false,
+          "wear": true,
+          "hudSkin": "terminal",
+          "fogOn": true,
+          "mvDither": true,
+          "grade": 0,
+          "fogMult": 1,
+          "artFx": true,
+          "replayIntro": false,
+          "crouchMode": "toggle",
+          "padTouch": "auto",
+          "padLayout": "phone",
+          "padNav": true,
+          "hudMin": true,
+          "photoHud": false,
+          "clips": false,
+          "clipLen": 15,
+          "clipHud": false,
+          "padScale": 100,
+          "adsSens": 1.5,
+          "adsMode": "hold",
+          "aimStyle": "bodycam",
+          "netKind": "peerjs",
+          "wsUrl": "",
+          "enemy": {
+            "v2": true,
+            "count": 24,
+            "maxCount": 100,
+            "budget": {
+              "maxMachines": 100,
+              "ambient": 90,
+              "updatesPerStep": 30
+            },
+            "behavior": "patrol",
+            "difficulty": "veteran",
+            "types": {
+              "walker": true,
+              "runner": true,
+              "heavy": true,
+              "sniper": true,
+              "infiltrator": true,
+              "crawler": true,
+              "hk": true,
+              "diver": true,
+              "scout": true,
+              "artillery": true,
+              "swarmer": true
+            },
+            "weapons": {
+              "plasma": true,
+              "minigun": true,
+              "rocket": true,
+              "railgun": true,
+              "emp": true,
+              "melee": true,
+              "talon": true
+            },
+            "npc": {
+              "on": true,
+              "squads": 2
+            },
+            "unlock": false
+          }
+        },
+        "errors": [],
+        "lateShaders": [],
+        "runlog": {
+          "ward": 1,
+          "road": null,
+          "wmode": "medium",
+          "k": 1,
+          "mission": "sabotage",
+          "mods": [
+            "swarm"
+          ],
+          "time": "dusk",
+          "t0": 10135.900000000001,
+          "money0": 0,
+          "spent": 0,
+          "s0": {
+            "kills": 0,
+            "downs": 0,
+            "drones": 0,
+            "handoffs": 0
+          },
+          "bb0": {
+            "seen": 0,
+            "traced": 0,
+            "intrusions": 0,
+            "hijacks": 0,
+            "lost": 0,
+            "drops": 0,
+            "trace": 0
+          },
+          "result": null
+        }
+      },
+      "errors": []
+    },
+    {
+      "name": "pip",
+      "ok": true,
+      "ms": 55177,
+      "method": "photo",
+      "bundle": {
+        "app": "iron-sparrow",
+        "bundle": 1,
+        "version": "0.8.0",
+        "commit": "1b5e837",
+        "time": "2026-12-24T06:40:40.675Z",
+        "page": "https://greiye.github.io/IronSparrow-DroneGame/",
+        "side": "human",
+        "mode": "skirmish",
+        "net": "solo",
+        "ward": {
+          "kind": "arena",
+          "index": 0,
+          "seed": 20261223,
+          "size": "medium",
+          "span": 0,
+          "layout": "angled",
+          "veg": 0.6,
+          "mission": "Quench the Forges",
+          "missionCfg": {
+            "seed": 141828562,
+            "type": "sabotage",
+            "params": {
+              "n": 4
+            },
+            "time": "golden",
+            "mods": [
+              "swarm"
+            ],
+            "dark": "dark"
+          },
+          "time": "golden",
+          "road": null
+        },
+        "view": {
+          "control": "human",
+          "cam": "fpv",
+          "third": true,
+          "gimbal": 0.4188790204786391,
+          "camera": {
+            "pos": [
+              322.01,
+              1.76,
+              -2.96
+            ],
+            "quat": [
+              -0.0003,
+              0.7069,
+              0.0003,
+              0.7073
+            ],
+            "fov": 75
+          }
+        },
+        "human": {
+          "pos": [
+            319.46,
+            -0.04,
+            -2.2
+          ],
+          "yaw": 1.5707963267948966,
+          "pitch": 0,
+          "hp": 1000000,
+          "alive": true,
+          "machine": false
+        },
+        "bot": {
+          "type": "quad",
+          "pos": [
+            317.86,
+            0.35,
+            -2.2
+          ],
+          "yaw": 1.570796461153735,
+          "energy": 20000,
+          "alive": true,
+          "lost": false,
+          "sentry": true
+        },
+        "enemies": {
+          "alive": 36,
+          "kinds": [
+            "walker",
+            "heavy",
+            "runner",
+            "infiltrator",
+            "hk",
+            "crawler",
+            "scout"
+          ]
+        },
+        "perf": {
+          "fps": 23.28776793038151,
+          "preset": "high",
+          "pixelRatio": 0.8,
+          "size": [
+            768,
+            432
+          ],
+          "calls": 1857,
+          "triangles": 2532591,
+          "programs": 70,
+          "geometries": 1640,
+          "textures": 51,
+          "heapMB": 377
+        },
+        "device": {
+          "input": "kbm",
+          "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.8195.19 Safari/537.36",
+          "platform": "Linux x86_64",
+          "dpr": 1,
+          "screen": [
+            960,
+            540
+          ],
+          "viewport": [
+            960,
+            540
+          ],
+          "cores": 4,
+          "memGB": 16,
+          "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "body": "art-fx side-human hud-term field mode-human sf-on"
+        },
+        "settings": {
+          "__pinned": 1,
+          "citySize": "medium",
+          "cityLayout": "angled",
+          "timeOfDay": "golden",
+          "hints": false,
+          "telemetry": false,
+          "dayDefault": 1,
+          "goldenDefault": 1,
+          "gradeOff": 1,
+          "angledDefault": 1,
+          "blur": false,
+          "blurDefault": 1,
+          "bodycam": true,
+          "bodycamDefault": 1,
+          "perf": {
+            "preset": "high",
+            "scale": "auto",
+            "dist": 4000,
+            "shadows": true,
+            "shadowQ": 2048,
+            "pixel": true,
+            "detail": true,
+            "grow": true,
+            "grass": true,
+            "grassD": 1,
+            "fx": true,
+            "fires": true,
+            "pip": true,
+            "dof": false,
+            "fps": false,
+            "fpsCap": 0
+          },
+          "padLook": {},
+          "flightMode": "beginner",
+          "blackHot": false,
+          "shadows": true,
+          "sens": 1,
+          "invert": false,
+          "radio": "auto",
+          "fullscreen": false,
+          "mission": "random",
+          "side": "human",
+          "citySpan": 0,
+          "veg": 60,
+          "nightDark": "dark",
+          "hudStyle": "field",
+          "flatLight": false,
+          "wear": true,
+          "hudSkin": "terminal",
+          "fogOn": true,
+          "mvDither": true,
+          "grade": 0,
+          "fogMult": 1,
+          "artFx": true,
+          "replayIntro": false,
+          "crouchMode": "toggle",
+          "padTouch": "auto",
+          "padLayout": "phone",
+          "padNav": true,
+          "hudMin": true,
+          "photoHud": false,
+          "clips": false,
+          "clipLen": 15,
+          "clipHud": false,
+          "padScale": 100,
+          "adsSens": 1.5,
+          "adsMode": "hold",
+          "aimStyle": "bodycam",
+          "netKind": "peerjs",
+          "wsUrl": "",
+          "enemy": {
+            "v2": true,
+            "count": 24,
+            "maxCount": 100,
+            "budget": {
+              "maxMachines": 100,
+              "ambient": 90,
+              "updatesPerStep": 30
+            },
+            "behavior": "patrol",
+            "difficulty": "veteran",
+            "types": {
+              "walker": true,
+              "runner": true,
+              "heavy": true,
+              "sniper": true,
+              "infiltrator": true,
+              "crawler": true,
+              "hk": true,
+              "diver": true,
+              "scout": true,
+              "artillery": true,
+              "swarmer": true
+            },
+            "weapons": {
+              "plasma": true,
+              "minigun": true,
+              "rocket": true,
+              "railgun": true,
+              "emp": true,
+              "melee": true,
+              "talon": true
+            },
+            "npc": {
+              "on": true,
+              "squads": 2
+            },
+            "unlock": false
+          }
+        },
+        "errors": [],
+        "lateShaders": [],
+        "runlog": {
+          "ward": 1,
+          "road": null,
+          "wmode": "medium",
+          "k": 1,
+          "mission": "sabotage",
+          "mods": [
+            "swarm"
+          ],
+          "time": "dusk",
+          "t0": 10135.900000000001,
+          "money0": 0,
+          "spent": 0,
+          "s0": {
+            "kills": 0,
+            "downs": 0,
+            "drones": 0,
+            "handoffs": 0
+          },
+          "bb0": {
+            "seen": 0,
+            "traced": 0,
+            "intrusions": 0,
+            "hijacks": 0,
+            "lost": 0,
+            "drops": 0,
+            "trace": 0
+          },
+          "result": null
+        }
+      },
+      "errors": []
+    },
+    {
+      "name": "slate",
+      "ok": true,
+      "ms": 62126,
+      "method": "photo",
+      "bundle": {
+        "app": "iron-sparrow",
+        "bundle": 1,
+        "version": "0.8.0",
+        "commit": "1b5e837",
+        "time": "2026-12-24T06:41:42.632Z",
+        "page": "https://greiye.github.io/IronSparrow-DroneGame/",
+        "side": "human",
+        "mode": "skirmish",
+        "net": "solo",
+        "ward": {
+          "kind": "arena",
+          "index": 0,
+          "seed": 20261223,
+          "size": "medium",
+          "span": 0,
+          "layout": "angled",
+          "veg": 0.6,
+          "mission": "Quench the Forges",
+          "missionCfg": {
+            "seed": 141828562,
+            "type": "sabotage",
+            "params": {
+              "n": 4
+            },
+            "time": "golden",
+            "mods": [
+              "swarm"
+            ],
+            "dark": "dark"
+          },
+          "time": "golden",
+          "road": null
+        },
+        "view": {
+          "control": "human",
+          "cam": "fpv",
+          "third": true,
+          "gimbal": 0.4188790204786391,
+          "camera": {
+            "pos": [
+              322.01,
+              1.76,
+              -2.97
+            ],
+            "quat": [
+              0,
+              0.7072,
+              0,
+              0.707
+            ],
+            "fov": 75
+          }
+        },
+        "human": {
+          "pos": [
+            319.46,
+            -0.04,
+            -2.2
+          ],
+          "yaw": 1.5707963267948966,
+          "pitch": 0,
+          "hp": 1000000,
+          "alive": true,
+          "machine": false
+        },
+        "bot": {
+          "type": "quad",
+          "pos": [
+            317.86,
+            0.43,
+            -2.2
+          ],
+          "yaw": 1.570796461153735,
+          "energy": 20000,
+          "alive": true,
+          "lost": false,
+          "sentry": true
+        },
+        "enemies": {
+          "alive": 36,
+          "kinds": [
+            "walker",
+            "heavy",
+            "runner",
+            "infiltrator",
+            "hk",
+            "crawler",
+            "scout"
+          ]
+        },
+        "perf": {
+          "fps": 18.87101979715439,
+          "preset": "high",
+          "pixelRatio": 0.8,
+          "size": [
+            768,
+            432
+          ],
+          "calls": 1865,
+          "triangles": 2533147,
+          "programs": 70,
+          "geometries": 1641,
+          "textures": 51,
+          "heapMB": 350
+        },
+        "device": {
+          "input": "kbm",
+          "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.8195.19 Safari/537.36",
+          "platform": "Linux x86_64",
+          "dpr": 1,
+          "screen": [
+            960,
+            540
+          ],
+          "viewport": [
+            960,
+            540
+          ],
+          "cores": 4,
+          "memGB": 16,
+          "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "body": "art-fx side-human hud-term field mode-human sf-on"
+        },
+        "settings": {
+          "__pinned": 1,
+          "citySize": "medium",
+          "cityLayout": "angled",
+          "timeOfDay": "golden",
+          "hints": false,
+          "telemetry": false,
+          "dayDefault": 1,
+          "goldenDefault": 1,
+          "gradeOff": 1,
+          "angledDefault": 1,
+          "blur": false,
+          "blurDefault": 1,
+          "bodycam": true,
+          "bodycamDefault": 1,
+          "perf": {
+            "preset": "high",
+            "scale": "auto",
+            "dist": 4000,
+            "shadows": true,
+            "shadowQ": 2048,
+            "pixel": true,
+            "detail": true,
+            "grow": true,
+            "grass": true,
+            "grassD": 1,
+            "fx": true,
+            "fires": true,
+            "pip": true,
+            "dof": false,
+            "fps": false,
+            "fpsCap": 0
+          },
+          "padLook": {},
+          "flightMode": "beginner",
+          "blackHot": false,
+          "shadows": true,
+          "sens": 1,
+          "invert": false,
+          "radio": "auto",
+          "fullscreen": false,
+          "mission": "random",
+          "side": "human",
+          "citySpan": 0,
+          "veg": 60,
+          "nightDark": "dark",
+          "hudStyle": "field",
+          "flatLight": false,
+          "wear": true,
+          "hudSkin": "terminal",
+          "fogOn": true,
+          "mvDither": true,
+          "grade": 0,
+          "fogMult": 1,
+          "artFx": true,
+          "replayIntro": false,
+          "crouchMode": "toggle",
+          "padTouch": "auto",
+          "padLayout": "phone",
+          "padNav": true,
+          "hudMin": true,
+          "photoHud": false,
+          "clips": false,
+          "clipLen": 15,
+          "clipHud": false,
+          "padScale": 100,
+          "adsSens": 1.5,
+          "adsMode": "hold",
+          "aimStyle": "bodycam",
+          "netKind": "peerjs",
+          "wsUrl": "",
+          "enemy": {
+            "v2": true,
+            "count": 24,
+            "maxCount": 100,
+            "budget": {
+              "maxMachines": 100,
+              "ambient": 90,
+              "updatesPerStep": 30
+            },
+            "behavior": "patrol",
+            "difficulty": "veteran",
+            "types": {
+              "walker": true,
+              "runner": true,
+              "heavy": true,
+              "sniper": true,
+              "infiltrator": true,
+              "crawler": true,
+              "hk": true,
+              "diver": true,
+              "scout": true,
+              "artillery": true,
+              "swarmer": true
+            },
+            "weapons": {
+              "plasma": true,
+              "minigun": true,
+              "rocket": true,
+              "railgun": true,
+              "emp": true,
+              "melee": true,
+              "talon": true
+            },
+            "npc": {
+              "on": true,
+              "squads": 2
+            },
+            "unlock": false
+          }
+        },
+        "errors": [],
+        "lateShaders": [],
+        "runlog": {
+          "ward": 1,
+          "road": null,
+          "wmode": "medium",
+          "k": 1,
+          "mission": "sabotage",
+          "mods": [
+            "swarm"
+          ],
+          "time": "dusk",
+          "t0": 10135.900000000001,
+          "money0": 0,
+          "spent": 0,
+          "s0": {
+            "kills": 0,
+            "downs": 0,
+            "drones": 0,
+            "handoffs": 0
+          },
+          "bb0": {
+            "seen": 0,
+            "traced": 0,
+            "intrusions": 0,
+            "hijacks": 0,
+            "lost": 0,
+            "drops": 0,
+            "trace": 0
+          },
+          "result": null
+        }
+      },
+      "errors": []
+    },
+    {
+      "name": "night",
+      "ok": true,
+      "ms": 22764,
+      "method": "photo",
+      "bundle": {
+        "app": "iron-sparrow",
+        "bundle": 1,
+        "version": "0.8.0",
+        "commit": "1b5e837",
+        "time": "2026-12-24T06:44:16.335Z",
+        "page": "https://greiye.github.io/IronSparrow-DroneGame/",
+        "side": "human",
+        "mode": "skirmish",
+        "net": "solo",
+        "ward": {
+          "kind": "arena",
+          "index": 0,
+          "seed": 20261223,
+          "size": "medium",
+          "span": 0,
+          "layout": "angled",
+          "veg": 0.6,
+          "mission": "Quench the Forges",
+          "missionCfg": {
+            "seed": 141828562,
+            "type": "sabotage",
+            "params": {
+              "n": 4
+            },
+            "time": "night",
+            "mods": [
+              "swarm"
+            ],
+            "dark": "dark"
+          },
+          "time": "night",
+          "road": null
+        },
+        "view": {
+          "control": "human",
+          "cam": "fpv",
+          "third": true,
+          "gimbal": 0,
+          "camera": {
+            "pos": [
+              321.92,
+              1.75,
+              -2.97
+            ],
+            "quat": [
+              0.0004,
+              0.7073,
+              -0.0004,
+              0.7069
+            ],
+            "fov": 75
+          }
+        },
+        "human": {
+          "pos": [
+            319.37,
+            -0.04,
+            -2.2
+          ],
+          "yaw": 1.5707963267948966,
+          "pitch": 0,
+          "hp": 1000000,
+          "alive": true,
+          "machine": false
+        },
+        "bot": null,
+        "enemies": {
+          "alive": 36,
+          "kinds": [
+            "walker",
+            "heavy",
+            "runner",
+            "infiltrator",
+            "hk",
+            "crawler",
+            "scout"
+          ]
+        },
+        "perf": {
+          "fps": 33.3207487490727,
+          "preset": "high",
+          "pixelRatio": 0.8,
+          "size": [
+            768,
+            432
+          ],
+          "calls": 843,
+          "triangles": 1241769,
+          "programs": 70,
+          "geometries": 1491,
+          "textures": 50,
+          "heapMB": 349
+        },
+        "device": {
+          "input": "kbm",
+          "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.8195.19 Safari/537.36",
+          "platform": "Linux x86_64",
+          "dpr": 1,
+          "screen": [
+            960,
+            540
+          ],
+          "viewport": [
+            960,
+            540
+          ],
+          "cores": 4,
+          "memGB": 16,
+          "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "body": "art-fx side-human hud-term mode-human field sf-on"
+        },
+        "settings": {
+          "__pinned": 1,
+          "citySize": "medium",
+          "cityLayout": "angled",
+          "timeOfDay": "night",
+          "hints": false,
+          "telemetry": false,
+          "dayDefault": 1,
+          "goldenDefault": 1,
+          "gradeOff": 1,
+          "angledDefault": 1,
+          "blur": false,
+          "blurDefault": 1,
+          "bodycam": true,
+          "bodycamDefault": 1,
+          "perf": {
+            "preset": "high",
+            "scale": "auto",
+            "dist": 4000,
+            "shadows": true,
+            "shadowQ": 2048,
+            "pixel": true,
+            "detail": true,
+            "grow": true,
+            "grass": true,
+            "grassD": 1,
+            "fx": true,
+            "fires": true,
+            "pip": true,
+            "dof": false,
+            "fps": false,
+            "fpsCap": 0
+          },
+          "padLook": {},
+          "flightMode": "beginner",
+          "blackHot": false,
+          "shadows": true,
+          "sens": 1,
+          "invert": false,
+          "radio": "auto",
+          "fullscreen": false,
+          "mission": "random",
+          "side": "human",
+          "citySpan": 0,
+          "veg": 60,
+          "nightDark": "dark",
+          "hudStyle": "field",
+          "flatLight": false,
+          "wear": true,
+          "hudSkin": "terminal",
+          "fogOn": true,
+          "mvDither": true,
+          "grade": 0,
+          "fogMult": 1,
+          "artFx": true,
+          "replayIntro": false,
+          "crouchMode": "toggle",
+          "padTouch": "auto",
+          "padLayout": "phone",
+          "padNav": true,
+          "hudMin": true,
+          "photoHud": false,
+          "clips": false,
+          "clipLen": 15,
+          "clipHud": false,
+          "padScale": 100,
+          "adsSens": 1.5,
+          "adsMode": "hold",
+          "aimStyle": "bodycam",
+          "netKind": "peerjs",
+          "wsUrl": "",
+          "enemy": {
+            "v2": true,
+            "count": 24,
+            "maxCount": 100,
+            "budget": {
+              "maxMachines": 100,
+              "ambient": 90,
+              "updatesPerStep": 30
+            },
+            "behavior": "patrol",
+            "difficulty": "veteran",
+            "types": {
+              "walker": true,
+              "runner": true,
+              "heavy": true,
+              "sniper": true,
+              "infiltrator": true,
+              "crawler": true,
+              "hk": true,
+              "diver": true,
+              "scout": true,
+              "artillery": true,
+              "swarmer": true
+            },
+            "weapons": {
+              "plasma": true,
+              "minigun": true,
+              "rocket": true,
+              "railgun": true,
+              "emp": true,
+              "melee": true,
+              "talon": true
+            },
+            "npc": {
+              "on": true,
+              "squads": 2
+            },
+            "unlock": false
+          }
+        },
+        "errors": [],
+        "lateShaders": [],
+        "runlog": {
+          "ward": 1,
+          "road": null,
+          "wmode": "medium",
+          "k": 1,
+          "mission": "sabotage",
+          "mods": [
+            "swarm"
+          ],
+          "time": "dusk",
+          "t0": 7102.5,
+          "money0": 0,
+          "spent": 0,
+          "s0": {
+            "kills": 0,
+            "downs": 0,
+            "drones": 0,
+            "handoffs": 0
+          },
+          "bb0": {
+            "seen": 0,
+            "traced": 0,
+            "intrusions": 0,
+            "hijacks": 0,
+            "lost": 0,
+            "drops": 0,
+            "trace": 0
+          },
+          "result": null
+        }
+      },
+      "errors": []
+    },
+    {
+      "name": "phone-foot",
+      "ok": true,
+      "ms": 5372,
+      "method": "photo",
+      "bundle": {
+        "app": "iron-sparrow",
+        "bundle": 1,
+        "version": "0.8.0",
+        "commit": "1b5e837",
+        "time": "2026-12-24T06:45:11.233Z",
+        "page": "https://greiye.github.io/IronSparrow-DroneGame/",
+        "side": "human",
+        "mode": "skirmish",
+        "net": "solo",
+        "ward": {
+          "kind": "arena",
+          "index": 0,
+          "seed": 20261223,
+          "size": "medium",
+          "span": 0,
+          "layout": "angled",
+          "veg": 0.6,
+          "mission": "Quench the Forges",
+          "missionCfg": {
+            "seed": 141828562,
+            "type": "sabotage",
+            "params": {
+              "n": 4
+            },
+            "time": "golden",
+            "mods": [
+              "swarm"
+            ],
+            "dark": "dark"
+          },
+          "time": "golden",
+          "road": null
+        },
+        "view": {
+          "control": "human",
+          "cam": "fpv",
+          "third": true,
+          "gimbal": 0,
+          "camera": {
+            "pos": [
+              320.81,
+              1.79,
+              1.44
+            ],
+            "quat": [
+              0.0003,
+              0.7073,
+              -0.0003,
+              0.7069
+            ],
+            "fov": 75
+          }
+        },
+        "human": {
+          "pos": [
+            318.26,
+            0,
+            2.21
+          ],
+          "yaw": 1.5707963267948966,
+          "pitch": 0,
+          "hp": 1000000,
+          "alive": true,
+          "machine": false
+        },
+        "bot": null,
+        "enemies": {
+          "alive": 36,
+          "kinds": [
+            "runner",
+            "artillery",
+            "heavy",
+            "crawler",
+            "sniper",
+            "walker",
+            "scout",
+            "diver",
+            "swarmer"
+          ]
+        },
+        "perf": {
+          "fps": 32.43295436108048,
+          "preset": "low",
+          "pixelRatio": 0.75,
+          "size": [
+            647,
+            270
+          ],
+          "calls": 522,
+          "triangles": 937841,
+          "programs": 70,
+          "geometries": 1157,
+          "textures": 46,
+          "heapMB": 334
+        },
+        "device": {
+          "input": "kbm",
+          "ua": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Mobile Safari/537.36",
+          "platform": "Linux x86_64",
+          "dpr": 2.625,
+          "screen": [
+            915,
+            412
+          ],
+          "viewport": [
+            863,
+            360
+          ],
+          "cores": 4,
+          "memGB": 16,
+          "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "body": "art-fx touch phone side-human hud-term hud-min mode-human field sf-on"
+        },
+        "settings": {
+          "__pinned": 1,
+          "citySize": "medium",
+          "cityLayout": "angled",
+          "timeOfDay": "golden",
+          "hints": false,
+          "telemetry": false,
+          "dayDefault": 1,
+          "goldenDefault": 1,
+          "gradeOff": 1,
+          "angledDefault": 1,
+          "blur": false,
+          "blurDefault": 1,
+          "bodycam": true,
+          "bodycamDefault": 1,
+          "perf": {
+            "preset": "low",
+            "scale": "0.5",
+            "dist": 300,
+            "shadows": true,
+            "shadowQ": 1024,
+            "pixel": true,
+            "detail": false,
+            "grow": false,
+            "grass": false,
+            "grassD": 0.3,
+            "fx": false,
+            "fires": false,
+            "pip": false,
+            "dof": false,
+            "fps": false,
+            "fpsCap": 0
+          },
+          "padLook": {},
+          "flightMode": "beginner",
+          "blackHot": false,
+          "shadows": true,
+          "sens": 1,
+          "invert": false,
+          "radio": "auto",
+          "fullscreen": true,
+          "mission": "random",
+          "side": "human",
+          "citySpan": 0,
+          "veg": 60,
+          "nightDark": "dark",
+          "hudStyle": "field",
+          "flatLight": false,
+          "wear": true,
+          "hudSkin": "terminal",
+          "fogOn": true,
+          "mvDither": true,
+          "grade": 0,
+          "fogMult": 1,
+          "artFx": true,
+          "replayIntro": false,
+          "crouchMode": "toggle",
+          "padTouch": "auto",
+          "padLayout": "phone",
+          "padNav": true,
+          "hudMin": true,
+          "photoHud": false,
+          "clips": false,
+          "clipLen": 15,
+          "clipHud": false,
+          "padScale": 100,
+          "adsSens": 1.5,
+          "adsMode": "hold",
+          "aimStyle": "bodycam",
+          "netKind": "peerjs",
+          "wsUrl": "",
+          "enemy": {
+            "v2": true,
+            "count": 24,
+            "maxCount": 100,
+            "budget": {
+              "maxMachines": 40,
+              "ambient": 30,
+              "updatesPerStep": 12
+            },
+            "behavior": "patrol",
+            "difficulty": "veteran",
+            "types": {
+              "walker": true,
+              "runner": true,
+              "heavy": true,
+              "sniper": true,
+              "infiltrator": true,
+              "crawler": true,
+              "hk": true,
+              "diver": true,
+              "scout": true,
+              "artillery": true,
+              "swarmer": true
+            },
+            "weapons": {
+              "plasma": true,
+              "minigun": true,
+              "rocket": true,
+              "railgun": true,
+              "emp": true,
+              "melee": true,
+              "talon": true
+            },
+            "npc": {
+              "on": true,
+              "squads": 2
+            },
+            "unlock": false
+          }
+        },
+        "errors": [],
+        "lateShaders": [],
+        "runlog": {
+          "ward": 1,
+          "road": null,
+          "wmode": "medium",
+          "k": 1,
+          "mission": "sabotage",
+          "mods": [
+            "swarm"
+          ],
+          "time": "dusk",
+          "t0": 9550.900000000023,
+          "money0": 0,
+          "spent": 0,
+          "s0": {
+            "kills": 0,
+            "downs": 0,
+            "drones": 0,
+            "handoffs": 0
+          },
+          "bb0": {
+            "seen": 0,
+            "traced": 0,
+            "intrusions": 0,
+            "hijacks": 0,
+            "lost": 0,
+            "drops": 0,
+            "trace": 0
+          },
+          "result": null
+        }
+      },
+      "errors": []
+    },
+    {
+      "name": "phone-flight",
+      "ok": true,
+      "ms": 10637,
+      "method": "photo",
+      "bundle": {
+        "app": "iron-sparrow",
+        "bundle": 1,
+        "version": "0.8.0",
+        "commit": "1b5e837",
+        "time": "2026-12-24T06:45:20.893Z",
+        "page": "https://greiye.github.io/IronSparrow-DroneGame/",
+        "side": "human",
+        "mode": "skirmish",
+        "net": "solo",
+        "ward": {
+          "kind": "arena",
+          "index": 0,
+          "seed": 20261223,
+          "size": "medium",
+          "span": 0,
+          "layout": "angled",
+          "veg": 0.6,
+          "mission": "Quench the Forges",
+          "missionCfg": {
+            "seed": 141828562,
+            "type": "sabotage",
+            "params": {
+              "n": 4
+            },
+            "time": "golden",
+            "mods": [
+              "swarm"
+            ],
+            "dark": "dark"
+          },
+          "time": "golden",
+          "road": null
+        },
+        "view": {
+          "control": "drone",
+          "cam": "fpv",
+          "third": true,
+          "gimbal": 0.4188790204786391,
+          "camera": {
+            "pos": [
+              316.11,
+              1.16,
+              2.21
+            ],
+            "quat": [
+              0.147,
+              0.6917,
+              -0.147,
+              0.6917
+            ],
+            "fov": 100
+          }
+        },
+        "human": {
+          "pos": [
+            318.26,
+            0,
+            2.21
+          ],
+          "yaw": 1.5707963267948966,
+          "pitch": 0,
+          "hp": 1000000,
+          "alive": true,
+          "machine": false
+        },
+        "bot": {
+          "type": "quad",
+          "pos": [
+            316.66,
+            1.13,
+            2.21
+          ],
+          "yaw": 1.570796461153735,
+          "energy": 20000,
+          "alive": true,
+          "lost": false,
+          "sentry": true
+        },
+        "enemies": {
+          "alive": 34,
+          "kinds": [
+            "runner",
+            "artillery",
+            "heavy",
+            "crawler",
+            "sniper",
+            "walker",
+            "scout",
+            "diver",
+            "swarmer"
+          ]
+        },
+        "perf": {
+          "fps": 24.976419161475544,
+          "preset": "low",
+          "pixelRatio": 0.75,
+          "size": [
+            647,
+            270
+          ],
+          "calls": 516,
+          "triangles": 946906,
+          "programs": 70,
+          "geometries": 1276,
+          "textures": 46,
+          "heapMB": 341
+        },
+        "device": {
+          "input": "kbm",
+          "ua": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Mobile Safari/537.36",
+          "platform": "Linux x86_64",
+          "dpr": 2.625,
+          "screen": [
+            915,
+            412
+          ],
+          "viewport": [
+            863,
+            360
+          ],
+          "cores": 4,
+          "memGB": 16,
+          "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "body": "art-fx touch phone side-human hud-term hud-min field mode-drone"
+        },
+        "settings": {
+          "__pinned": 1,
+          "citySize": "medium",
+          "cityLayout": "angled",
+          "timeOfDay": "golden",
+          "hints": false,
+          "telemetry": false,
+          "dayDefault": 1,
+          "goldenDefault": 1,
+          "gradeOff": 1,
+          "angledDefault": 1,
+          "blur": false,
+          "blurDefault": 1,
+          "bodycam": true,
+          "bodycamDefault": 1,
+          "perf": {
+            "preset": "low",
+            "scale": "0.5",
+            "dist": 300,
+            "shadows": true,
+            "shadowQ": 1024,
+            "pixel": true,
+            "detail": false,
+            "grow": false,
+            "grass": false,
+            "grassD": 0.3,
+            "fx": false,
+            "fires": false,
+            "pip": false,
+            "dof": false,
+            "fps": false,
+            "fpsCap": 0
+          },
+          "padLook": {},
+          "flightMode": "beginner",
+          "blackHot": false,
+          "shadows": true,
+          "sens": 1,
+          "invert": false,
+          "radio": "auto",
+          "fullscreen": true,
+          "mission": "random",
+          "side": "human",
+          "citySpan": 0,
+          "veg": 60,
+          "nightDark": "dark",
+          "hudStyle": "field",
+          "flatLight": false,
+          "wear": true,
+          "hudSkin": "terminal",
+          "fogOn": true,
+          "mvDither": true,
+          "grade": 0,
+          "fogMult": 1,
+          "artFx": true,
+          "replayIntro": false,
+          "crouchMode": "toggle",
+          "padTouch": "auto",
+          "padLayout": "phone",
+          "padNav": true,
+          "hudMin": true,
+          "photoHud": false,
+          "clips": false,
+          "clipLen": 15,
+          "clipHud": false,
+          "padScale": 100,
+          "adsSens": 1.5,
+          "adsMode": "hold",
+          "aimStyle": "bodycam",
+          "netKind": "peerjs",
+          "wsUrl": "",
+          "enemy": {
+            "v2": true,
+            "count": 24,
+            "maxCount": 100,
+            "budget": {
+              "maxMachines": 40,
+              "ambient": 30,
+              "updatesPerStep": 12
+            },
+            "behavior": "patrol",
+            "difficulty": "veteran",
+            "types": {
+              "walker": true,
+              "runner": true,
+              "heavy": true,
+              "sniper": true,
+              "infiltrator": true,
+              "crawler": true,
+              "hk": true,
+              "diver": true,
+              "scout": true,
+              "artillery": true,
+              "swarmer": true
+            },
+            "weapons": {
+              "plasma": true,
+              "minigun": true,
+              "rocket": true,
+              "railgun": true,
+              "emp": true,
+              "melee": true,
+              "talon": true
+            },
+            "npc": {
+              "on": true,
+              "squads": 2
+            },
+            "unlock": false
+          }
+        },
+        "errors": [],
+        "lateShaders": [],
+        "runlog": {
+          "ward": 1,
+          "road": null,
+          "wmode": "medium",
+          "k": 1,
+          "mission": "sabotage",
+          "mods": [
+            "swarm"
+          ],
+          "time": "dusk",
+          "t0": 9550.900000000023,
+          "money0": 0,
+          "spent": 0,
+          "s0": {
+            "kills": 0,
+            "downs": 0,
+            "drones": 0,
+            "handoffs": 0
+          },
+          "bb0": {
+            "seen": 0,
+            "traced": 0,
+            "intrusions": 0,
+            "hijacks": 0,
+            "lost": 0,
+            "drops": 0,
+            "trace": 0
+          },
+          "result": null
+        }
+      },
+      "errors": []
+    }
+  ],
+  "clips": [
+    {
+      "name": "clip-launch",
+      "ok": true,
+      "frames": 48,
+      "fps": 12,
+      "gameSeconds": 4,
+      "wallSeconds": 132.763,
+      "errors": []
+    }
+  ]
+}
