@@ -5,6 +5,16 @@
 
 export const CHANGELOG = [
   {
+    version: '0.8.0', date: '2026-12-24', title: 'Hand over hand',
+    items: [
+      { text: 'Climb by hand: catch a ledge, shimmy along it, climb up, leap to the next one, or climb down over an edge' },
+      { text: 'Building files can hold swing bars, pipes, climbing poles, handholds, balance beams, logs, round towers and zip lines, all usable' },
+      { text: 'Vault low walls at a run without stopping' },
+      { text: 'Hanging spends stamina: run out and your hands slip' },
+      { text: 'Weapon familiarity: a weapon you are new to scatters and reloads slowly; use makes you steadier and faster, and it is kept between runs' },
+    ],
+  },
+  {
     version: '0.7.0', date: '2026-12-23', title: 'Lived-in ward',
     items: [
       { text: 'Furnished buildings: kitchens, bedrooms, living rooms, offices, stores and barracks, with walkways kept clear' },

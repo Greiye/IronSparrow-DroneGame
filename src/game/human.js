@@ -10,6 +10,8 @@ import { buildHumanoid, buildWeapon, poseHumanoid, addGear } from './humanoid.js
 import { GAIT, STUMBLE, freshGait, gaitStep } from './gait.js';
 import { FEEL, freshFeel, setLoad, feelTick, feelLand, feelStep, feelHit, feelPose, feelRoll, feelGear, feelReset } from './bodyFeel.js';
 import { stepPose, pickPose } from './poses.js';
+import { Climber, mantlePath } from './climb.js';
+import { FAM, shotXp } from './familiarity.js';
 import { AUTO_LEAN, freshAutoLean, autoLeanStep } from './autoLean.js';
 import { makeSpring, step as springStep } from '../core/spring.js';
 import { COMFORT_KG } from './loadout.js';
@@ -74,6 +76,7 @@ export function worldGunKind(w, machine) {
   if (machine) return w === 'shotgun' ? 'shotgun' : 'plasma';
   return WORLD_GUN[w] || (HUMAN_WEAPONS[w]?.vm === 'plasma' || HUMAN_WEAPONS[w]?.captured ? 'plasma' : 'xb-repeater');
 }
+const HURTS = new Set(['enemy', 'remote', 'rhuman', 'core', 'shop']); // hits that teach a weapon in full (familiarity.js)
 const shotFilter = (g) => (c) => { const o = g.ownerOf(c); return !o || (o.type !== 'bomb' && o.type !== 'grenade' && o.type !== 'fence'); };
 const _aimD = new THREE.Vector3(), _aimO = new THREE.Vector3(), _aimM = new THREE.Vector3(), _aimB = new THREE.Vector3();
 
@@ -107,6 +110,8 @@ export class Human {
     this.cunning = this.machine ? new Set() : L.cunning; this.scent = this.machine ? 0 : L.scent; this.deckRegenK = L.regenK * (!this.machine && game.role === 'cunning' ? 2 : 1); // the Cunning-man's spare cell
     this.cyber = this.machine ? new Set() : L.cyber; this.healK = this.machine ? 1 : L.healK; this.govCd = 0; this.cyScanT = 0;
     this.weapon = this.weapons[0];
+    this.fam = this.machine ? null : game.familiarity || null; // how used they are to each weapon (familiarity.js)
+    this.climb = new Climber(this); // ledges, bars, poles, beams (climb.js)
     this.cool = 0; this.reloading = 0; this.bloom = 0; this.recoilKick = 0; this.ads = 0; this.swapT = 0; this.meleeT = 0;
     // Bodycam free aim: the gun's offset from the view (f) and its sprung, drawn position (s, v).
     this.fa = { x: 0, y: 0, sx: 0, sy: 0, vx: 0, vy: 0 }; this.freeAim = false;
@@ -230,6 +235,7 @@ export class Human {
   }
 
   showWeapon() {
+    this.fam?.drawn(this.weapon);
     for (const [k, v] of Object.entries(this.vms)) v.visible = k === this.weapon && this.meleeT <= 0;
     // The body holds the same gun the viewmodel does. Slate and hammer: empty hands.
     const wk = worldGunKind(this.weapon, this.machine);
@@ -294,6 +300,11 @@ export class Human {
   // Look for a ledge 0.4–2.3 m above the feet just ahead: vault/mantle onto it.
   tryMantle() {
     const fwd = this.flatForward;
+    const sp = Math.hypot(this.vel.x, this.vel.z);
+    if (this.grounded && sp > 1) { // running at something low: over it without stopping
+      const v = this.climb.vault(new THREE.Vector3(this.vel.x / sp, 0, this.vel.z / sp), sp);
+      if (v) { this.mantle = v; sfx.whoosh(0.8); this.vma.dip.kick(-0.4); return true; }
+    }
     const chest = this.pos.clone().setY(this.pos.y + 1.0);
     const hit = raycast(chest, fwd, 1.3, { excludeBody: this.body }) || raycast(this.pos.clone().setY(this.pos.y + 0.5), fwd, 1.3, { excludeBody: this.body });
     if (!hit) return false;
@@ -306,6 +317,10 @@ export class Human {
     sfx.whoosh(0.8); this.vma.dip.kick(-0.6);
     return true;
   }
+
+  // The hands caught something, or gave out (climb.js).
+  onHold() { sfx.ladder(); this.vma.dip.kick(-0.3); this.game.input.rumble(0.2, 60); }
+  onSlip() { this.game.hud?.toast('Your hands give out', 1200); this.game.input.rumble(0.5, 150); }
 
   // Grapnel line (gadgets.js). mode 'reel': pulled to the anchor b, then vault the ledge if there is one.
   // mode 'zip': hang from a line a→b and slide down it under gravity. Jump lets go either way.
@@ -449,6 +464,9 @@ export class Human {
     if (this.vehicle) return this.seated(dt, inp, active);
 
     let move = new THREE.Vector3();
+    const wish = new THREE.Vector3(); // where the player pushes, flat, length 0..1
+    if (!active && this.climb.held) this.climb.letGo();
+    const held = !!this.climb.held;
     const wl = g.world.waterLevelAt(this.pos.x, this.pos.z);
     const swimming = wl - this.pos.y > 1.3;
     this.swimNow = swimming;
@@ -458,10 +476,11 @@ export class Human {
     this.breath = Math.max(0, Math.min(1, (this.breath ?? 1) + (under ? -dt / 20 : dt / 2.5)));
     if (under && this.breath <= 0) this.damage(10 * dt, 'drowned', { part: 'torso' });
     // Stamina: sprinting, climbing, jumping spend it; weight shrinks it and slows it coming back.
-    tickStamina(this.st, dt, { sprinting: this.sprinting, climbing: !!(this.climbing || this.rope), moving: (this.moved || 0) > 0.5, kg: this.machine ? 0 : this.loadKg });
+    tickStamina(this.st, dt, { sprinting: this.sprinting, climbing: !!(this.climbing || this.rope), hanging: !!this.climb.held, moving: (this.moved || 0) > 0.5, kg: this.machine ? 0 : this.loadKg });
     this.swayT += dt;
     if (this.alive && !this.vehicle && !this.machine) {
-      const sw = swayAt(this.st, this.swayT, { ads: 0.25 + 0.75 * this.ads, stance: this.stance, kg: this.loadKg });
+      const sw = swayAt(this.st, this.swayT, { ads: 0.25 + 0.75 * this.ads, stance: this.stance, kg: this.loadKg }), fk = this.fam?.sway(this.weapon) ?? 1;
+      sw.yaw *= fk; sw.pitch *= fk;
       this.sway.x = sw.yaw * DEG; this.sway.y = sw.pitch * DEG;
       // Heavy breathing once tired, one breath per cycle: you hear yourself run out.
       const br = breathing(this.st), n = Math.floor(this.swayT * br.rate);
@@ -494,8 +513,11 @@ export class Human {
       }
       // Stance: crouch hold/toggle, prone toggle, slide from a sprint.
       const toggle = g.crouchMode === 'toggle';
-      if (inp.prone) this.setStance(this.stance === 'prone' ? 'stand' : 'prone');
-      if (inp.crouchPressed && this.sprinting && this.grounded) { this.slideT = 0.9; sfx.slide(); this.setStance('crouch'); this.vel.setLength(Math.max(this.vel.length(), SLIDE)); }
+      const edge = !held && inp.crouchPressed && this.grounded && !this.sprinting && !this.mantle && !swimming; // climb down over it, or swing under the beam
+      if (edge && inp.moveY ** 2 + inp.moveX ** 2 > 0.09) wish.set(inp.moveX, 0, -inp.moveY).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
+      if (held || (edge && (this.climb.swingUnder() || this.climb.dropDown(wish)))) { /* hanging: crouch lets go (climb.js) */ }
+      else if (inp.prone) this.setStance(this.stance === 'prone' ? 'stand' : 'prone');
+      else if (inp.crouchPressed && this.sprinting && this.grounded) { this.slideT = 0.9; sfx.slide(); this.setStance('crouch'); this.vel.setLength(Math.max(this.vel.length(), SLIDE)); }
       else if (toggle && inp.crouchPressed) this.setStance(this.stance === 'crouch' ? 'stand' : 'crouch');
       else if (!toggle && this.stance !== 'prone' && this.slideT <= 0) this.setStance(inp.crouch ? 'crouch' : 'stand');
       if (swimming && this.stance !== 'stand') this.setStance('stand');
@@ -518,10 +540,11 @@ export class Human {
       this.wetT = wade > 0.1 || swimming ? 6 : Math.max(0, (this.wetT || 0) - dt); // wet boots squelch for a while
       move.set(inp.moveX, 0, -inp.moveY);
       if (move.lengthSq() > 1) move.normalize();
-      move.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw).multiplyScalar(speed * (this.ads > 0.5 ? 0.7 : 1));
-      this.sprinting = sprint && move.lengthSq() > 1;
+      wish.copy(move.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw));
+      move.multiplyScalar(speed * (this.ads > 0.5 ? 0.7 : 1));
+      this.sprinting = sprint && move.lengthSq() > 1 && !this.climb.held && !this.climb.balancing;
       { const G = this._gs; G.inMag = Math.min(1, Math.hypot(inp.moveX || 0, inp.moveY || 0)); G.inX = move.x; G.inZ = move.z; G.target = speed; }
-      if (inp.jump && !this.mantle && this.legsHurt < 2) {
+      if (inp.jump && !this.mantle && !this.climb.held && this.legsHurt < 2) {
         if (this.stance !== 'stand') this.setStance('stand');
         else if (this.tryMantle()) spend(this.st, STAMINA.mantle);
         else if ((this.grounded || swimming) && (swimming || this.machine || canJump(this.st))) {
@@ -539,11 +562,13 @@ export class Human {
       const m = this.mantle;
       m.t += dt / m.dur;
       const k = Math.min(1, m.t);
-      const p = m.from.clone().lerp(m.to, k); p.y = mix(m.from.y, m.to.y, Math.min(1, k * 1.6)) + Math.sin(k * Math.PI) * 0.15;
+      const p = mantlePath(m, k);
       this.body.setNextKinematicTranslation({ x: p.x, y: p.y + this.S.center, z: p.z });
       this.pos.copy(p);
       this.vy = 0; this.vel.set(0, 0, 0);
-      if (k >= 1) this.mantle = null;
+      if (k >= 1) { this.mantle = null; if (m.exit) this.vel.copy(m.exit); } // a vault keeps its speed
+    } else if (this.climb.held) {
+      this.climb.step(dt, inp, wish);
     } else if (this.ladderStep(dt, inp, move, active)) {
       // on a ladder
     } else {
@@ -564,6 +589,7 @@ export class Human {
           this.vel.x += (move.x * sk - this.vel.x) * Math.min(1, acc * dt);
           this.vel.z += (move.z * sk - this.vel.z) * Math.min(1, acc * dt);
         }
+        if (this.grounded && active && this.stance !== 'prone') this.climb.balance(wish); else this.climb.balancing = false;
       }
       this.vy -= 9.81 * dt * (swimming ? 0.2 : 1);
       // Crouch held while swimming dives (down to ~3 m); let go and you bob back up.
@@ -602,10 +628,11 @@ export class Human {
       this.pos.set(next.x, next.y - this.S.center, next.z);
       this.moved = Math.hypot(mv.x, mv.z) / Math.max(dt, 1e-3);
       this._mvx = mv.x / Math.max(dt, 1e-3); this._mvz = mv.z / Math.max(dt, 1e-3);
+      if (active && !this.grounded && !swimming && this.climb.tryGrab(dt, wish)) { this.sprinting = false; this.airT = 0; }
     }
     { // Gait states from what the body actually did this frame (gait.js).
       const G = this._gs;
-      if (this.rope || this.mantle || this.climbing) { this._mvx = this._mvz = 0; }
+      if (this.rope || this.mantle || this.climbing || this.climb.held) { this._mvx = this._mvz = 0; }
       G.vx = this._mvx; G.vz = this._mvz; G.grounded = this.grounded && !this.swimNow; G.land = this._land;
       G.stumbleK = this.cyber.has('spring-shanks') ? 0.5 : 1;
       gaitStep(this.gait, dt, G);
@@ -620,7 +647,7 @@ export class Human {
     if (g.adsMode === 'toggle') { if (inp.aim && !this._aimPrev) this.aimLatch = !this.aimLatch; if (this.sprinting || this.reloading > 0 || !active) this.aimLatch = false; }
     this._aimPrev = inp.aim;
     // The hack deck has no sights: holding Fire (or aim) raises the slate up close to read it.
-    const aimWant = !this.swimNow && this.weapon !== 'hammer' && (this.weapon === 'hack' ? inp.fire || inp.aim : g.adsMode === 'toggle' ? this.aimLatch : inp.aim);
+    const aimWant = !this.swimNow && !(this.climb.held && this.weapon !== 'pistol') && this.weapon !== 'hammer' && (this.weapon === 'hack' ? inp.fire || inp.aim : g.adsMode === 'toggle' ? this.aimLatch : inp.aim);
     this.ads += ((active && aimWant && !this.sprinting && this.slideT <= 0 && this.reloading <= 0 ? 1 : 0) - this.ads) * Math.min(1, 14 * dt);
     if (this.reloading > 0) {
       this.reloading -= dt;
@@ -630,7 +657,7 @@ export class Human {
     this.tickDroppedMags(dt);
     if (this.meleeT > 0) {
       const before = this.meleeT;
-      this.meleeT -= dt;
+      this.meleeT -= dt / (this.fam?.time(this.meleeKind) ?? 1);
       if (before > 0.32 && this.meleeT <= 0.32) this.meleeHit();
       if (this.meleeT <= 0) this.showWeapon();
     }
@@ -652,8 +679,8 @@ export class Human {
     this.anim.work = Math.max(0, Math.min(1, (this.anim.work || 0) + (this.workT > 0 ? 6 : -6) * dt));
     this.anim.workPh = (this.anim.workPh || 0) + dt * 11;
     // Move poses (poses.js): crawl, slide, vault, ladder, rope, jump/fall.
-    this.airT = this.grounded || this.climbing || this.mantle || this.rope ? 0 : (this.airT || 0) + dt;
-    const ps = stepPose(this._pose ||= { pose: null, k: 0 }, this.vehicle || this.anim.pilot ? null : pickPose({ stance: this.stance, slide: this.slideT > 0, mantle: !!this.mantle, climbing: !!this.climbing, rope: !!this.rope, airT: this.airT, vy: this.vy, swim: this.swimNow }), dt);
+    this.airT = this.grounded || this.climbing || this.mantle || this.rope || this.climb.held ? 0 : (this.airT || 0) + dt;
+    const ps = stepPose(this._pose ||= { pose: null, k: 0 }, this.vehicle || this.anim.pilot ? null : pickPose({ stance: this.stance, slide: this.slideT > 0, mantle: !!this.mantle, climbing: !!this.climbing || this.climb.held?.kind === 'pole', rope: !!this.rope || !!this.climb.held, airT: this.airT, vy: this.vy, swim: this.swimNow }), dt);
     this.anim.pose = ps.pose; this.anim.poseK = ps.k;
     this.anim.mantleT = this.mantle?.t || 0;
     this.anim.climbPh = (this.pos.y / 0.45) * Math.PI;
@@ -666,7 +693,7 @@ export class Human {
     this.anim.crouchK = this.stance === 'crouch' ? 1 - this.peekUp * (AUTO_LEAN.POP_EYE - STANCE.crouch.eye) / (STANCE.stand.eye - STANCE.crouch.eye) : 0;
     const m = this.model;
     m.root.position.copy(this.pos);
-    m.root.rotation.set(this.stance === 'prone' ? -1.45 : 0, this.yaw, this.lean * -0.25 + feelRoll(this.feel), 'YXZ');
+    m.root.rotation.set(this.stance === 'prone' ? -1.45 : 0, this.climb.facing ?? this.yaw, this.lean * -0.25 + feelRoll(this.feel), 'YXZ');
     if (this.stance === 'prone') m.root.position.y += 0.2;
     poseHumanoid(m, this.anim);
     feelGear(this.feel, m.gear);
@@ -721,6 +748,13 @@ export class Human {
     this.light.intensity = this.flashlight && this.game.controlMode !== 'drone' ? 40 : 0;
   }
 
+  swing() { this.meleeT = 0.5; this.meleeKind = this.weapon === 'hammer' ? 'hammer' : 'machete'; this.fam?.drawn(this.meleeKind); }
+  // An attack taught something: say so when it reached a new level.
+  learn(k, xp, hit) {
+    const now = this.fam?.earn(k, xp, hit);
+    if (now) { this.game.hud?.toast(`${HUMAN_WEAPONS[k]?.name || 'Machete'}: ${now}`, 1600); this.game.saveFamiliarity?.(); }
+  }
+
   handleWeapons(inp, dt = 1 / 60) {
     const g = this.game;
     // While a hack session is open, 1-3 answer the terminal instead of switching weapons.
@@ -732,12 +766,12 @@ export class Human {
     if (inp.swap || inp.weapon1 || inp.weapon2 || inp.weapon3 || inp.weapon4) {
       const W = this.weapons;
       const next = inp.weapon4 && W.includes('hammer') ? 'hammer' : inp.weapon1 ? W[0] : inp.weapon2 ? W[1] : inp.weapon3 ? W[2] : W[(W.indexOf(this.weapon) + 1) % W.length];
-      if (next !== this.weapon) { this.weapon = next; this.reloading = 0; this.plan = null; this.rHold = -1; this.magKnown = false; this.swapT = 0.35 * (this.W(next).swap || 1); this.showWeapon(); sfx.swap(); }
+      if (next !== this.weapon) { this.weapon = next; this.reloading = 0; this.plan = null; this.rHold = -1; this.magKnown = false; this.swapT = 0.35 * (this.W(next).swap || 1) * (this.fam?.time(next) ?? 1); this.showWeapon(); sfx.swap(); }
     }
     if (inp.check) g.checkT = performance.now(); // diegetic HUD: look over your mag and yourself
     if (inp.flashlight) { if (this.machine) { g.redVision = !g.redVision; sfx.beep(); } else this.flashlight = !this.flashlight; }
     if (inp.melee && this.meleeT <= 0) {
-      this.meleeT = 0.5;
+      this.swing();
       if (this.weapon !== 'hammer') { for (const v of Object.values(this.vms)) v.visible = false; this.blade.visible = true; }
       sfx.slash();
     }
@@ -759,7 +793,7 @@ export class Human {
     }
     if (W.gadget) {
       if (W.tool) { // hammer swing: same arc and hit as the machete
-        if (inp.firePressed && this.meleeT <= 0) { this.meleeT = 0.5; sfx.slash(); }
+        if (inp.firePressed && this.meleeT <= 0) { this.swing(); sfx.slash(); }
         return;
       }
       if (inp.firePressed && deck && !deck.active) {
@@ -768,7 +802,7 @@ export class Human {
       }
       return;
     }
-    if (this.swimNow && this.weapon !== 'pistol') { if (inp.firePressed) g.hud?.toast('Treading water: only the hand-bow fires', 1000); return; }
+    if ((this.swimNow || this.climb.held) && this.weapon !== 'pistol') { if (inp.firePressed) g.hud?.toast(`${this.swimNow ? 'Treading water' : 'Holding on'}: only the hand-bow fires`, 1000); return; }
     const want = W.auto ? inp.fire : inp.firePressed;
     // Thumbing bolts in one at a time: pulling the trigger stops and fires what is already in.
     if (want && this.reloading > 0 && this.plan?.kind === 'thumb' && a.mag > 0) { this.reloading = 0; this.plan = null; this.reloadP = -1; }
@@ -777,7 +811,7 @@ export class Human {
       a.mag--; this.magKnown = false;
       this.cool = 1 / W.rate;
       this.noiseT = 2 * (W.noise ?? 1);
-      const stanceK = { stand: 1, crouch: 0.75, prone: 0.5 }[this.stance];
+      const famK = this.fam?.sway(this.weapon) ?? 1, stanceK = { stand: 1, crouch: 0.75, prone: 0.5 }[this.stance] * famK; // unfamiliar hands scatter more and kick harder
       const spread = ((this.ads > 0.5 ? W.adsSpread : W.spread) + this.bloom + (this.vel.length() > 1 ? 0.8 : 0)) * stanceK * (this.cyber.has('steady-servos') ? 0.7 : [1, 1.8, 2.5][this.armsHurt]) + (this.crippled('head') ? 0.6 : 0);
       // 3rd person: the bolt leaves the gun in the body's hands, aimed at the crosshair point, so it
       // needs the body's own line of sight (no shooting round corners from the shoulder camera).
@@ -788,7 +822,7 @@ export class Human {
       aim.add(new THREE.Vector3((Math.random() - 0.5) * k * 2, (Math.random() - 0.5) * k * 2, (Math.random() - 0.5) * k * 2)).normalize();
       // Free aim: rounds leave the muzzle along the barrel, not the centre of the screen.
       const origin = tp ? tpFrom : this.freeAim ? this.vms[this.weapon].userData.muzzle.getWorldPosition(new THREE.Vector3()).addScaledVector(aim, -0.6) : g.camera.position.clone();
-      let headshot = false;
+      let headshot = false, hurt = false;
       // One ray per pellet, spread in a cone around the aim point (short range keeps it a close-quarters gun).
       const cone = Math.tan((W.cone || 0) * DEG);
       for (let p = 0; p < (W.pellets || 1); p++) {
@@ -798,9 +832,10 @@ export class Human {
         if (cb) cb.fire();
         const res = g.combat.hitscan(origin, dir, W.range, W.dmg, this, false, W.tracer ?? (cb ? 0x6b5a44 : W.xbow ? BOLT_TRACER : undefined), 70 * (W.noise ?? 1), cb ? (e, hit, hs) => cb.onEnemy(e, hit, hs, origin) : null, !!W.xbow);
         if (cb) cb.landed(res, origin, dir);
-        headshot ||= !!res?.headshot;
+        headshot ||= !!res?.headshot; hurt ||= HURTS.has(res?.hit?.owner?.type);
       }
       if (headshot) g.hud.toast('HEADSHOT', 500);
+      this.learn(this.weapon, shotXp(W), hurt);
       const muzzle = tp ? tpFrom.clone() : this.vms[this.weapon].userData.muzzle.getWorldPosition(new THREE.Vector3());
       if (W.xbow) sfx.weapon(this.weapon); // a crossbow looses: no flash; each has its own voice (audio.js WEAPON_VOICES)
       else if (!W.bolt) { g.combat.muzzleFlash(muzzle, true); sfx.weapon(this.weapon); }
@@ -929,11 +964,11 @@ export class Human {
   W(k) { return modStats(k, this.game.mods?.[k]); }
   refitMods() {
     for (const [k, vm] of Object.entries(this.vms || {})) applyModVisuals(vm, this.game.mods?.[k]);
-    for (const [k, a] of Object.entries(this.ammo || {})) fitCapacity(a, this.W(k).mag);
+    for (const [k, a] of Object.entries(this.ammo || {})) { fitCapacity(a, this.W(k).mag); this.fam?.setWeight(k, this.W(k).heft ?? 1); }
   }
 
   // Hurt arms slow every reload; the Grip-hands implant speeds it up.
-  reloadK() { return (1 + 0.3 * this.armsHurt) * (this.cyber.has('grip-hands') ? 0.65 : 1); }
+  reloadK() { return (1 + 0.3 * this.armsHurt) * (this.cyber.has('grip-hands') ? 0.65 : 1) * (this.fam?.time(this.weapon) ?? 1); }
   startReload(W, fast = false) {
     const plan = reloadPlan(this.ammo[this.weapon], W, W.mag, { fast });
     if (!plan) return false;
@@ -1030,16 +1065,18 @@ export class Human {
 
   // Machete: hits machines/mercenaries in front and clears foliage.
   meleeHit() {
-    const g = this.game;
+    const g = this.game, k = this.meleeKind, dmg = 70 * (this.fam?.damage(k) ?? 1), arc = 0.8 * (this.fam?.arc(k) ?? 1);
+    let hurt = false;
     const fwd = this.flatForward, eye = this.eye;
     const tip = this.pos.clone().setY(this.pos.y + 1).addScaledVector(fwd, 1.4);
     const cut = g.world.cut?.(tip, 1.6) || 0;
     if (cut) { g.net?.send({ t: 'cut', p: tip.toArray().map((v) => +v.toFixed(2)), r: 1.6 }); g.combat.leaves?.(tip); }
     for (const e of g.enemies?.list || []) {
       const to = e.center.sub(eye);
-      if (to.length() < 2.6 + (e.T.scale || 1) * 0.3 && fwd.angleTo(to.setY(0).normalize()) < 0.8) { g.hitEnemy(e, 70, fwd.clone().multiplyScalar(4), e.center); sfx.hit(); }
+      if (to.length() < 2.6 + (e.T.scale || 1) * 0.3 && fwd.angleTo(to.setY(0).normalize()) < arc) { hurt = true; g.hitEnemy(e, dmg, fwd.clone().multiplyScalar(4), e.center); sfx.hit(); }
     }
     g.mercs?.meleeFrom(this, eye, fwd);
+    this.learn(k, FAM.MELEE_XP, hurt);
   }
 
   resupply(dt) {
@@ -1123,6 +1160,7 @@ export class Human {
   }
 
   dispose() {
+    this.game.saveFamiliarity?.();
     for (const d of this.droppedMags) this.game.scene.remove(d.mesh);
     this.droppedMags.length = 0;
     this.game.thermal.remove(this.model.root);

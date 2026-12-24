@@ -1,5 +1,6 @@
 /* Gunsmith (the bowyer's bench; the file keeps its old name): mods fitted to the magazine crossbows.
    Four slots per crossbow (sight, rail, magazine, stock); each option scales the base HUMAN_WEAPONS stats.
+   heft: how it changes the weight, which costs a little familiarity until the hands adjust (familiarity.js).
    Fitted mods persist between runs; fitting costs silver. A few mods also show on the viewmodel
    (string-hush dampers, long rail, long glass). */
 import * as THREE from 'three';
@@ -10,32 +11,32 @@ export const MOD_SLOTS = {
     name: 'Sight',
     opts: {
       iron: { name: 'Iron', cost: 0, info: 'Bodycam aim.' },
-      reflex: { name: 'Reflex', cost: 60, info: 'Aimed spread −20%.', fx: { adsSpread: 0.8 } },
-      glass: { name: 'Long glass', cost: 120, info: 'Aimed spread −40%, hip spread +15%.', fx: { adsSpread: 0.6, spread: 1.15 } },
+      reflex: { name: 'Reflex', cost: 60, info: 'Aimed spread −20%.', fx: { heft: 1.03, adsSpread: 0.8 } },
+      glass: { name: 'Long glass', cost: 120, info: 'Aimed spread −40%, hip spread +15%.', fx: { heft: 1.12, adsSpread: 0.6, spread: 1.15 } },
     },
   },
   barrel: {
     name: 'Rail',
     opts: {
       std: { name: 'Standard', cost: 0, info: '' },
-      long: { name: 'Long rail', cost: 80, info: 'Range +30%, spread −15%, recoil +10%.', fx: { range: 1.3, spread: 0.85, adsSpread: 0.85, recoil: 1.1 } },
-      hush: { name: 'String-hush', cost: 140, info: 'Felt dampers on the string: machines hear the loose at 40% range. Damage −8%.', fx: { dmg: 0.92, noise: 0.4 } },
+      long: { name: 'Long rail', cost: 80, info: 'Range +30%, spread −15%, recoil +10%.', fx: { heft: 1.15, range: 1.3, spread: 0.85, adsSpread: 0.85, recoil: 1.1 } },
+      hush: { name: 'String-hush', cost: 140, info: 'Felt dampers on the string: machines hear the loose at 40% range. Damage −8%.', fx: { heft: 1.05, dmg: 0.92, noise: 0.4 } },
     },
   },
   mag: {
     name: 'Magazine',
     opts: {
       std: { name: 'Standard', cost: 0, info: '' },
-      ext: { name: 'Tall magazine', cost: 90, info: 'Capacity +50%, reload +20%.', fx: { mag: 1.5, reload: 1.2 } },
-      quick: { name: 'Twin clips', cost: 70, info: 'Reload −30%.', fx: { reload: 0.7 } },
+      ext: { name: 'Tall magazine', cost: 90, info: 'Capacity +50%, reload +20%.', fx: { heft: 1.2, mag: 1.5, reload: 1.2 } },
+      quick: { name: 'Twin clips', cost: 70, info: 'Reload −30%.', fx: { heft: 1.12, reload: 0.7 } },
     },
   },
   stock: {
     name: 'Stock',
     opts: {
       std: { name: 'Standard', cost: 0, info: '' },
-      heavy: { name: 'Weighted', cost: 70, info: 'Recoil −30%, swap slower.', fx: { recoil: 0.7, swap: 1.3 } },
-      skel: { name: 'Skeleton', cost: 50, info: 'Swap faster, recoil +15%.', fx: { recoil: 1.15, swap: 0.7 } },
+      heavy: { name: 'Weighted', cost: 70, info: 'Recoil −30%, swap slower.', fx: { heft: 1.25, recoil: 0.7, swap: 1.3 } },
+      skel: { name: 'Skeleton', cost: 50, info: 'Swap faster, recoil +15%.', fx: { heft: 0.85, recoil: 1.15, swap: 0.7 } },
     },
   },
 };
@@ -64,7 +65,7 @@ export function modStats(key, fit) {
   const id = key + JSON.stringify(fit);
   let s = cache.get(id);
   if (s) return s;
-  s = { ...W, noise: 1, swap: 1 };
+  s = { ...W, noise: 1, swap: 1, heft: 1 };
   for (const slot of Object.keys(MOD_SLOTS)) {
     const fx = MOD_SLOTS[slot].opts[fit[slot]]?.fx;
     if (fx) for (const [k, v] of Object.entries(fx)) s[k] = (s[k] ?? 1) * v;

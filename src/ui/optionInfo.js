@@ -59,6 +59,7 @@ export const INFO = {
   'opt-mutebg': 'Silences the game while you are in another tab or app.',
   // Controls tables (data-info on a cell).
   'ctl-reload': 'Tap: reload; the part-used magazine goes back in its pouch. Double-tap: fast reload; the old magazine drops (walk over it to pick it up). Hold: check the magazine; hold longer to count it exactly, longer still to pack loose bolts into your spare magazines.',
+  'ctl-climb': 'Jump and push toward a ledge, bar, pipe, pole or zip line to catch it. Then jump climbs up or leaps off, left and right move along, and crouch lets go. Crouch at an edge climbs down to hang from it. Run at something low and jump to vault it without stopping. Hanging spends stamina.',
   'ctl-kit': 'Gadgets: smoke pot, rattler, snap-jaw, pavise, grapnel (reel up, or aim down to string a zipline), mimic-beacon, fibre spool, signal coffin. Crafting one costs scrap.',
   'ctl-sprint': 'Sprinting and jumping spend stamina. Run out and you are winded until you get your breath back. Heavier kit means less stamina.',
   'ctl-interact': 'Bell-posts, doors and loot. Hold near your Sparrow to weld and repair it. Hold standing still to rig a Field-Blind.',

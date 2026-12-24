@@ -10,6 +10,7 @@ export const STAMINA = {
   jump: 12, // each
   mantle: 8, // each
   climb: 5, // per second on a ladder or rope
+  hang: 8, // per second hanging by the hands (climb.js): about 12 s from full with a light kit
   regen: 16, // per second standing still
   regenMove: 10, // per second walking
   delay: 0.9, // seconds after spending before it comes back
@@ -43,11 +44,11 @@ export function spend(st, amount) {
   return true;
 }
 
-/* One tick. sprinting, climbing: spending; moving: walking (slower regen); kg: what you carry.
+/* One tick. sprinting, climbing, hanging: spending; moving: walking (slower regen); kg: what you carry.
    Mutates st; returns it. */
-export function tickStamina(st, dt, { sprinting = false, climbing = false, moving = false, kg = COMFORT_KG } = {}) {
+export function tickStamina(st, dt, { sprinting = false, climbing = false, hanging = false, moving = false, kg = COMFORT_KG } = {}) {
   st.max = maxStamina(kg);
-  const drain = (sprinting ? STAMINA.sprint : 0) + (climbing ? STAMINA.climb : 0);
+  const drain = (sprinting ? STAMINA.sprint : 0) + (climbing ? STAMINA.climb : 0) + (hanging ? STAMINA.hang : 0);
   if (drain > 0) {
     st.v = Math.max(0, st.v - drain * dt * (1 + over(kg) * 0.012));
     st.rest = STAMINA.delay;
