@@ -78,3 +78,18 @@ test('wards place building files inside their slots, and the pool never moves th
     }
   }
 });
+
+test('parkour pieces load: round parts, the lines to hold, and cables that are not solid', () => {
+  const piece = (id, x, y, z, yaw = 0) => [1, id, 0, x, y, z, yaw];
+  const p = parseBuildingFile({ ...save, cells: [], walls: [], pieces: [
+    piece('bar', 0, 3, 0), piece('bar', 2, 3, 0, Math.PI), piece('balanceBeam', 0, 2, 5), piece('climbPole', 5, 1.5, 0), piece('climbPole', 5, 4.5, 0),
+    piece('handhold', 0, 2, -4), piece('log', 0, 0.4, 3), piece('roundTower', -5, 1.5, 0), piece('pipe', 0, 4, 0, Math.PI / 2), piece('zipLine', 9, 5, 0), piece('zipLine', 9, 7, 8),
+  ] });
+  assert.equal(p.boxes.length, 9, 'everything but the two cables is solid');
+  assert.deepEqual(p.boxes.filter((b) => b.round).map((b) => b.src + b.round).sort(), ['barx', 'barx', 'climbPoley', 'climbPoley', 'logx', 'pipex', 'roundTowery']);
+  const of = (k) => p.holds.filter((l) => l.kind === k), len = (l) => Math.hypot(...l.a.map((v, i) => l.b[i] - v));
+  assert.deepEqual(of('bar').map((l) => Math.round(len(l) * 100) / 100), [4, 4, 4], 'two bars end to end are one, then the beam and the pipe');
+  assert.equal(of('pole').length, 1); assert.ok(Math.abs(len(of('pole')[0]) - 6) < 1e-6);
+  const [zip] = of('zip');
+  assert.equal(of('zip').length, 1); assert.ok(zip.a[1] - zip.b[1] > 3.99, 'runs from the high end to the low one');
+});

@@ -3,6 +3,7 @@
    - God mode: the Falconer takes no damage and the flying Sparrow never runs out of wind.
    - Go: jump to each cage, Loom junction, forge, relay, objective… in turn (src/game/devPlaces.js).
    - Give: any weapon, full ammo and kit, silver, a Sparrow, free crossbow fittings, the Sparrow builder.
+   - Familiarity: how fast weapons are learned, and a level for the one in hand (not saved).
    - Writ: start any mission type here, or win / lose the one running.
    - Spawn: any machine kind, a few metres ahead of whoever you are controlling.
    - Navigation: teleport ahead, back home, or to a random street; clear every machine; the F8 AI overlay.
@@ -81,6 +82,8 @@ export class DevDebug {
       <div class="row"><button type="button" data-a="ahead">Jump 30 m</button><button type="button" data-a="home">Home</button><button type="button" data-a="random">Random street</button></div>
       <div class="row"><select data-k="weapon" aria-label="Weapon">${options(weapons)}</select><button type="button" data-a="weapon">Give</button></div>
       <div class="row"><button type="button" data-a="supplies">Ammo + kit</button><button type="button" data-a="silver">+500 silver</button><button type="button" data-a="sparrow">+Sparrow</button><button type="button" data-a="fittings">Free fittings</button><button type="button" data-a="builder">Sparrow builder</button></div>
+      <div class="row"><select data-k="famrate" aria-label="Weapon familiarity rate">${options([['normal', 'Familiarity: normal'], ['off', 'Familiarity: frozen'], ['x10', 'Familiarity: ×10'], ['x100', 'Familiarity: ×100'], ['max', 'Familiarity: all mastered']])}</select></div>
+      <div class="row"><button type="button" data-f="0">New to it</button><button type="button" data-f="0.5">Half</button><button type="button" data-f="1">Mastered</button><button type="button" data-f="reset">Reset all</button></div>
       <div class="row"><select data-k="writ" aria-label="Writ">${options(writs)}</select><button type="button" data-a="writ">Start</button></div>
       <div class="row"><button type="button" data-a="win">Win writ</button><button type="button" data-a="lose">Lose writ</button></div>
       <div class="row"><select data-k="type" aria-label="Machine">${options(TYPE_IDS.map((k) => [k, ENEMY_TYPES[k].name]))}</select><button type="button" data-a="spawn">Spawn</button></div>
@@ -92,6 +95,7 @@ export class DevDebug {
       const k = ev.target.dataset.k;
       if (k === 'god') this.god = ev.target.checked;
       if (k === 'ai') this.hooks.toggleAi?.();
+      if (k === 'famrate') { this.hooks.famRate?.(ev.target.value); ev.target.blur(); }
     });
     const picked = (k) => el.querySelector(`[data-k=${k}]`).value;
     const H = this.hooks;
@@ -106,6 +110,7 @@ export class DevDebug {
       lose: () => H.endMission?.(false),
     };
     el.addEventListener('click', (ev) => {
+      const f = ev.target.dataset?.f; if (f) { this.hooks.famLevel?.(f === 'reset' ? null : +f); ev.target.blur(); return; }
       const a = ev.target.dataset?.a; if (!a) return;
       if (acts[a]) acts[a]();
       else if (['ahead', 'home', 'random'].includes(a)) H.teleport?.(a);

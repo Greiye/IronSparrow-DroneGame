@@ -14,7 +14,7 @@
    A bare BuildWorld save ({ format: "build-world", ... }) also loads, as front "-z", any district.
 
    parseBuildingFile() turns either into a prefab: merged axis-aligned boxes for cells and edge walls,
-   oriented boxes for Valheim pieces, its footprint in 4 m tiles, height and floors, and its gameplay
+   oriented boxes for Valheim pieces, the lines you can hold (holds), its footprint in 4 m tiles, height and floors, and its gameplay
    markers (spawns, loot). Coordinates are local: footprint centred on x = z = 0, ground at y = 0, door
    side toward -z (the same frame as a ward building's yaw, so the generator rotates it like any other). */
 import { TILE } from './constants.js';
@@ -27,7 +27,13 @@ export const MAT_MAP = { wood: 'wood', core: 'concrete', stone: 'concrete', bric
 const PIECE_SIZE = {
   floor: [2, 0.2, 2], floorS: [1, 0.2, 1], wall: [2, 2, 0.2], halfWall: [2, 1, 0.2], beam: [2, 0.2, 0.2], pole: [0.2, 2, 0.2], poleS: [0.2, 1, 0.2],
   roof26: { run: 2, rise: 1 }, roof45: { run: 2, rise: 2 }, stairs: { run: 2, rise: 2 },
+  // Parkour group. ROUND ones are drawn and solid as cylinders along the axis named there.
+  balanceBeam: [4, 0.2, 0.2], bar: [2, 0.08, 0.08], pipe: [4, 0.12, 0.12], climbPole: [0.08, 3, 0.08], handhold: [2, 0.2, 0.3],
+  log: [2, 0.8, 0.8], roundTower: [4, 3, 4], zipLine: { run: 8, rise: 2, cable: true },
 };
+const ROUND = { bar: 'x', pipe: 'x', log: 'x', climbPole: 'y', roundTower: 'y' };
+// Parts thin enough to close a hand round (src/game/climb.js): lying ones are swung on, gone along or balanced on, upright ones climbed.
+const HOLD = { beam: 'bar', balanceBeam: 'bar', bar: 'bar', pipe: 'bar', pole: 'pole', poleS: 'pole', climbPole: 'pole', zipLine: 'zip' };
 const FRONT_YAW = { '-z': 0, '+x': -Math.PI / 2, '+z': Math.PI, '-x': Math.PI / 2 }; // turn that brings the door side to -z
 
 /* Greedy merge of unit cells (a Set of "x,y,z" keys of one material) into boxes, in cell units. */
@@ -44,6 +50,32 @@ function mergeCells(cells) {
     out.push([x, y, z, nx, ny, nz]);
   }
   return out;
+}
+
+/* What can be held, as lines { kind, a, b, r } between two points [x, y, z]. Parts placed end to end become one
+   line, so nobody stops at a joint. Bars and poles run either way; a zip line runs from its high end to its low one. */
+function holdLines(boxes) {
+  const lines = [];
+  for (const b of boxes) {
+    const kind = HOLD[b.src]; if (!kind) continue;
+    const c = Math.cos(b.yaw), s = Math.sin(b.yaw), p = [b.x, b.y, b.z];
+    const [d, half] = kind === 'pole' ? [[0, 1, 0], b.h / 2] : kind === 'bar' ? [[c, 0, -s], b.w / 2] : [[-s * Math.cos(b.pitch), Math.sin(b.pitch), -c * Math.cos(b.pitch)], b.d / 2];
+    lines.push({ kind, a: p.map((v, i) => v - d[i] * half), b: p.map((v, i) => v + d[i] * half), r: b.h < b.w || kind === 'zip' ? b.h / 2 : b.w / 2 });
+  }
+  const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 0.06;
+  const dir = (l) => { const d = l.b.map((v, i) => v - l.a[i]), n = Math.hypot(...d); return d.map((v) => v / n); };
+  const join = (l, m) => { // m carried on from l, in one straight line
+    if (l.kind !== m.kind || Math.abs(l.r - m.r) > 0.001) return null;
+    const u = dir(l), v = dir(m), k = u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+    if (Math.abs(k) < 0.999) return null;
+    const [ma, mb] = k > 0 ? [m.a, m.b] : [m.b, m.a];
+    return near(l.b, ma) ? { ...l, b: mb } : near(l.a, mb) ? { ...l, a: ma } : null;
+  };
+  for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
+    const one = join(lines[i], lines[j]);
+    if (one) { lines[i] = one; lines.splice(j, 1); j = i; }
+  }
+  return lines;
 }
 
 /* Furniture, baked by the BuildingModule into coloured primitives (its adapters/three/bakeFittings.js):
@@ -138,7 +170,8 @@ export function parseBuildingFile(json, { id = null } = {}) {
   // Pieces: oriented boxes (centre = piece position).
   for (const [, defId, i, x, y, z, yaw] of world.pieces || []) {
     const sz = PIECE_SIZE[defId]; if (!sz) continue;
-    if (Array.isArray(sz)) boxes.push({ x, y, z, w: sz[0], h: sz[1], d: sz[2], yaw: yaw || 0, pitch: 0, mat: matOf(i), src: defId });
+    if (Array.isArray(sz)) boxes.push({ x, y, z, w: sz[0], h: sz[1], d: sz[2], yaw: yaw || 0, pitch: 0, mat: matOf(i), src: defId, ...(ROUND[defId] ? { round: ROUND[defId] } : {}) });
+    else if (sz.cable) boxes.push({ x, y, z, w: 0.04, h: 0.04, d: Math.hypot(sz.run, sz.rise), yaw: yaw || 0, pitch: -Math.atan2(sz.rise, sz.run), mat: 'metal', src: defId, cable: true });
     else boxes.push({ x, y, z, w: 2, h: 0.2, d: Math.hypot(sz.run, sz.rise), yaw: yaw || 0, pitch: -Math.atan2(sz.rise, sz.run), mat: matOf(i), src: defId, stairs: defId === 'stairs' });
   }
   if (!boxes.length) throw new Error('the building file has no cells, walls or pieces');
@@ -160,6 +193,7 @@ export function parseBuildingFile(json, { id = null } = {}) {
   const markers = (world.markers || []).map((m) => { const [x, z] = rot(m.x - ox, m.z - oz); return { ...m, x, z, y: (m.y ?? 0) - Y0 }; });
   const sw = fy % Math.PI ? Z1 - Z0 : X1 - X0, sd = fy % Math.PI ? X1 - X0 : Z1 - Z0;
   const height = Y1 - Y0;
+  const holds = holdLines(boxes);
   const fittings = wrapped && file.fittings ? parseFittings(file.fittings, (x, z) => rot(x - ox, z - oz), Y0, -fy) : null;
   const power = wrapped && file.power ? parsePower(file.power, (x, z) => rot(x - ox, z - oz), Y0, -fy) : null;
   return {
@@ -171,7 +205,7 @@ export function parseBuildingFile(json, { id = null } = {}) {
     w: sw, d: sd, h: height,
     tw: Math.max(1, Math.ceil((sw + 0.85) / TILE)), td: Math.max(1, Math.ceil((sd + 0.85) / TILE)), // tiles, keeping most of the 0.5 m inset each side
     floors: Math.max(1, Math.round((height - 1) / 3)), // 3 m storeys, less a parapet
-    boxes, markers, ...(fittings ? { fittings } : {}), ...(power ? { power } : {}),
+    boxes: boxes.filter((b) => !b.cable), holds, markers, ...(fittings ? { fittings } : {}), ...(power ? { power } : {}),
     counts: { cells: world.cells?.length || 0, walls: world.walls?.length || 0, pieces: world.pieces?.length || 0, decor: world.decor?.length || 0 },
   };
 }

@@ -111,6 +111,7 @@ import { KIT, KIT_MAX } from './game/kit.js';
 import { ISSUE, surplus, apply as applyPack, fit as fitPack, deposit, loadStash, saveStash, takeOutbound, clean as cleanPack, add as addPack, isEmpty, describe as describePack, total as packTotal } from './game/stash.js';
 import { openStash } from './ui/stashScreen.js';
 import { modStats } from './game/gunsmith.js';
+import { Familiarity } from './game/familiarity.js';
 import { initMenuBg } from './ui/menuBg.js';
 
 const $ = (s) => document.querySelector(s);
@@ -405,6 +406,13 @@ const devDebug = new DevDebug({
     if (!game.running || !game.human?.alive) return;
     hud.toast(game.human.giveWeapon(k) ? `${HUMAN_WEAPONS[k].name} in hand` : 'Free Folk gear: Falconers only', 1400);
   },
+  // Weapon familiarity: how fast it is learned, or a level for the weapon in hand. Not saved once touched here.
+  famRate: (rate) => { game.familiarity.testing = true; game.familiarity.rate = rate; },
+  famLevel: (level) => {
+    const F = game.familiarity, h = game.human; F.testing = true;
+    if (level === null) { F.reset(); return hud.toast('Weapon familiarity reset', 1200); }
+    if (h?.weapon) { F.setLevel(h.weapon, level); hud.toast(`${HUMAN_WEAPONS[h.weapon].name}: ${F.text(h.weapon)}`, 1400); }
+  },
   mission: devMission,
   endMission: devEndMission,
   clear: () => { for (const e of [...(game.enemies?.list || [])]) game.enemies.kill(e, null, null, true); },
@@ -471,6 +479,8 @@ const game = {
   crouchMode: settings.crouchMode || 'toggle',
   money: 0,
   mods: loadMods(),
+  familiarity: Familiarity.load(), // weapon XP, kept between runs
+  saveFamiliarity: () => { if (!game.familiarity.testing) game.familiarity.save(); }, // levels set from debug mode are not kept
   mercs: null,
   mode: settings.mode || 'skirmish',
   mapIndex: 0,
@@ -1198,7 +1208,7 @@ function renderGunsmith() {
   $('#gs-slots').innerHTML = !fit ? '' : Object.entries(MOD_SLOTS).map(([sk, S]) => `<section><label>${S.name}</label><div class="gs-opts">${
     Object.entries(S.opts).map(([ok, o]) => { const id = `${gsWeapon}.${sk}.${ok}`, have = gsFree || !o.cost || owned.has(id);
       return `<button type="button" class="gs-opt${fit[sk] === ok ? ' on' : ''}" data-s="${sk}" data-o="${ok}"><b>${o.name}</b><small>${have ? (fit[sk] === ok ? 'fitted' : 'owned') : `${o.cost} silver`}</small>${o.info ? `<i>${o.info}</i>` : ''}</button>`; }).join('')
-  }</div></section>`).join('') + `<p class="hint">Silver: ${game.money}</p>`;
+  }</div></section>`).join('') + `<p class="hint">Silver: ${game.money}${gsWeapon && h?.fam ? ` · Your hand with it: ${h.fam.text(gsWeapon)}` : ''}</p>`;
 }
 $('#gs-tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-w]'); if (b) { gsWeapon = b.dataset.w; renderGunsmith(); } });
 $('#gs-slots').addEventListener('click', (e) => {
@@ -1468,6 +1478,7 @@ function physicsFault(e) {
   window.__physFault = fault;
   try { sessionStorage.setItem('skydrone.physfault', JSON.stringify(fault)); } catch { /* ignore */ }
   console.error(`[physics] world poisoned, reloading: ${fault.msg}\n${fault.stack}`);
+  game.saveFamiliarity();
   try { if (game.running && !game.net) saveRun(); } catch { /* best effort */ }
   try { sessionStorage.setItem('skydrone.autoresume', game.running && !game.testing && !game.repro && !game.net && loadRun(true) ? '1' : '0'); } catch { /* ignore */ }
   try { loading('The physics engine faulted — rebuilding the ward…'); } catch { /* ignore */ }

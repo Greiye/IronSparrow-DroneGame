@@ -8,7 +8,7 @@ try { playwright = require('playwright'); } catch {
 const { chromium, devices } = playwright;
 
 const GL_ARGS = ['--use-gl=angle', '--enable-unsafe-swiftshader', '--enable-precise-memory-info'];
-const HINTS_SEEN = ['start', 'drone', 'signal', 'seen', 'slate', 'trace', 'junction', 'loom', 'loot', 'hurt', 'water', 'forge', 'vehicle', 'dronelost', 'intrusion', 'counterhex'];
+const HINTS_SEEN = ['start', 'drone', 'signal', 'seen', 'slate', 'trace', 'junction', 'loom', 'loot', 'hurt', 'water', 'hold', 'forge', 'vehicle', 'dronelost', 'intrusion', 'counterhex'];
 
 class AssertionError extends Error {}
 function check(cond, msg, data) { if (!cond) throw new AssertionError(`${msg}${data !== undefined ? ` — got ${JSON.stringify(data)}` : ''}`); }

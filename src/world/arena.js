@@ -520,6 +520,7 @@ export function createArena(ctx, opts = {}) {
   const cityGeos = [], roofGeos = [], concreteGeos = [], metalGeos = [];
   const ironGeos = [], railGeos = [], vineGeos = [], tuftGeos = [], detailMetal = [], detailConcrete = [];
   const buildings = [], lotProps = [], ladders = [], blocks = [];
+  const holds = []; // bars, poles and zip lines of building files, to climb on (src/game/climb.js)
   const STORY = 4, WHITE = new THREE.Color(1, 1, 1), METAL = new THREE.Color('#9aa0a4'), ROOFT = new THREE.Color(1, 1, 1);
   const padGeos = [], helipads = [];
   const models = []; // CC0 vehicles, war assets, props and furniture: two batches, two draw calls (cc0.js)
@@ -1118,15 +1119,25 @@ export function createArena(ctx, opts = {}) {
     const shade = 0.85 + vr() * 0.3;
     inFrame(fk, () => {
       for (const q of P.boxes) {
-        const g = new THREE.BoxGeometry(q.w, q.h, q.d), rq = new THREE.Quaternion().setFromEuler(new THREE.Euler(q.pitch, q.yaw, 0, 'YXZ'));
+        // Round parts (bars, pipes, poles, logs, towers) are cylinders; ones lying along x are turned over first.
+        const rad = q.h > q.w || q.round === 'y' ? q.w / 2 : q.h / 2, len = q.round === 'x' ? q.w : q.h;
+        const g = q.round ? new THREE.CylinderGeometry(rad, rad, len, rad > 1 ? 24 : 10) : new THREE.BoxGeometry(q.w, q.h, q.d);
+        const rq = new THREE.Quaternion().setFromEuler(new THREE.Euler(q.pitch, q.yaw, q.round === 'x' ? Math.PI / 2 : 0, 'YXZ'));
         g.applyQuaternion(rq); g.translate(q.x, q.y, q.z);
         (PREFAB_LIST[q.mat] || concreteGeos).push(tinted(g, new THREE.Color(MAT_COL[q.mat] || MAT_COL.concrete).multiplyScalar(shade)));
-        addStatic(R.ColliderDesc.cuboid(q.w / 2, q.h / 2, q.d / 2).setTranslation(q.x, q.y, q.z).setRotation(rq), 'building');
+        addStatic((q.round ? R.ColliderDesc.cylinder(len / 2, rad) : R.ColliderDesc.cuboid(q.w / 2, q.h / 2, q.d / 2)).setTranslation(q.x, q.y, q.z).setRotation(rq), 'building');
+      }
+      for (const l of P.holds || []) if (l.kind === 'zip') { // the cable itself: seen, not bumped into
+        const a = new THREE.Vector3(...l.a), way = new THREE.Vector3(...l.b).sub(a), len = way.length();
+        const g = new THREE.CylinderGeometry(0.02, 0.02, len, 5);
+        g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.clone().divideScalar(len))); g.translate(...a.addScaledVector(way, 0.5).toArray());
+        metalGeos.push(tinted(g, new THREE.Color('#3a3d40')));
       }
       if (P.fittings) prefabFittings(P.power ? P.fittings : { ...P.fittings, live: [] });
       else if (P !== opts.showcase) furnishBuilding(fk, { cache: P.id, boxes: P.boxes, levels: P.levels ||= floorLevels(P.boxes), keep: P.markers, use: /outpost|watch|nest/.test(P.id) ? 'army' : 'home' });
       prefabVineQuads(P);
     });
+    for (const l of P.holds || []) { const [a, b] = [l.a, l.b].map(([x, y, z]) => new THREE.Vector3(x, y, z).applyMatrix4(fk.mat)); holds.push({ kind: l.kind, r: l.r, a, b, building: buildings.length, gone: false }); }
     const parts = { cols: statics.slice(r0.col), lads: [], window: [winInst.length, winInst.length], door: [doorInst.length, doorInst.length] };
     const box = obbRect(fk, -w / 2, -d / 2, w / 2, d / 2);
     buildings.push({
@@ -2364,6 +2375,7 @@ export function createArena(ctx, opts = {}) {
     b.wrecked = true; b.integrity = 0;
     for (const c of b.parts.cols) { disown(c); world.removeCollider(c, false); }
     for (const L of b.parts.lads) { const k = ladders.indexOf(L); if (k >= 0) ladders.splice(k, 1); }
+    for (let k = holds.length - 1; k >= 0; k--) if (holds[k].building === i) { holds[k].gone = true; holds.splice(k, 1); }
     for (const im of modelInst) { const [a, z] = b.parts[im.userData.kind]; for (let j = a; j < z; j++) im.setMatrixAt(j, ZERO); im.instanceMatrix.needsUpdate = true; }
     modelBatch.hideBuilding(i);
     for (const v of vines) if (v.b === i) api.removeVine(v);
@@ -2539,7 +2551,7 @@ export function createArena(ctx, opts = {}) {
     // Helipads on downtown towers: drone charging pads.
     pads: helipads.map((p) => ({ x: p.x, y: p.y, z: p.z, kind: 'helipad' })),
     interiorSpots, overgrowth, cc0: modelBatch, // cc0: placed CC0 models (cc0.js)
-    gates, insertion, payphones, rings, npcDoors, ladders, vines, blocks, basePos: insertionPos,
+    gates, insertion, payphones, rings, npcDoors, ladders, holds, vines, blocks, basePos: insertionPos,
     time: 'day',
     setTime(kind, dark = 'dark') {
       const t = kind === 'night' ? { ...TIMES.night, ...(NIGHTS[dark] || NIGHTS.dark) } : TIMES[kind] || TIMES.day;

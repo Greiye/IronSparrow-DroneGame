@@ -44,7 +44,7 @@ export function vineEdges(prefab) {
   if (cache.has(prefab)) return cache.get(prefab);
   const boxes = prefab.boxes, faces = [];
   for (const q of boxes) {
-    if (q.pitch) continue; // stairs and roof slopes: no hanging edge
+    if (q.pitch || q.round || q.src === 'handhold') continue; // stairs, roof slopes and round parts: no hanging edge; handholds stay clear
     const top = q.y + q.h / 2;
     if (top < MIN_DROP) continue;
     const c = Math.cos(q.yaw), s = Math.sin(q.yaw);
