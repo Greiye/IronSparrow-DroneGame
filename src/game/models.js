@@ -5,6 +5,7 @@ import SOLDIER from '../assets/soldierModel.js';
 import TROOPER from '../assets/trooperModel.js';
 import PROPS from '../assets/propModels.js';
 import KIT from '../assets/kitModels.js';
+import STREET from '../assets/streetModels.js';
 import ROBOT from '../assets/robotModel.js';
 import KORI from '../assets/koriModel.js';
 
@@ -148,6 +149,56 @@ export const KIT_NAMES = Object.keys(KIT);
 export function kitGeo(name) { return (kitGeos[name] ||= decodeGeo(KIT[name].g)); }
 export const kitSize = (name) => KIT[name].size; // [x (frontage), y (height), z (depth)], door faces -z
 export const kitTexture = () => modelTexture('kit.webp');
+
+// ---------- street wrecks and props (tools/cut-street.py; no texture, one colour per triangle) ----------
+export const CAR_NAMES = ['sedan', 'hatchback', 'wagon', 'taxi', 'police'];
+export const streetSize = (name) => STREET[name].size; // [x, y, z], standing on y = 0; cars run along z
+const streetData = {};
+const RUST = [new THREE.Color('#6b3a1f'), new THREE.Color('#4f3224')];
+/* A fresh, flat-shaded geometry with vertex colours. `paint` (THREE.Color) is a car's body colour; with
+   `r` (a seeded rng) some of the body panels rust, so no two wrecks match. */
+export function streetGeo(name, { paint = null, r = null, rust = 0.22 } = {}) {
+  const D = STREET[name];
+  const d = (streetData[name] ||= { P: new Int16Array(raw(D.p)), I: new Uint16Array(raw(D.i)), C: new Uint8Array(raw(D.c)), pal: new Uint8Array(raw(D.pal)) });
+  const k = D.R / 32767, n = d.I.length, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) pos[i * 3 + a] = d.P[d.I[i] * 3 + a] * k;
+  const pal = [], rusts = [];
+  for (let i = 0; i < d.pal.length; i += 3) {
+    const c = new THREE.Color().setRGB(d.pal[i] / 255, d.pal[i + 1] / 255, d.pal[i + 2] / 255, THREE.SRGBColorSpace);
+    // The cars' window glass is the one warm grey (blue 18 under red): darken it to dead, dusty glass.
+    const glass = CAR_NAMES.includes(name) && d.pal[i] >= 114 && d.pal[i] <= 126 && d.pal[i] - d.pal[i + 2] === 18;
+    if (glass) c.multiplyScalar(0.3);
+    if (paint && i / 3 < D.paint) c.multiplyScalar(1.7).multiply(paint); // paint levels sit around 200 of 255
+    pal.push(c); rusts.push(!glass && (!D.paint || i / 3 < D.paint));
+  }
+  const PANEL = D.size[1] * 0.4; // above the tyres and sills
+  for (let t = 0; t < d.C.length; t++) {
+    let c = pal[d.C[t]];
+    if (r && rusts[d.C[t]] && pos[t * 9 + 1] > PANEL && r() < rust) c = RUST[r() < 0.5 ? 0 : 1];
+    for (let v = 0; v < 3; v++) col.set([c.r, c.g, c.b], t * 9 + v * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2).fill(PLAIN_UV), 2));
+  g.computeVertexNormals();
+  return g;
+}
+/* Street models share the city's metal mesh, so they cost no draw calls of their own. PLAIN_UV marks their
+   vertices: a material passed through plainable() leaves its texture and metal sheen off them. */
+const PLAIN_UV = -999;
+export function plainable(mat) {
+  const hook = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  const plain = (then) => `#ifdef USE_MAP\n if (vMapUv.x < -900.0) { ${then} }\n#endif`;
+  mat.onBeforeCompile = (sh, rd) => {
+    hook.call(mat, sh, rd);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <map_fragment>', `vec4 unmapped = diffuseColor;\n#include <map_fragment>\n${plain('diffuseColor = unmapped;')}`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${plain('metalnessFactor = 0.05; roughnessFactor = 0.85;')}`);
+  };
+  mat.customProgramCacheKey = () => `${key}-plain`;
+  return mat;
+}
 
 // ---------- first-person rifle (lazy: ~190 KB of geometry) ----------
 let riflePromise = null;

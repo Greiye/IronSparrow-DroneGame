@@ -5,6 +5,14 @@
 
 export const CHANGELOG = [
   {
+    version: '0.8.2', date: '2026-12-24', title: 'Dead traffic',
+    items: [
+      { text: 'Sedans, hatchbacks, wagons, taxis and police cars, each with its own paint and rust, lie among the pickups and burnt-out shells', pr: 72 },
+      { text: 'Barriers, tyres and cones round the wrecks; rubbish bags, pallets, hydrants and blocks along the house fronts', pr: 72 },
+      { text: 'Air-conditioning units, dishes and aerials on the roofs', pr: 72 },
+    ],
+  },
+  {
     version: '0.8.1', date: '2026-12-24', title: 'KORI, rebuilt',
     items: [
       { text: 'KORI has a new low-poly body and a proper rig: knees, elbows and coat bend with every move instead of coming apart' },
