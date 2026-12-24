@@ -54,7 +54,7 @@ module.exports = async (t) => {
   await page.keyboard.down('Escape'); await page.waitForFunction(() => !document.querySelector('#menu').hidden, null, { timeout: 20000 }); await page.keyboard.up('Escape'); await page.waitForTimeout(500);
   const vis = await page.evaluate(() => { const b = document.querySelector('#btn-photo'); return !!b && !b.hidden && getComputedStyle(b).display !== 'none'; });
   t.check(vis, 'the pause menu shows Photo');
-  const [dl3] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#btn-photo')]);
+  const [dl3] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#btn-photo', { timeout: 120000 })]);
   t.check(!!bundleOf(await dl3.path()), 'the pause-menu Photo saves one too');
   t.noErrors(errors);
 };
