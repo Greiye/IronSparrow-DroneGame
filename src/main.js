@@ -1270,8 +1270,13 @@ function forcedMission() {
 
 // ---------- main loop ----------
 let acc = 0, last = performance.now(), fpsAvg = 60, capNext = 0;
+// Game-time clock for recording (window.__clock, tests and CI): while held, the display no longer drives
+// frames; each step runs one frame with a simulated timestamp, so a clip has exactly 1/fps of game time per
+// frame however slow the machine renders (SwiftShader: about a second a frame).
+const CLOCK = { held: false, stepping: false, t: 0 };
 function frame(now) {
-  requestAnimationFrame(frame);
+  if (CLOCK.held && !CLOCK.stepping) return; // a display frame queued before hold()
+  if (!CLOCK.held) requestAnimationFrame(frame);
   // FPS limit (Settings → Graphics): skip display frames until the next slot. 2 ms slack so a
   // 60 cap on a 60 Hz screen never drops a frame to jitter.
   const cap = fpsCap();
@@ -1485,6 +1490,7 @@ addEventListener('error', (ev) => loopError('window', ev.error || ev.message));
 addEventListener('unhandledrejection', (ev) => loopError('promise', ev.reason));
 
 function simStep(dt) {
+  game.simTime = (game.simTime || 0) + dt; // game seconds this ward (window.__clock steps it exactly)
   handleActions(dt);
 
   const simulate = !game.paused || game.net;
@@ -2396,6 +2402,28 @@ function debugBundle() {
   });
 }
 window.__photo = (opts = {}) => takePhoto({ save: false, ...opts });
+// Game-time recording: hold() stops display frames, step() runs frames at a fixed dt, grab() returns the
+// frame just drawn (JPEG; HUD redrawn and the footer stamped, like a photo), release() hands back to the display.
+// tests/lib.cjs gameClip() turns the grabs into an MP4 and a GIF.
+window.__clock = {
+  hold() { if (!CLOCK.held) { CLOCK.held = true; CLOCK.t = last; CLOCK.bundle = null; } return CLOCK.t; },
+  release() { if (CLOCK.held) { CLOCK.held = false; requestAnimationFrame(frame); } },
+  get held() { return CLOCK.held; },
+  // n frames of `ms` each; capNext reset so the FPS limit can't skip a stepped frame.
+  step(n = 1, ms = 1000 / 30) {
+    if (!CLOCK.held) this.hold();
+    CLOCK.stepping = true;
+    try { for (let i = 0; i < n; i++) { CLOCK.t += ms; capNext = 0; frame(CLOCK.t); } } finally { CLOCK.stepping = false; }
+    return CLOCK.t;
+  },
+  // Same task as the step, so the drawing buffer still holds the frame.
+  grab({ ms = 1000 / 30, hud = true, quality = 0.85 } = {}) {
+    this.step(1, ms);
+    CLOCK.bundle ||= debugBundle();
+    const c = photoSnapshot(renderer.domElement, CLOCK.bundle, { hud: hud && !$('#hud').hidden ? document.body : null });
+    return c.toDataURL('image/jpeg', quality);
+  },
+};
 
 /* Programs compiled during play (after the warm-up) are hitches. Record them so tests and the dev
    console can name what slipped past warmShaders. Cheap: one length compare per frame. */

@@ -28,6 +28,7 @@ The tests need Playwright with Chromium installed. To install it: `npm i -D play
 | `12-pad-phone` | Phone + stubbed gamepad: auto mode hides touch controls on pad input and restores them on touch; Full layout, hide menu buttons, HUD scale; Connected / Always-show modes; unplugging restores touch; phones get the minimal HUD (no boxes). `SHOT_MIN=path` saves a piloting screenshot |
 | `13-bird-orders` | Classic HUD: on foot with a Sparrow parked, the orders box names it and its orders (the default Field HUD leaves the box out); it hides while flying; O and a click toggle Sentry (armed builds). `MOBILE=1` for the phone profile, `SHOT=path` for a screenshot |
 | `14-photo` | `t.shot()` returns the game's own photo and debug bundle (ward, mission, camera, render stats; pilot name scrubbed); P, View + Menu on a stub pad (no pause, no Sparrow) and the pause-menu Photo each save `ironsparrow-w<ward>-<stamp>.png` with the bundle inside. Images go to `$SHOTS` (default `test-shots/`, git-ignored) |
+| `14-game-clip` | `window.__clock`: a held clock runs no frames, 30 steps of 1/30 s are exactly one game second, `t.gameClip()` grabs one JPEG per game frame and ffmpeg makes an MP4 as long as the game time (not wall time) and a small GIF; releasing hands the loop back to the display |
 | `14-clips` | Clips are off by default and copy no frame. On: the ring gives a file that opens on a keyframe, has the scrubbed bundle, and plays with a picture; P saves it next to the photo under the same name; a pause is left out; the Low preset turns it off. |
 | `14-clip-recorder` | The recorder alone, at full speed on a plain page: the saved clip plays, has sound, and a flash and a beep made together stay within a quarter second; without WebCodecs the MediaRecorder pair gives a playable clip. |
 | `14-repro` | A photo's bundle becomes a `?repro=` link; opening it in a fresh page starts the same ward (seed, size, layout), writ (seed, type, params, time) and spot, with the Sparrow back in the air. The saved run, stash, standing and run log stay as they were, leaving returns to the menu, dropping the photo on the page does the same, and a broken link only shows a message |
@@ -187,3 +188,11 @@ node tools/play-shots.cjs http://localhost:5173/ play-shots
 ```
 
 Frame stats now count every pass of a frame (`renderer.info.autoReset` is off and `frame()` resets it), so a photo's `perf.calls` is the whole frame, not its last pass.
+
+## Game-time clips
+
+A CI runner renders at 1-2 FPS, so a real-time recording is a slideshow. `window.__clock` holds the game loop: `hold()` stops display frames, `step(n, ms)` runs n frames of exactly `ms` game time, `grab({ hud })` steps one frame and returns it as a JPEG (HUD redrawn, footer stamped, like a photo), `release()` hands back to the display. `game.simTime` counts game seconds.
+
+`t.gameClip(page, name, { seconds, fps, hud, during })` records with it and writes `<name>.mp4` and `<name>.gif` (GIFs play inline in a PR comment) to `$SHOTS`. `during(page, i)` runs before frame i; keys pressed there are read by that frame. Needs `ffmpeg` on the PATH; without it the frames are kept and `mp4`/`gif` are null. Play shots records `clip-launch` (launch, climb, fly forward; 4 s at 12 fps) this way for both sides of a PR.
+
+Wall-clock timers (`performance.now()`: toasts, some HUD fades) still run in real time, so they look fast in a game-time clip.

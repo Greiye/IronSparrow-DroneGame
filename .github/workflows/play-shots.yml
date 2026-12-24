@@ -34,6 +34,8 @@ jobs:
         run: |
           npm install --no-save playwright@1.66.0
           npx playwright install --with-deps chromium
+      - name: ffmpeg (game-time clips)
+        run: command -v ffmpeg || { sudo apt-get update -q && sudo apt-get install -yq ffmpeg; }
       - name: Build and serve this branch
         run: |
           npm run build

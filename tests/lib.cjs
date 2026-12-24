@@ -76,6 +76,36 @@ async function clip(page, name, { dir = process.env.SHOTS || 'test-shots' } = {}
   return { ...r, dataUrl: undefined, file };
 }
 
+// A clip in game time: the game's clock is held and stepped 1/fps at a time, each frame grabbed (HUD
+// redrawn, footer stamped), then ffmpeg makes <name>.mp4 and a small <name>.gif (GIFs play inline in a PR
+// comment). `during(page, i)` runs before frame i, e.g. to press keys; keys pressed there are read by that
+// frame. Without ffmpeg the frames are kept and mp4/gif are null. The clock is released afterwards.
+async function gameClip(page, name, { seconds = 4, fps = 15, hud = true, during = null, gifWidth = 480, dir = process.env.SHOTS || 'test-shots' } = {}) {
+  const fs = require('node:fs'), path = require('node:path'), { execFileSync } = require('node:child_process');
+  const safe = name.replace(/[^\w.-]+/g, '-'), frames = path.join(dir, `${safe}-frames`);
+  fs.rmSync(frames, { recursive: true, force: true }); fs.mkdirSync(frames, { recursive: true });
+  const n = Math.max(1, Math.round(seconds * fps)), ms = 1000 / fps, t0 = Date.now();
+  check(await page.evaluate(() => !!window.__clock), `t.gameClip(${name}): this build has no window.__clock`);
+  const start = await page.evaluate(() => window.__clock.hold());
+  try {
+    for (let i = 0; i < n; i++) {
+      if (during) await during(page, i);
+      const url = await page.evaluate(([m, h]) => window.__clock.grab({ ms: m, hud: h }), [ms, hud]);
+      fs.writeFileSync(path.join(frames, `${String(i).padStart(4, '0')}.jpg`), Buffer.from(url.split(',')[1], 'base64'));
+    }
+  } finally { await page.evaluate(() => window.__clock.release()).catch(() => {}); }
+  const out = { frames: n, fps, gameSeconds: n / fps, wallSeconds: (Date.now() - t0) / 1000, start, dir: frames, mp4: null, gif: null };
+  const ff = (args) => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], { stdio: ['ignore', 'ignore', 'pipe'] });
+  try {
+    const mp4 = path.join(dir, `${safe}.mp4`), gif = path.join(dir, `${safe}.gif`), inp = path.join(frames, '%04d.jpg');
+    ff(['-framerate', String(fps), '-i', inp, '-c:v', 'libx264', '-crf', '26', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-movflags', '+faststart', mp4]);
+    out.mp4 = mp4;
+    ff(['-framerate', String(fps), '-i', inp, '-vf', `fps=${Math.min(fps, 12)},scale=${gifWidth}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`, gif]);
+    out.gif = gif;
+  } catch (e) { out.ffmpegError = String(e.stderr || e.message).split('\n')[0]; }
+  return out;
+}
+
 function noErrors(errors, where = '') { check(errors.length === 0, `page errors${where ? ` (${where})` : ''}`, errors.slice(0, 5)); }
 
-module.exports = { chromium, devices, GL_ARGS, check, openPage, startGame, noErrors, shot, clip, AssertionError };
+module.exports = { chromium, devices, GL_ARGS, check, openPage, startGame, noErrors, shot, clip, gameClip, AssertionError };

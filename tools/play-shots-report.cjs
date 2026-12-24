@@ -26,6 +26,10 @@ function report(beforeDir, afterDir, base, sha = '') {
   const names = [...new Set([...(A.shots || []).map((s) => s.name), ...(B?.shots || []).map((s) => s.name)])];
   const cell = (side, s, name) => (s?.ok ? `<img src="${base}/${side}/${name}.png" width="380">` : s ? `⚠️ ${s.error || 'failed'}` : '–');
   for (const n of names) lines.push(`| **${n}** | ${cell('before', b[n], n)} | ${cell('after', a[n], n)} |`);
+  // Game-time clips: GIFs play inline; the MP4 sits next to each.
+  const clipsB = Object.fromEntries((B?.clips || []).map((c) => [c.name, c])), clipNames = [...new Set([...(A.clips || []), ...(B?.clips || [])].map((c) => c.name))];
+  const clipCell = (side, c, name) => (c?.ok ? `<img src="${base}/${side}/${name}.gif" width="380"><br><sub>${c.gameSeconds}s game time, ${c.fps} fps · <a href="${base}/${side}/${name}.mp4">MP4</a></sub>` : c ? `⚠️ ${c.error || 'failed'}` : '–');
+  for (const n of clipNames) lines.push(`| **${n}** | ${clipCell('before', clipsB[n], n)} | ${clipCell('after', (A.clips || []).find((c) => c.name === n), n)} |`);
   lines.push('', '<details><summary>Measured (from each photo\'s debug bundle)</summary>', '');
   lines.push('| Shot | FPS (headless) | Draw calls | Triangles | Programs | Late compiles | Errors |', '|---|---|---|---|---|---|---|');
   for (const n of names) {

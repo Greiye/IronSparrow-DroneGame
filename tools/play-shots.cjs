@@ -3,11 +3,13 @@
 // review of a PR (.github/workflows/play-shots.yml). Same seed, same seeded Math.random, same settings
 // each run, so differences come from the code, not the dice.
 //   node tools/play-shots.cjs <url> <outdir>
-// Writes <outdir>/<shot>.png and <outdir>/manifest.json (each shot's status and its debug bundle).
+// Writes <outdir>/<shot>.png and <outdir>/manifest.json (each shot's status and its debug bundle), and
+// game-time clips as <outdir>/<clip>.gif + .mp4 (the clock held and stepped, so a slow runner still
+// records real-speed motion; needs ffmpeg and a build with window.__clock).
 // Uses the game's own photo (window.__photo, HUD redrawn) where the build has it, else a page screenshot.
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium, GL_ARGS, openPage, startGame } = require('../tests/lib.cjs');
+const { chromium, GL_ARGS, openPage, startGame, gameClip } = require('../tests/lib.cjs');
 
 const SEED = 20261223;
 
@@ -52,6 +54,15 @@ const PHONE = [
   ['phone-flight', async (page) => { await page.evaluate(() => window.__launch()); await page.waitForFunction(() => window.__game.controlMode === 'drone', null, { timeout: 15000 }); await page.waitForTimeout(3000); }],
 ];
 
+// Game-time clips: [name, seconds, fps, during(page, frame)]. Keys pressed in `during` act on that frame.
+const CLIPS = [
+  ['clip-launch', 4, 12, async (page, i) => {
+    if (i === 0) await page.evaluate(() => window.__launch());
+    if (i === 14) await page.keyboard.down('Space'); // climb
+    if (i === 30) { await page.keyboard.up('Space'); await page.keyboard.down('KeyW'); } // then pitch forward
+  }],
+];
+
 (async () => {
   const [url, out = 'play-shots'] = process.argv.slice(2);
   if (!url) { console.error('usage: node tools/play-shots.cjs <url> [outdir]'); process.exit(2); }
@@ -88,6 +99,24 @@ const PHONE = [
   await run(DESKTOP);
   await run(NIGHT, { time: 'night' });
   await run(PHONE, { mobile: true });
+  manifest.clips = [];
+  for (const [name, seconds, fps, during] of CLIPS) {
+    let ctx;
+    try {
+      const o = await openPage(url, { browser, init: [pin, [SEED, 'golden']] }); ctx = o.ctx;
+      await startGame(o.page); await immortal(o.page); await o.page.waitForTimeout(1500);
+      if (!(await o.page.evaluate(() => !!window.__clock))) throw new Error('this build has no game-time clock');
+      const r = await gameClip(o.page, name, { seconds, fps, during, dir: out });
+      for (const k of ['KeyW', 'Space']) await o.page.keyboard.up(k).catch(() => {});
+      fs.rmSync(r.dir, { recursive: true, force: true }); // the frames: the MP4 holds them
+      if (!r.gif) throw new Error(`ffmpeg: ${r.ffmpegError || 'no output'}`);
+      manifest.clips.push({ name, ok: true, frames: r.frames, fps, gameSeconds: r.gameSeconds, wallSeconds: r.wallSeconds, errors: o.errors.splice(0) });
+    } catch (e) {
+      manifest.clips.push({ name, ok: false, error: e.message.split('\n')[0] });
+    }
+    console.log(`${manifest.clips.at(-1).ok ? 'ok  ' : 'FAIL'} ${name}`);
+    await ctx?.close().catch(() => {});
+  }
   await browser.close();
   fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 2));
   console.log(`saved to ${out}`);
