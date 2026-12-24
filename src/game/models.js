@@ -111,13 +111,24 @@ const robotGeos = {};
 export const robotGeo = (pivot) => (robotGeos[pivot] ||= decodeGeo(ROBOT[pivot].g));
 export const robotJoint = (pivot) => ROBOT[pivot].at;
 
-// ---------- KORI, the player's operator (tools/cut-kori.py; made in Tripo, own 512 px texture) ----------
-const koriGeos = {};
-export const koriGeo = (pivot) => (koriGeos[pivot] ||= decodeGeo(KORI[pivot].g));
-export const koriJoint = (pivot) => KORI[pivot].at;
+// ---------- KORI, the player's operator (tools/make-kori.py): one skinned mesh, own 1024 px texture ----------
+// Joint order is the order of KORI.joints, which the mesh's skin indices follow.
+let koriMesh = null;
+export function koriGeo() {
+  if (!koriMesh) {
+    koriMesh = decodeGeo(KORI.g);
+    koriMesh.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(raw(KORI.g.si)), 4));
+    koriMesh.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(raw(KORI.g.sw)), 4, true));
+  }
+  return koriMesh;
+}
+export const KORI_JOINTS = Object.keys(KORI.joints);
+export const koriJoint = (pivot) => KORI.joints[pivot].at;
+// Inverse bind matrix: takes a vertex from the modelled pose into the pivot's own frame.
+export const koriInverse = (pivot) => new THREE.Matrix4().set(...KORI.joints[pivot].inv, 0, 0, 0, 1);
 let koriMat = null;
 export function koriMaterial() {
-  if (!koriMat) { koriMat = new THREE.MeshStandardMaterial({ map: modelTexture('kori.webp', true), roughness: 0.85, metalness: 0 }); koriMat.userData.heat = 0.9; }
+  if (!koriMat) { koriMat = new THREE.MeshStandardMaterial({ map: modelTexture('kori.webp', true), roughness: 0.9, metalness: 0, side: THREE.DoubleSide }); koriMat.userData.heat = 0.9; }
   return koriMat;
 }
 

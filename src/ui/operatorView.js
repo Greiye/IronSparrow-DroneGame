@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildHumanoid } from '../game/humanoid.js';
+import { freeSkins } from '../core/dispose.js';
 import { ARMOR, CYBER } from '../game/loadout.js';
 
 const std = (color, metalness, roughness, extra = {}) => new THREE.MeshStandardMaterial({ color, metalness, roughness, ...extra });
@@ -73,7 +74,7 @@ export class OperatorView {
   // Rebuild the figure with what is fitted. L = loadoutStats(loadout). character: the player's profile (or Kori).
   set(loadout, character = null) {
     this.init();
-    if (this.fig) this.scene.remove(this.fig.root);
+    if (this.fig) { this.scene.remove(this.fig.root); freeSkins(this.fig.root); }
     const f = this.fig = buildHumanoid('kori', { character });
     this.scene.add(f.root);
     // Relaxed A-pose so arms and hands read clearly.

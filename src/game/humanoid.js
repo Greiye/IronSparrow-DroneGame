@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { applyPose } from './poses.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildFalconer } from './falconer.js';
-import { soldierGeo, soldierJoint, soldierMaterial, pickSoldierModel, robotGeo, robotJoint, koriGeo, koriJoint, koriMaterial } from './models.js';
+import { soldierGeo, soldierJoint, soldierMaterial, pickSoldierModel, robotGeo, robotJoint, koriGeo, koriJoint, koriInverse, koriMaterial, KORI_JOINTS } from './models.js';
 
 const std = (color, metalness, roughness, extra = {}) => new THREE.MeshStandardMaterial({ color, metalness, roughness, ...extra });
 export const HMATS = {
@@ -60,26 +60,26 @@ function buildSoldier(opts) {
   return { root, pelvis, chest, head, arms, legs, parts, hand: arms[0].el, soldier: true, model };
 }
 
-// KORI (made in Tripo, assets-src/models/kori.glb), baked onto the same pivot skeleton by
-// tools/cut-kori.py so poseHumanoid drives it like the soldier. The player's operator wears it.
+// KORI (tools/make-kori.py): one skinned mesh whose bones are the same pivots poseHumanoid drives on
+// every figure, plus an ankle (ft) per leg, so the body bends at the joints instead of moving as rigid
+// pieces. The player's operator wears it. The geometry is shared; each figure owns its skeleton (freed
+// by core/dispose.js freeSkins).
 function buildKori() {
-  const mat = koriMaterial();
-  const root = new THREE.Group(), parts = [];
-  const piv = (name, parent) => {
-    const g = new THREE.Group(); g.position.fromArray(koriJoint(name)); parent.add(g);
-    const mesh = new THREE.Mesh(koriGeo(name), mat);
-    mesh.castShadow = true; mesh.userData.heat = HEAT.fabric; mesh.userData.matKey = 'fabric'; mesh.userData.keepGeometry = true; // shared koriGeo
-    g.add(mesh); parts.push({ mesh, pivot: g, mat: 'fabric' });
-    return g;
-  };
+  const root = new THREE.Group(), pivots = {};
+  const piv = (name, parent) => { const g = new THREE.Bone(); g.name = name; g.position.fromArray(koriJoint(name)); parent.add(g); return (pivots[name] = g); };
   const pelvis = piv('pelvis', root), chest = piv('chest', pelvis), head = piv('head', chest);
   const arms = [], legs = [];
   for (const [side, t] of [[1, 'r'], [-1, 'l']]) {
     const sh = piv('sh' + t, chest), el = piv('el' + t, sh);
-    const hip = piv('hip' + t, pelvis), kn = piv('kn' + t, hip);
-    arms.push({ sh, el, side }); legs.push({ hip, kn, side });
+    const hip = piv('hip' + t, pelvis), kn = piv('kn' + t, hip), ft = piv('ft' + t, kn);
+    arms.push({ sh, el, side }); legs.push({ hip, kn, ft, side });
   }
-  return { root, pelvis, chest, head, arms, legs, parts, hand: arms[0].el, soldier: true, kori: true };
+  const mesh = new THREE.SkinnedMesh(koriGeo(), koriMaterial());
+  mesh.bind(new THREE.Skeleton(KORI_JOINTS.map((n) => pivots[n]), KORI_JOINTS.map(koriInverse)), new THREE.Matrix4());
+  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.6); // holds every pose, so culling needs no per-frame bounds
+  mesh.castShadow = true; mesh.userData.heat = HEAT.fabric; mesh.userData.matKey = 'fabric'; mesh.userData.keepGeometry = true; // shared koriGeo
+  root.add(mesh);
+  return { root, pelvis, chest, head, arms, legs, parts: [{ mesh, pivot: pelvis, mat: 'fabric' }], hand: arms[0].el, soldier: true, kori: true };
 }
 
 // Merge the per-pivot piece lists into one mesh per pivot and material.
@@ -341,10 +341,23 @@ export function poseHumanoid(h, a) {
   h.head.rotation.z = a.hr || 0;
   // Moves with their own pose (crawl, slide, vault, ladder, rope, air): poses.js, blended by a.poseK.
   if (a.pose) applyPose(h, a);
+  if (h.legs[0].ft) poseAnkles(h, a, k);
   // Keep a held gun level: undo the pitch the shoulder, elbow and torso give the hand (and the whole
   // body's tilt, a.rootX, when lying prone).
   const arm = h.arms[0];
   for (const w of h.hand.children) if (w.userData.weapon) w.rotation.x = -(arm.sh.rotation.x + arm.el.rotation.x + h.chest.rotation.x + h.pelvis.rotation.x + (a.rootX || 0)) * (a.pilot ? 0 : 1);
+}
+// Ankles, on figures that have them: the sole stays level under a planted leg, the toes drop while the
+// foot swings through, and they hang (AIRY) or point (prone) in the moves that carry no weight on the feet.
+const AIRY = { jump: -0.45, fall: -0.3, hang: -0.55, prone: -1.05, slide: 0.1 };
+function poseAnkles(h, a, k) {
+  for (const l of h.legs) {
+    const level = -(h.pelvis.rotation.x + l.hip.rotation.x + l.kn.rotation.x);
+    const swing = Math.max(0, Math.cos(a.phase + Math.PI / 4 + (l.side > 0 ? 0 : Math.PI))) * k;
+    let x = level * (1 - 0.7 * swing) - 0.2 * swing;
+    if (AIRY[a.pose] != null) x += (AIRY[a.pose] - x) * (a.poseK || 0);
+    l.ft.rotation.x = Math.max(-1.1, Math.min(0.9, x)); // + lifts the toes
+  }
 }
 // Head yaw of a machine scanning while it stands: a slow sweep that lingers at each side, offset by id
 // so a squad does not turn in step. Zero when walking or aiming.
@@ -353,8 +366,10 @@ export function idleScan(t, id, a) {
   return 0.7 * s * (1.5 - 0.5 * s * s) * (1 - (a.move || 0)) * (1 - (a.aim || 0));
 }
 const clamp1 = (x) => Math.max(-1, Math.min(1, x));
-// Thigh = hip to knee pivot; shin = knee pivot to the sole when standing (pelvis at 0.98).
+// Thigh = hip to knee pivot; shin = knee pivot to the sole when standing (pelvis at 0.98), or to the
+// ankle on figures that have one, since the foot below it stays level.
 function legLengths(h) {
   const a = -h.legs[0].kn.position.y;
+  if (h.legs[0].ft) return { a, b: -h.legs[0].ft.position.y };
   return { a, b: 0.98 + h.legs[0].hip.position.y - a };
 }

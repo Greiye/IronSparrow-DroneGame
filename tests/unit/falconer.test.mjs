@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createCharacter } from '@greiye/character-designer';
 import { registry } from '../../src/game/profile.js';
 import { buildHumanoid } from '../../src/game/humanoid.js';
-import { koriJoint } from '../../src/game/models.js';
+import { FALCONER_JOINTS } from '../../src/game/falconer.js';
 
 const make = (parts = {}, tints = {}) => { const c = createCharacter(registry); return { ...c, parts: { ...c.parts, ...parts }, tints: { ...c.tints, ...tints } }; };
 const colors = (fig) => { const s = new Set(); fig.root.traverse((m) => { if (m.isMesh) s.add('#' + m.material.color.getHexString()); }); return s; };
@@ -14,7 +14,7 @@ test('a character replaces Kori with the same rig', () => {
   const f = buildHumanoid('kori', { character: make() });
   assert.equal(f.falconer, true);
   assert.ok(!f.kori);
-  for (const k of ['pelvis', 'chest', 'head']) assert.deepEqual(f[k].position.toArray(), koriJoint(k));
+  for (const k of ['pelvis', 'chest', 'head']) assert.deepEqual(f[k].position.toArray(), FALCONER_JOINTS[k]);
   assert.equal(f.arms.length, 2); assert.equal(f.legs.length, 2);
   assert.equal(f.hand, f.arms[0].el);
   assert.equal(typeof f.setExpression, 'function');

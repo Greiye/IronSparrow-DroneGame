@@ -1,20 +1,25 @@
 /* The player's Falconer built from their character (src/game/profile.js): the character maker's own
    3D head (skin, face texture with eyes/brows/mouth/paint, hair, hat, glasses, earrings) on a
-   procedural body on Kori's pivot skeleton, dressed in the character's outfit, body type and colours.
-   Same pivots as buildKori, so poseHumanoid, the gun hand and gear all work unchanged.
+   procedural body on its own pivot skeleton (FALCONER_JOINTS), dressed in the character's outfit, body type and colours.
+   Same pivot names as the other humanoids, so poseHumanoid, the gun hand and gear all work unchanged.
    Built synchronously from the placeholder 3D pack's procedural parts (no ThreeRenderer, no WebGL
    context, no async), so the thermal view and everything else sees the whole figure at once. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { placeholderPackThree as PACK } from '@greiye/character-designer/content/placeholder/three';
 import { registry } from './profile.js';
-import { koriJoint } from './models.js';
 
 // The maker's head sits at y 1.72 (radius 0.36, facing +z). The game's figures face -z and their
 // head pivot is the base of the neck.
 const MAKER_HEAD = new THREE.Vector3(0, 1.72, 0);
 export const HEAD_SCALE = 0.33;            // maker head radius 0.36 m -> ~0.12 m
 const HEAD_AT = new THREE.Vector3(0, 0.15, -0.01); // head centre above the neck pivot
+// Where each pivot sits on its parent (m). The body below is cut to these lengths.
+export const FALCONER_JOINTS = {
+  pelvis: [0, 0.98, 0], chest: [0, 0.196, 0], head: [0, 0.4704, -0.0196],
+  shr: [0.1666, 0.392, 0], elr: [0, -0.3069, 0], hipr: [0.098, -0.0196, 0], knr: [0, -0.4321, 0],
+  shl: [-0.1666, 0.392, 0], ell: [0, -0.3216, 0], hipl: [-0.098, -0.0196, 0], knl: [0, -0.4318, 0],
+};
 // Slots worn on the head. The maker's body, outfit and neck pieces are chibi-proportioned; the game
 // body below dresses for them instead.
 const HEAD_SLOTS = ['body', 'hair', 'hat', 'glasses', 'earrings'];
@@ -90,7 +95,7 @@ export function buildMakerHead(character) {
   return { head, setExpression: (e) => face?.draw(e) };
 }
 
-/** The whole Falconer on Kori's skeleton. Returns the same shape as buildKori. */
+/** The whole Falconer. Returns the same shape as the other humanoid builders. */
 export function buildFalconer(character) {
   const w = WIDTH[character.parts?.body] ?? 1;
   const outfit = character.parts?.outfit || 'outfit.jacket';
@@ -121,7 +126,7 @@ export function buildFalconer(character) {
     if (!m.has(mat)) m.set(mat, []);
     m.get(mat).push(geo);
   };
-  const piv = (name, parent) => { const g = new THREE.Group(); g.position.fromArray(koriJoint(name)); parent.add(g); return g; };
+  const piv = (name, parent) => { const g = new THREE.Group(); g.position.fromArray(FALCONER_JOINTS[name]); parent.add(g); return g; };
   const pelvis = piv('pelvis', root), chest = piv('chest', pelvis), head = piv('head', chest);
 
   // Hips and torso (front is -z).

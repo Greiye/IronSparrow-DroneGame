@@ -463,9 +463,14 @@ function heatMaterial(heat) {
   if (!heatMats.has(key)) {
     heatMats.set(key, new THREE.ShaderMaterial({
       uniforms: { heat: { value: key / 20 } },
-      vertexShader: `varying vec3 vN;
+      vertexShader: `#include <skinning_pars_vertex>
+        varying vec3 vN;
         void main() {
-          vec4 p = vec4(position, 1.0); vec3 n = normal;
+          vec3 transformed = position, objectNormal = normal;
+          #include <skinbase_vertex>
+          #include <skinnormal_vertex>
+          #include <skinning_vertex>
+          vec4 p = vec4(transformed, 1.0); vec3 n = objectNormal;
           #ifdef USE_INSTANCING
             p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
           #endif
@@ -473,7 +478,7 @@ function heatMaterial(heat) {
           gl_Position = projectionMatrix * modelViewMatrix * p;
         }`,
       fragmentShader: 'uniform float heat; varying vec3 vN; void main(){ float l = 0.7 + 0.3 * max(dot(normalize(vN), normalize(vec3(0.3, 0.8, 0.5))), 0.0); gl_FragColor = vec4(vec3(heat * l), 0.0); }',
-      blending: THREE.NoBlending,
+      blending: THREE.NoBlending, side: THREE.DoubleSide, // open cloth (KORI's coat) shows its inside
     }));
   }
   return heatMats.get(key);
