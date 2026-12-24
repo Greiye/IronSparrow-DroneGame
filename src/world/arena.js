@@ -18,7 +18,7 @@ import { createModels, modelGeometry, modelMaterial, modelSize } from './cc0.js'
 import { furnish, floorLevels } from './furnish.js';
 import { buildOvergrowth } from './overgrowth.js';
 import { prefabVines } from './grid/vines.js';
-import { propGeo, propSize, paletteMaterial, kitGeo, kitSize, kitTexture } from '../game/models.js';
+import { propGeo, propSize, paletteMaterial, kitGeo, kitSize, kitTexture, streetGeo, streetSize, plainable, CAR_NAMES } from '../game/models.js';
 
 export function rng(seed) {
   return () => {
@@ -524,7 +524,7 @@ export function createArena(ctx, opts = {}) {
   const STORY = 4, WHITE = new THREE.Color(1, 1, 1), METAL = new THREE.Color('#9aa0a4'), ROOFT = new THREE.Color(1, 1, 1);
   const padGeos = [], helipads = [];
   const models = []; // CC0 vehicles, war assets, props and furniture: two batches, two draw calls (cc0.js)
-  const plasterGeos = [], woodGeos = [], interiorSpots = [], kitGeos = [], fitGeos = [], fitGlowGeos = [], liveGeos = [];
+  const plasterGeos = [], woodGeos = [], interiorSpots = [], kitGeos = [], fitGeos = [], fitGlowGeos = [], liveGeos = [], streetGeos = [];
   // Facade variant (layer of the facade texture array) and weathering, set per building before its walls
   // are built. Their own rng stream so street-level dressing doesn't reshuffle the city layout.
   const vr = rng(seed + 23);
@@ -548,7 +548,7 @@ export function createArena(ctx, opts = {}) {
   const setRise = (g, t) => { g.setAttribute('rise', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(t), 1)); return g; };
   const LOCAL_UV = new Map([[roofGeos, 4], [concreteGeos, 2], [metalGeos, 2], [detailMetal, 2], [detailConcrete, 2], [plasterGeos, 3], [woodGeos, 1]]); // box-projected UVs, computed before rotating
   function inFrame(f, fn) {
-    const lists = [cityGeos, roofGeos, concreteGeos, metalGeos, ironGeos, railGeos, vineGeos, tuftGeos, detailMetal, detailConcrete, padGeos, plasterGeos, woodGeos, kitGeos, fitGeos, fitGlowGeos, liveGeos];
+    const lists = [cityGeos, roofGeos, concreteGeos, metalGeos, ironGeos, railGeos, vineGeos, tuftGeos, detailMetal, detailConcrete, padGeos, plasterGeos, woodGeos, kitGeos, fitGeos, fitGlowGeos, liveGeos, streetGeos];
     const lens = lists.map((l) => l.length), nL = ladders.length, nB = blocks.length, nP = helipads.length;
     const nW = winInst.length, nD = doorInst.length, nS = interiorSpots.length, nN = npcDoorLocal.length;
     FR = f;
@@ -601,6 +601,17 @@ export function createArena(ctx, opts = {}) {
     const t = new THREE.CircleGeometry(rad, 16); t.rotateX(-Math.PI / 2); t.translate(cx, y1, cz);
     roofGeos.push(tinted(t, ROOFT));
     addStatic(R.ColliderDesc.cylinder(h / 2, rad).setTranslation(cx, y0 + h / 2, cz), 'building');
+  }
+  // Rooftop machinery (street models), on its own stream so the city's layout never moves with it.
+  const rr = rng(seed + 71), wear = rng(seed + 73); // wear: which panels rust, apart from anything that is placed
+  const roofPiece = (name, x, y, z, yaw) => { const g = streetGeo(name, { r: wear, rust: 0.1 }); g.rotateY(yaw); g.translate(x, y, z); streetGeos.push(g); };
+  // An air-conditioning unit in the 1.4 m block that stands on low roofs.
+  const roofUnit = (x, y, z) => roofPiece(rr() < 0.75 ? 'acUnit' : 'acStack', x, y, z, Math.floor(rr() * 4) * Math.PI / 2);
+  // A dish or an aerial just inside a corner of the roof edge: too thin to stand in anyone's way.
+  function roofMast(x0, z0, x1, z1, y) {
+    if (rr() > 0.4) return;
+    const x = rr() < 0.5 ? x0 + 0.8 : x1 - 0.8, z = rr() < 0.5 ? z0 + 0.8 : z1 - 0.8;
+    roofPiece(rr() < 0.5 ? 'dish' : 'mast', x, y, z, rr() * Math.PI * 2);
   }
   function gable(x0, z0, x1, z1, y0, rh) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, alongX = x1 - x0 >= z1 - z0, y1 = y0 + rh;
@@ -959,8 +970,9 @@ export function createArena(ctx, opts = {}) {
       gable(ax, az, bx2, bz2, Hp, rh); top = Hp + rh; roofTerrace = false;
     } else {
       // Low building: a walkable roof with a vent or a water tank to hide behind.
-      if (r() < 0.6) { const vx = cx + (r() - 0.5) * w * 0.4, vz = cz + (r() - 0.5) * d * 0.4; mbox(1.4, 1.1, 1.4, vx, Hp + 0.55, vz); addStatic(R.ColliderDesc.cuboid(0.7, 0.55, 0.7).setTranslation(vx, Hp + 0.55, vz), 'building'); }
+      if (r() < 0.6) { const vx = cx + (r() - 0.5) * w * 0.4, vz = cz + (r() - 0.5) * d * 0.4; roofUnit(vx, Hp, vz); addStatic(R.ColliderDesc.cuboid(0.7, 0.55, 0.7).setTranslation(vx, Hp + 0.55, vz), 'building'); }
     }
+    if (roofTerrace) roofMast(ax, az, bx2, bz2, Hp);
     // Pipes and machinery on a back face.
     if (r() < 0.6) {
       const px = n > 0 ? ax - 0.35 : bx2 + 0.35, py = 1.5 + r() * (Hp - 2.5), pr = 0.18 + r() * 0.2;
@@ -1466,6 +1478,16 @@ export function createArena(ctx, opts = {}) {
   // Wrecked cars (some burn at night).
   const cars = [];
   const CAR_MODELS = ['pickup', 'carBurnt', 'sports', 'carBurnt', 'pickupArmored'];
+  const sr = rng(seed + 67); // car models and street litter: a stream of their own, so the layout never moves
+  const CAR_PAINT = ['#6b2b26', '#2f4a5e', '#7b7a6e', '#3e4b36', '#9a8b6a', '#222'];
+  // A dead family car (street model) turning about the point (x, y, z), 0.75 m above its wheels.
+  function wreckCar(x, y, z, q) {
+    const k = sr(), name = CAR_NAMES[k < 0.3 ? 0 : k < 0.58 ? 1 : k < 0.84 ? 2 : k < 0.93 ? 3 : 4];
+    const paint = new THREE.Color(CAR_PAINT[Math.floor(sr() * CAR_PAINT.length)]).multiplyScalar(0.7 + sr() * 0.3);
+    const g = streetGeo(name, { paint, r: wear });
+    g.translate(0, -0.75, 0); g.applyQuaternion(q); g.translate(x, y, z);
+    streetGeos.push(g);
+  }
   for (let i = 0; i < Math.round(45 * areaK); i++) {
     const p = PARK && i % 5 === 4 ? parkPoint() : streetPoint();
     if (!p) continue;
@@ -1474,12 +1496,15 @@ export function createArena(ctx, opts = {}) {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, roll, 'YXZ'));
     const tone = (r() + r()) / 2;
     const y = heightAt(p.x, p.z) + (roll === Math.PI / 2 ? 0.95 : 0.75);
-    const n = CAR_MODELS[i % CAR_MODELS.length], [mw, mh] = modelSize(n), up = roll === Math.PI / 2 ? mw / 2 : mh / 2;
-    // Turned about its middle: on its wheels, its side or its roof.
-    const lx = -Math.sin(roll) * mh / 2, ly = Math.cos(roll) * mh / 2;
-    models.push({ n, x: p.x - lx * Math.cos(yaw), y: heightAt(p.x, p.z) + up - ly, z: p.z + lx * Math.sin(yaw), yaw, roll, tint: 0.55 + tone * 0.5 });
+    if (i % 2) wreckCar(p.x, y, p.z, q); // family cars among the pickups, sports cars and burnt-out shells
+    else {
+      const n = CAR_MODELS[(i / 2) % CAR_MODELS.length], [mw, mh] = modelSize(n), up = roll === Math.PI / 2 ? mw / 2 : mh / 2;
+      // Turned about its middle: on its wheels, its side or its roof.
+      const lx = -Math.sin(roll) * mh / 2, ly = Math.cos(roll) * mh / 2;
+      models.push({ n, x: p.x - lx * Math.cos(yaw), y: heightAt(p.x, p.z) + up - ly, z: p.z + lx * Math.sin(yaw), yaw, roll, tint: 0.55 + tone * 0.5 });
+    }
     rotBox(1.9, 1.5, 4.3, p.x, y + 0.3, p.z, q, 'car');
-    cars.push({ pos: new THREE.Vector3(p.x, y + 0.8, p.z) });
+    cars.push({ pos: new THREE.Vector3(p.x, y + 0.8, p.z), x: p.x, z: p.z, yaw });
   }
 
   // ---------- overgrowth dressing: derelict trains, power lines, puddles (src/world/overgrowth.js) ----------
@@ -1647,6 +1672,38 @@ export function createArena(ctx, opts = {}) {
     lowCover.push(...GP.lowCover);
     highCover.push(...GP.highCover);
   }
+  // ---------- street litter (CC0 models) ----------
+  // Barriers, tyres and pallets are solid, low cover; cones, bags and loose blocks are scenery you walk over.
+  const litterAt = [];
+  function litter(name, x, z, yaw, solid = false) {
+    if (!inCity(x, z) || isReserved(x, z, 3) || city.occupied(x, z) || litterAt.some((q) => Math.hypot(q.x - x, q.z - z) < 0.9)) return;
+    if (deckAt(x, z) !== null) return; // over an underpass the ground is not where the street is
+    const [w, h, d] = streetSize(name), y = heightAt(x, z), g = streetGeo(name);
+    g.rotateY(yaw); g.translate(x, y, z); streetGeos.push(g); litterAt.push({ x, z });
+    if (!solid) return;
+    rotBox(w, h, d, x, y + h / 2, z, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), 'barricade');
+    blocks.push(obbRect(frame(x, z, yaw), -w / 2, -d / 2, w / 2, d / 2));
+    if (h > 0.6) lowCover.push({ x, z, r: w * 0.45, low: true });
+  }
+  // Someone tried to close the road round a wreck, or stripped it where it stopped.
+  for (const c of cars) {
+    const at = (lx, lz) => [c.x + lx * Math.cos(c.yaw) + lz * Math.sin(c.yaw), c.z - lx * Math.sin(c.yaw) + lz * Math.cos(c.yaw)], k = sr(), sd = sr() < 0.5 ? -1 : 1;
+    if (k < 0.2) { litter(sr() < 0.5 ? 'barrierTall' : 'barrierLow', ...at(sr() - 0.5, sd * 3.6), c.yaw + (sr() - 0.5) * 0.6, true); for (const lx of [-1.6, 1.6]) if (sr() < 0.7) litter('cone', ...at(lx, sd * 3.4), 0); }
+    else if (k < 0.34) litter('tires', ...at(sd * 1.7, (sr() - 0.5) * 3), sr() * 6.28, true);
+    else if (k < 0.44) litter('barrierPlastic', ...at(sd * 2.2, (sr() - 0.5) * 2), c.yaw + Math.PI / 2 + (sr() - 0.5) * 0.5, true);
+    else if (k < 0.6) for (let i = 0; i < 3; i++) litter('cone', ...at(sd * 1.9 + (sr() - 0.5) * 0.5, -2 + i * 2 + sr() * 0.6), 0);
+  }
+  // Rubbish against the house fronts and side walls.
+  for (let i = 0; i < Math.round(60 * areaK) && buildings.length; i++) {
+    const b = buildings[Math.floor(sr() * buildings.length)], side = sr() < 0.5 ? -1 : 1, front = sr() < 0.6;
+    const q = front ? b.toWorld(side * (b.hx - 0.9 - sr()), -b.hz - b.front - 0.7) : b.toWorld(side * (b.hx + 0.7), (sr() - 0.5) * b.d * 0.8), k = sr();
+    if (k < 0.45) { litter('trashBag', q.x, q.z, sr() * 6.28); if (sr() < 0.6) litter('trashBag', q.x + sr() - 0.5, q.z + 0.95, sr() * 6.28); }
+    else if (k < 0.7) litter(sr() < 0.5 ? 'pallet' : 'palletBroken', q.x, q.z, b.yaw + (sr() - 0.5));
+    else if (k < 0.82) litter('tires', q.x, q.z, sr() * 6.28, !front);
+    else if (k < 0.93) for (let j = 0; j < 2; j++) litter('cinderBlock', q.x + j * 0.95, q.z, sr() * 6.28);
+    else if (front) litter('hydrant', q.x, q.z, b.yaw);
+  }
+
   // Rubble piles (CC0 model, palette atlas) where facades came down.
   const rubSpots = [];
   for (let i = 0; i < Math.round(28 * areaK); i++) {
@@ -2019,7 +2076,7 @@ export function createArena(ctx, opts = {}) {
   const depthMat = riseify(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
   const pixelMats = []; // [material, its pixel texture]
   const pm = (map, o) => { const m = riseify(new THREE.MeshStandardMaterial({ map, vertexColors: true, ...o })); pixelMats.push([m, map]); return m; };
-  const concreteMat = pm(PT.concrete, { roughness: 0.9 }), metalMat = pm(PT.metal, { roughness: 0.6, metalness: 0.4 });
+  const concreteMat = pm(PT.concrete, { roughness: 0.9 }), metalMat = plainable(pm(PT.metal, { roughness: 0.6, metalness: 0.4 }));
   // Facades: per-vertex layer into the facade texture array, plus soot streaks and grime scaled by wear.
   const facadeMat = pm(PT.facade, { roughness: 0.85 });
   const riseHook = facadeMat.onBeforeCompile;
@@ -2069,7 +2126,7 @@ export function createArena(ctx, opts = {}) {
   addMerged(cityGeos, facadeMat);
   addMerged(P8(roofGeos, 4), pm(PT.roof, { roughness: 0.95, side: THREE.DoubleSide }));
   addMerged(P8([...concreteGeos, ...boulderGeos, ...rampMat], 2), concreteMat);
-  addMerged(P8([...metalGeos, ...poleGeos], 2), metalMat);
+  addMerged([...P8([...metalGeos, ...poleGeos], 2), ...streetGeos], metalMat); // street models carry their own colours, so they ride along for no extra draw calls
   const detailMeshes = [...addMerged(P8(detailMetal, 2), metalMat), ...addMerged(P8(detailConcrete, 2), concreteMat)];
 
   // ---------- skyline clutter, landmarks, foreground framing ----------
