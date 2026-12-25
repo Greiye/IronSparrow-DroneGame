@@ -3,13 +3,15 @@
    normal agility, 8 of 20, without the flips, wall-runs and dashes.
 
    Nothing is held by accident: you catch a hold only in the air, pushing toward it. Ledges are found from the
-   level's own colliders. Bars, poles and zip lines come from building files (world.holds, see grid/prefab.js).
+   level's own colliders. Bars, poles and zip lines come from building files and street posts (world.holds, see
+   grid/prefab.js and arena.js). The body for all this is climbPose.js.
 
      Ledge  left / right shimmy · jump climbs up, or reaches for the ledge above · jump + left / right leaps to
             the next one · jump + back leaps off · crouch drops
      Bar    jump at it across: push the way you swing for height · jump lets go and flies · crouch drops
      Pipe   jump at it lengthways: go along it · jump climbs on top · crouch drops
      Pole   push at it to climb, away to climb down, sideways to go round · jump leaps off · crouch drops
+     Post   street lamps, traffic lights and utility poles that still stand: poles like any other
      Edge   walk at it and press crouch to climb down and hang; on a beam, to swing under it
 
    Hanging spends stamina (stamina.js); run out and the hands slip. Two broken arms can't hold on. */
@@ -56,6 +58,11 @@ export function onLine(l, p, end = 0.3) {
   return { point, dir, along, len, dist: point.distanceTo(p) };
 }
 
+// A pole's axis at a height: street posts lean a little.
+export function axisAt(l, y, out = new THREE.Vector3()) {
+  return out.lerpVectors(l.a, l.b, clamp((y - l.a.y) / (l.b.y - l.a.y), 0, 1)).setY(y);
+}
+
 /* One per operator. h: the Human (pos = feet, vel, vy, yaw, S.center, body, st, setStance, mantle, startRope).
    held: null, or { kind: 'ledge' | 'bar' | 'pipe' | 'pole', ... }. */
 export class Climber {
@@ -76,10 +83,11 @@ export class Climber {
     return !phys.world.intersectionWithShape({ x: feet.x, y: feet.y + HALF_BODY + 0.03, z: feet.z }, { x: 0, y: 0, z: 0, w: 1 }, this.capsule, undefined, ONLY_STATIC, undefined, this.h.body);
   }
   // The top edge of a wall near a point: its face just below, then the flat top just behind the face.
+  // Colliders with no owner are drone-only fittings (relays, cages): not for hands.
   edgeAt(near, outward) {
     const n = flat(outward).normalize();
     const face = this.cast(near.clone().addScaledVector(n, 0.6).setY(near.y - 0.05), n.clone().negate(), 1.1);
-    if (!face || Math.abs(face.normal.y) > 0.3 || face.normal.dot(n) < 0.5) return null;
+    if (!face?.owner || Math.abs(face.normal.y) > 0.3 || face.normal.dot(n) < 0.5) return null;
     const normal = flat(face.normal).normalize();
     const top = this.cast(face.point.clone().addScaledVector(normal, -0.06).setY(face.point.y + 0.2), DOWN, 0.35);
     if (!top || top.normal.y < 0.8) return null;
@@ -163,7 +171,7 @@ export class Climber {
     const h = this.h;
     for (const l of this.holds) {
       if (l.kind !== 'pole' || l.b.y - l.a.y < 0.8) continue;
-      const y = h.pos.y + 1.2, away = new THREE.Vector3(h.pos.x - l.a.x, 0, h.pos.z - l.a.z), d = away.length();
+      const y = h.pos.y + 1.2, at = axisAt(l, y), away = new THREE.Vector3(h.pos.x - at.x, 0, h.pos.z - at.z), d = away.length();
       if (d > 0.65 + l.r || y < l.a.y || y > l.b.y - 0.3) continue;
       if (d < 0.05) away.set(Math.sin(h.yaw), 0, Math.cos(h.yaw)); else away.divideScalar(d);
       if (dir.dot(away) > -0.3) continue; // going past it, not at it
@@ -208,9 +216,9 @@ export class Climber {
   }
   // The way the body faces, whatever the eyes do.
   get facing() {
-    const H = this.held;
-    if (!H) return null;
-    if (H.kind === 'ledge') return Math.atan2(H.normal.x, H.normal.z);
+    const H = this.held || (this.h.mantle?.climb && this.h.mantle); // still facing the wall while climbing up
+    if (!H || (!H.kind && !H.normal)) return null;
+    if (!H.kind || H.kind === 'ledge') return Math.atan2(H.normal.x, H.normal.z);
     if (H.kind === 'pole') return H.a;
     if (H.kind === 'bar') return Math.atan2(-H.fwd.x, -H.fwd.z);
     const s = Math.sin(this.h.yaw) * H.dir.x + Math.cos(this.h.yaw) * H.dir.z > 0 ? 1 : -1; // along the pipe, the way you look
@@ -235,13 +243,15 @@ export class Climber {
     if (!this.edgeAt(H.edge.clone().addScaledVector(dir, step + 0.22), H.normal)) return; // the leading hand needs ledge too
     const e = this.edgeAt(H.edge.clone().addScaledVector(dir, step), H.normal);
     if (!e || !this.fits(this.hangAt(e))) return;
-    H.edge = e.edge; H.normal = e.normal; H.side = sign;
+    H.edge = e.edge; H.normal = e.normal; H.side = sign; H.dist = (H.dist || 0) + step * sign;
   }
   climbUp(H) {
     const stand = H.edge.clone().addScaledVector(H.normal, -0.3), floor = this.cast(stand.clone().setY(stand.y + 0.3), DOWN, 0.5);
     if (!floor) return false;
     for (const y of [0.3, 1, 1.6]) if (this.cast(H.edge.clone().addScaledVector(H.normal, 0.1).setY(H.edge.y + y), H.normal.clone().negate(), 0.7)) return false;
-    return this.getUp(floor.point);
+    if (!this.getUp(floor.point)) return false;
+    Object.assign(this.h.mantle, { edge: H.edge, normal: H.normal });
+    return true;
   }
   getUp(top) {
     const h = this.h, to = top.clone().setY(top.y + 0.03);
@@ -275,7 +285,7 @@ export class Climber {
     }
     if (!best) return false;
     spend(h.st, STAMINA.mantle);
-    return this.hold('ledge', CLIMB.LEAP_TIME, best);
+    return this.hold('ledge', CLIMB.LEAP_TIME, { ...best, leap: true, prev: H.edge });
   }
   // Can be shimmied to, so not worth a leap.
   sameLedge(H, edge) {
@@ -332,9 +342,9 @@ export class Climber {
       H.push = Math.abs(up) >= Math.abs(round) ? { wish: w, up: Math.sign(up), round: 0 } : { wish: w, up: 0, round: Math.sign(round) };
     }
     const a = H.a + (H.push?.round || 0) * CLIMB.POLE_TURN * dt, y = Math.min(H.y + (H.push?.up || 0) * CLIMB.POLE * dt, l.b.y - 1.6);
-    const to = new THREE.Vector3(l.a.x + Math.sin(a) * H.out, y, l.a.z + Math.cos(a) * H.out);
+    const at = (A, Y) => axisAt(l, Y + 1.2).add(new THREE.Vector3(Math.sin(A) * H.out, 0, Math.cos(A) * H.out)).setY(Y), to = at(a, y);
     if (y < H.y && (y < l.a.y - 0.6 || this.cast(to.clone().setY(y + 0.3), DOWN, 0.35))) { this.letGo(); return null; } // the ground, or the pole's foot
-    if (H.t >= 1 && !this.fits(to)) return new THREE.Vector3(l.a.x + Math.sin(H.a) * H.out, H.y, l.a.z + Math.cos(H.a) * H.out);
+    if (H.t >= 1 && !this.fits(to)) return at(H.a, H.y);
     H.a = a; H.y = y;
     return to;
   }
@@ -348,7 +358,7 @@ export class Climber {
     for (let d = 0.1; d < 0.95; d += 0.1) {
       if (this.cast(p.clone().addScaledVector(dir, d).setY(p.y + 0.2), DOWN, CLIMB.REACH + 0.5)) continue;
       const e = this.holdAt(p.clone().addScaledVector(dir, d - 0.1), dir);
-      return !!e && this.fits(this.hangAt(e)) && this.hold('ledge', CLIMB.UP_TIME * 0.6, e);
+      return !!e && this.fits(this.hangAt(e)) && this.hold('ledge', CLIMB.UP_TIME * 0.6, { ...e, lower: true });
     }
     return false;
   }

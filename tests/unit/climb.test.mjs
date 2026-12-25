@@ -138,3 +138,29 @@ test('running at a low wall vaults it and keeps the speed; a deep or tall one is
   assert.equal(at([0, 0.5, -2.5, 4, 1, 3]), null, 'too deep');
   assert.equal(at([0, 0.8, -1.2, 4, 1.6, 0.5]), null, 'too tall');
 });
+
+test('a collider nobody owns (drone-only fittings) is no handhold', () => {
+  const h = scene([GROUND], [], [0, 1.1, 0]);
+  phys.world.createCollider(R.ColliderDesc.cuboid(3, 1.5, 0.5).setTranslation(0, 1.5, -1).setCollisionGroups(GROUPS.static)); phys.world.step();
+  assert.ok(!h.climb.tryGrab(DT, FWD));
+});
+
+test('a street post that leans is followed up its own line', () => {
+  const h = scene([GROUND], [{ kind: 'pole', a: [0, 0, 0], b: [0.6, 9, 0], r: 0.17 }], [0.1, 0.3, 0.6]);
+  assert.ok(h.climb.tryGrab(DT, FWD));
+  run(h, 0.3, NONE);
+  for (let i = 0; i < 180; i++) h.climb.step(DT, {}, FWD);
+  assert.ok(h.pos.y > 3, `${h.pos.y}`);
+  const x = 0.6 * (h.pos.y + 1.2) / 9;
+  assert.ok(Math.abs(Math.hypot(h.pos.x - x, h.pos.z) - (0.17 + 0.37)) < 0.02, 'the same way off the post all the way');
+});
+
+test('the body keeps facing the wall while climbing up, and shimmying counts the hands along', () => {
+  const h = scene([GROUND, WALL], [], [0, 1.1, 0]);
+  h.climb.tryGrab(DT, FWD); run(h, 0.3, NONE); run(h, 0.5, RIGHT);
+  assert.ok(h.climb.held.dist > 0.3);
+  h.climb.step(DT, { jump: true }, NONE);
+  assert.equal(h.climb.facing, 0);
+  h.mantle = null;
+  assert.equal(h.climb.facing, null);
+});

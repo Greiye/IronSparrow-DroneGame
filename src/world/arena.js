@@ -284,6 +284,7 @@ export function createArena(ctx, opts = {}) {
   // While building inside a local frame (rotated buildings, bridges), colliders are moved into the world.
   let FR = null;
   const _fq = new THREE.Quaternion();
+  const holds = []; // bars, poles and zip lines of building files, and street posts, to climb on (src/game/climb.js)
   const addStatic = (desc, type = 'static', ref = null) => {
     if (FR) {
       const t = desc.translation, x = t.x, z = t.z, q = desc.rotation;
@@ -294,6 +295,10 @@ export function createArena(ctx, opts = {}) {
     const c = world.createCollider(desc.setCollisionGroups(GROUPS.static));
     own(c, type, ref);
     statics.push(c);
+    if (type === 'pole') { // street lamps, traffic lights, utility poles: the ones still upright can be climbed (climb.js)
+      const up = new THREE.Vector3(0, c.halfHeight(), 0).applyQuaternion(c.rotation()), at = c.translation();
+      if (up.y > 0.985 * c.halfHeight()) holds.push({ kind: 'pole', r: c.radius(), a: new THREE.Vector3(at.x, at.y, at.z).sub(up), b: up.add(at), building: -1, gone: false, post: true });
+    }
     return c;
   };
   const rotBox = (w, h, d, x, y, z, q, type) => addStatic(R.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(x, y, z).setRotation(q), type);
@@ -520,7 +525,6 @@ export function createArena(ctx, opts = {}) {
   const cityGeos = [], roofGeos = [], concreteGeos = [], metalGeos = [];
   const ironGeos = [], railGeos = [], vineGeos = [], tuftGeos = [], detailMetal = [], detailConcrete = [];
   const buildings = [], lotProps = [], ladders = [], blocks = [];
-  const holds = []; // bars, poles and zip lines of building files, to climb on (src/game/climb.js)
   const STORY = 4, WHITE = new THREE.Color(1, 1, 1), METAL = new THREE.Color('#9aa0a4'), ROOFT = new THREE.Color(1, 1, 1);
   const padGeos = [], helipads = [];
   const models = []; // CC0 vehicles, war assets, props and furniture: two batches, two draw calls (cc0.js)
