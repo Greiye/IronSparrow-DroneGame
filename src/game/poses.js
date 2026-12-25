@@ -9,6 +9,8 @@
    Called at the end of poseHumanoid, before the held gun is levelled. Pure maths on the joints:
    deterministic, cosmetic, render-side. */
 
+import { CLIP_POSES, applyClip } from './climbPose.js';
+
 export const POSE = {
   BLEND: 8, // 1/s: how fast poseK eases toward 1 (and back to 0 on the way out)
   AIR_DELAY: 0.15, // s airborne before the jump/fall pose starts (steps and kerbs don't trigger it)
@@ -20,13 +22,16 @@ const lerp = (a, b, k) => a + (b - a) * k;
 // st: { pose, k }. want: pose name or null. Returns st.
 export function stepPose(st, want, dt) {
   const r = POSE.BLEND * dt;
+  if (CLIP_POSES[want] && CLIP_POSES[st.pose]) st.pose = want; // one climbing clip flows into the next by itself
   if (st.pose === want) st.k = Math.min(1, st.k + r);
   else { st.k = Math.max(0, st.k - r * 1.5); if (st.k <= 0) { st.pose = want; st.k = want ? Math.min(1, r) : 0; } }
   return st;
 }
 
-// What pose an operator's state calls for. s: { stance, moving, slide, mantle, climbing, rope, airT, vy, swim }.
+// What pose an operator's state calls for. s: { stance, moving, slide, mantle, climbing, rope, hold, airT, vy, swim }.
+// hold: the climbing clip's pose name (climbPose.js clipFor) while the hands are on a ledge or pole.
 export function pickPose(s) {
+  if (s.hold) return s.hold;
   if (s.rope) return 'hang';
   if (s.mantle) return 'mantle';
   if (s.climbing) return 'ladder';
@@ -95,6 +100,8 @@ const POSES = {
 
 // Blend a.pose over the base pose by a.poseK. h: the humanoid; a: the anim record.
 export function applyPose(h, a) {
+  if (CLIP_POSES[a.pose]) return applyClip(h, a);
+  a._row = null;
   const k = a.poseK || 0, fn = POSES[a.pose];
   if (!fn || k <= 0) return;
   const P = fn(a);

@@ -82,6 +82,35 @@ function buildKori() {
   return { root, pelvis, chest, head, arms, legs, parts: [{ mesh, pivot: pelvis, mat: 'fabric' }], hand: arms[0].el, soldier: true, kori: true };
 }
 
+/* First person with the hands on something: the arms alone, so you see what you hold but not the inside of
+   your head. Figures made of separate pieces show those of the arm; KORI is one skin, so each arm gets a mesh
+   of its own triangles on the same skeleton. free: the right hand holds the hand-bow (the view model's). */
+const armGeos = {};
+function koriArmGeo(t) {
+  if (armGeos[t]) return armGeos[t];
+  const g = koriGeo(), si = g.attributes.skinIndex, sw = g.attributes.skinWeight, own = new Set([`sh${t}`, `el${t}`].map((n) => KORI_JOINTS.indexOf(n))), keep = [];
+  const mine = (v) => { let k = 0; for (let j = 0; j < 4; j++) if (own.has(si.getComponent(v, j))) k += sw.getComponent(v, j); return k > 0.5; };
+  const n = g.index ? g.index.count : g.attributes.position.count;
+  for (let i = 0; i < n; i += 3) { const f = [0, 1, 2].map((j) => (g.index ? g.index.getX(i + j) : i + j)); if (f.every(mine)) keep.push(...f); }
+  const out = new THREE.BufferGeometry();
+  for (const k in g.attributes) out.setAttribute(k, g.attributes[k]);
+  out.setIndex(keep);
+  return (armGeos[t] = out);
+}
+export function showArms(h, on, free = false) {
+  if (!h.kori) { if (on) for (const a of h.arms) if (!free || a.side < 0) a.sh.traverse((o) => o.layers.set(0)); return; }
+  if (!h.fpArms) {
+    if (!on) return;
+    const body = h.parts[0].mesh;
+    h.fpArms = h.arms.map((a) => {
+      const m = new THREE.SkinnedMesh(koriArmGeo(a.side > 0 ? 'r' : 'l'), body.material);
+      m.bind(body.skeleton, body.bindMatrix); m.frustumCulled = false; m.userData.keepGeometry = true; m.userData.heat = body.userData.heat;
+      h.root.add(m); return m;
+    });
+  }
+  h.fpArms.forEach((m, i) => { m.visible = on && (!free || h.arms[i].side < 0); m.layers.set(0); });
+}
+
 // Merge the per-pivot piece lists into one mesh per pivot and material.
 function finish(pieces) {
   const parts = [];
@@ -334,8 +363,15 @@ export function poseHumanoid(h, a) {
     }
   }
   h.pelvis.position.y = 0.98 + Math.abs(Math.cos(a.phase)) * 0.03 * k - drop;
-  h.pelvis.rotation.x = (a.run ? -0.12 * k : 0) - (a.lp || 0); // figures face -z: forward pitch is -x
-  h.chest.rotation.set(-0.3 * crouchK - (a.cp || 0) - 0.22 * wk - Math.max(0, Math.sin(a.workPh || 0)) * 0.08 * wk, 0, a.cr || 0);
+  const p0 = h.pelvis0 ||= { x: h.pelvis.position.x, z: h.pelvis.position.z };
+  h.pelvis.position.x = p0.x; h.pelvis.position.z = p0.z; // the climbing clips move them
+  // a.twist: the hips and feet stay where they were planted while the chest turns with the view (turnFeet.js).
+  h.pelvis.rotation.set((a.run ? -0.12 * k : 0) - (a.lp || 0), a.twist || 0, 0); // figures face -z: forward pitch is -x
+  h.chest.rotation.set(-0.3 * crouchK - (a.cp || 0) - 0.22 * wk - Math.max(0, Math.sin(a.workPh || 0)) * 0.08 * wk, -(a.twist || 0), a.cr || 0);
+  if (a.turnStep) for (const l of h.legs) {
+    const up = Math.max(0, Math.sin(a.turnStep * l.side)); // one foot, then the other
+    l.hip.rotation.x += 0.4 * up; l.kn.rotation.x -= 0.75 * up;
+  }
   h.head.rotation.x = (a.crouch ? 0.25 : a.run ? 0.1 * k : 0) + (a.hp || 0);
   h.head.rotation.y = a.look || 0;
   h.head.rotation.z = a.hr || 0;
@@ -349,7 +385,7 @@ export function poseHumanoid(h, a) {
 }
 // Ankles, on figures that have them: the sole stays level under a planted leg, the toes drop while the
 // foot swings through, and they hang (AIRY) or point (prone) in the moves that carry no weight on the feet.
-const AIRY = { jump: -0.45, fall: -0.3, hang: -0.55, prone: -1.05, slide: 0.1 };
+const AIRY = { jump: -0.45, fall: -0.3, hang: -0.55, prone: -1.05, slide: 0.1, ledgeHang: -0.55, ledgeLeap: -0.45, pole: -0.2 };
 function poseAnkles(h, a, k) {
   for (const l of h.legs) {
     const level = -(h.pelvis.rotation.x + l.hip.rotation.x + l.kn.rotation.x);

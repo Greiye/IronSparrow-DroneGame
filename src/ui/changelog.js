@@ -5,6 +5,16 @@
 
 export const CHANGELOG = [
   {
+    version: '0.8.3', date: '2026-12-25', title: 'Hands on the wall',
+    items: [
+      { text: 'Climb street lamps, traffic lights and utility poles that still stand' },
+      { text: 'Climbing has its own animations: both palms sit on the real edge or post, in first person and for co-op partners too' },
+      { text: 'Hanging from a ledge, you peek over the edge; the gun is away while both hands hold, except the hand-bow' },
+      { text: 'Jumps pressed a moment late off an edge, or a moment before landing, still count' },
+      { text: 'Turning on the spot: the feet stay planted, then step round' },
+    ],
+  },
+  {
     version: '0.8.2', date: '2026-12-24', title: 'Dead traffic',
     items: [
       { text: 'Sedans, hatchbacks, wagons, taxis and police cars, each with its own paint and rust, lie among the pickups and burnt-out shells', pr: 72 },

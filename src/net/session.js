@@ -4,7 +4,7 @@ import { R, phys, GROUPS, own, removeBody } from '../core/physics.js';
 import { buildBotMesh } from '../bots/meshes.js';
 import { animateLoco } from '../bots/locomeshes.js';
 import { animateSparrow } from '../bots/sparrowAnim.js';
-import { RemoteHuman, worldGunKind } from '../game/human.js';
+import { RemoteHuman, worldGunKind, NET_POSES } from '../game/human.js';
 import { sfx } from '../core/audio.js';
 import { BOLT_TRACER } from '../game/magazine.js';
 
@@ -93,6 +93,7 @@ export class Session {
       const h = g.human, b = g.bot;
       const r3 = (v) => Math.round(v * 1000) / 1000;
       const msg = { t: 's', h: h ? [r3(h.pos.x), r3(h.pos.y), r3(h.pos.z), Math.round(h.yaw * 100) / 100, h.alive ? 1 : 0, g.controlMode === 'drone' ? 1 : 0, ['stand', 'crouch', 'prone'].indexOf(h.stance), b ? 1 : 0, Math.round(h.lean * 10) / 10, h.vehicle ? (h.vehicle.kind === 'car' ? 1 : 2) : 0, h.machine ? 1 : 0, worldGunKind(h.weapon, h.machine) || ''] : null };
+      if (h?.holding) msg.h.push(Math.max(0, NET_POSES.indexOf(h.anim.pose)), Math.round(h.bodyYaw * 100) / 100, Math.round((h.anim.clipP || 0) * 100) / 100);
       if (b) {
         const t = b.body.translation(), q = b.body.rotation();
         msg.b = { p: [r3(t.x), r3(t.y), r3(t.z)], q: [+q.x.toFixed(4), +q.y.toFixed(4), +q.z.toFixed(4), +q.w.toFixed(4)], a: b.alive, l: +(b.loco.level || 0).toFixed(2), lc: b.activeLoco };

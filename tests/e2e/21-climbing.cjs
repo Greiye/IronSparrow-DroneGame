@@ -38,6 +38,7 @@ module.exports = async (t) => {
   const until = async (ok, secs) => { let s = await state(); for (let i = 0; i < secs * 15 && !ok(s); i++) { await step(2 / 30); s = await state(); } return s; };
   const T0 = Date.now(), see = (name, s) => t.log(((Date.now() - T0) / 1000).toFixed(1), name, JSON.stringify(s));
 
+  if (process.env.SHOTS) await step(12); // the ward has risen: walls are drawn where they stand
   // Ledge: jump at the 3 m block, shimmy, climb up.
   await put(-4, 0, 1.5, 0, 1);
   await page.keyboard.down('KeyW'); await step(0.1); await tap('Space');
@@ -45,6 +46,12 @@ module.exports = async (t) => {
   t.check(s.held === 'ledge', 'jumping at a 3 m block catches its edge', s);
   await page.keyboard.up('KeyW'); await step(0.4);
   await shot('climb-ledge');
+  const body = await page.evaluate(() => {
+    const h = window.__game.human, H = h.climb.held; h.model.root.updateMatrixWorld(true);
+    return { pose: h.anim.pose, gun: Object.values(h.worldGuns).some((o) => o.visible), peek: h.eye.y - H.edge.y, palms: h.model.arms.map((a) => a.el.localToWorld(H.edge.clone().set(0, -0.33, 0)).distanceTo(h._hands.p[a.side < 0 ? 0 : 1])) };
+  }); see('body', body);
+  t.check(body.pose === 'ledgeHang' && !body.gun && body.palms.every((d) => d < 0.05), 'both palms are on the edge, gun away', body);
+  t.check(body.peek > 0.05, 'the eye peeks over the edge', body);
   const x0 = (await state()).x;
   await page.keyboard.down('KeyD'); await step(1); await page.keyboard.up('KeyD');
   s = await state(); see('shimmy', s);
@@ -81,6 +88,50 @@ module.exports = async (t) => {
   const y0 = s.y; await step(1.5); s = await state(); await page.keyboard.up('KeyW');
   t.check(s.held === 'pole' && s.y - y0 > 1.2, 'forward climbs it', s);
   await tap('Space'); s = await state(); t.check(!s.held, 'jump leaps off', s);
+
+  // A street post still standing in the ward: a lamp, traffic light or utility pole.
+  const post = await page.evaluate(() => {
+    const g = window.__game, h = g.human, list = g.world.holds.filter((l) => l.post);
+    // One with open ground on some side of it.
+    for (const l of list) for (let k = 0; k < 8; k++) {
+      const a = k * Math.PI / 4, x = l.a.x + Math.sin(a) * 0.75, z = l.a.z + Math.cos(a) * 0.75, y = g.world.groundAt(x, z);
+      if (Math.abs(y - l.a.y) > 0.3 || !h.climb.fits({ x, y: y + 0.05, z }) || !h.climb.fits({ x, y: y + 2, z })) continue;
+      h.climb.letGo(); h.climb.cool = 0; h.rope = h.mantle = null; h.st.v = h.st.max; h.vy = 0; h.yaw = a; h.pitch = 0;
+      h.body.setTranslation({ x, y: y + h.S.center, z }, true); h.pos.set(x, y, z);
+      return { n: list.length, y };
+    }
+    return { n: list.length };
+  });
+  t.check(post.n > 0 && post.y !== undefined, 'the ward has posts to climb', post);
+  await step(0.2);
+  await page.keyboard.down('KeyW'); await tap('Space'); s = await until((q) => q.held, 1.5);
+  t.check(s.held === 'pole', 'jumping at a street post takes hold', s);
+  await step(1.5); await page.keyboard.up('KeyW');
+  const on = await page.evaluate(() => { const h = window.__game.human; return { y: h.pos.y, pose: h.anim.pose, gun: Object.values(h.worldGuns).some((o) => o.visible) }; }); see('post', on);
+  t.check(on.y - post.y > 1.2 && on.pose === 'pole' && !on.gun, 'forward climbs it, gun away', on);
+  await shot('climb-post');
+  await tap('KeyC'); await until((q) => !q.held, 1); await step(1);
+
+  // Forgiving jumps: pressed just after walking off an edge, and just before landing.
+  const air = () => page.evaluate(() => { const h = window.__game.human; return { ground: h.grounded, vy: h.vy }; });
+  await put(-4, 3, 3.6, 0, -1);
+  await page.keyboard.down('KeyW');
+  for (let i = 0; i < 30 && (await air()).ground; i++) await step(1 / 30);
+  await tap('Space'); let v = await air(); await page.keyboard.up('KeyW');
+  t.check(!v.ground && v.vy > 4, 'a jump just off the edge still counts', v);
+  await until((q) => q.y < 0.1, 3); await step(0.5);
+  await put(-1, 0, -4.5, 0, -1);
+  await page.evaluate(() => { const h = window.__game.human, p = h.pos; const b = { x: p.x, y: p.y + 0.5 + h.S.center, z: p.z }; h.body.setTranslation(b, true); h.body.setNextKinematicTranslation(b); p.y += 0.5; h.grounded = false; h.lateJ = 0; h.vy = -4; });
+  await tap('Space'); v = await air(); let up = v.vy;
+  for (let i = 0; i < 6; i++) { await step(1 / 30); up = Math.max(up, (await air()).vy); }
+  t.check(v.vy < 1 && up > 4, 'a jump just before landing goes off on landing', { first: v.vy, up });
+
+  // Turning on the spot: the feet stay, then step round.
+  await until((q) => q.y < 0.1, 3); await step(1);
+  const turn = (d) => page.evaluate((k) => { window.__game.human.yaw += k; }, d), twist = () => page.evaluate(() => window.__game.human.anim.twist);
+  await turn(0.6); await step(0.1); const tw = await twist();
+  await turn(0.5); await step(0.7); const tw2 = await twist();
+  t.check(Math.abs(tw + 0.6) < 0.05 && Math.abs(tw2) < 0.05, 'turning on the spot: the feet stay, then step round', { tw, tw2 });
 
   // Beam: walked along at a careful pace, kept over the middle.
   await put(-5.7, 3.2, -1.8, 1, 0);
