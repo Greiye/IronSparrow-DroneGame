@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Iron Sparrow — Sword of the Sky</title>
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Iron Sparrow">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="description" content="Iron Sparrow — Sword of the Sky. Artheria, Era of the Iron Sparrows: Falconers and their drones against rogue machine hosts in the Unending Burgh. Solo or multiplayer.">
+  <link rel="icon" href="favicon.ico" sizes="32x32">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Cinzel:wght@500;700;900&family=Silkscreen:wght@400;700&family=VT323&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap" rel="stylesheet">
+  <script type="module" crossorigin src="./assets/index-DkCf6gEI.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/three.module-BkIxEQbk.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-Dh0wlDEP.css">
+</head>
+<body>
+  <canvas id="view"></canvas>
+
+  <!-- ===================== HUD ===================== -->
+  <div id="g-attrib" hidden></div>
+  <div id="photo-flash" hidden></div>
+  <div id="hud" hidden>
+    <div id="coldopen" hidden aria-live="polite"><div class="co-step"></div><div class="co-t"></div><div class="co-s"></div><div class="co-k"></div></div>
+    <div class="hud-top" id="readouts"></div>
+    <div id="h-mode" class="chip"></div>
+    <div id="targets"></div>
+    <div class="reticle" id="reticle"></div>
+    <div id="toast" hidden></div>
+    <div id="cam-tilt" hidden></div>
+    <div id="signal-lost" hidden>SIGNAL LOST<small>Fly back toward home</small></div>
+    <div id="tools-panel"></div>
+    <div id="score"></div>
+    <div id="pip-frame" hidden><span>UNDERCARRIAGE</span></div>
+    <div id="dronecam" hidden><span>SPARROW CAM</span><i></i></div>
+    <div id="hackcam" hidden><span>TURNED</span></div>
+    <div id="objectives" hidden></div>
+    <div id="drone-chip"></div>
+    <div id="warn" hidden>⚠ INCOMING FIRE</div>
+    <div id="briefing" hidden></div>
+    <div id="human-hud"><div id="hh-weapon"></div><div id="hh-ammo"></div><div id="hh-gren"></div><div id="hh-kit"></div><div id="hh-parts"></div></div>
+    <div id="money"></div>
+    <div id="prompt" hidden></div>
+    <div id="parts-hud" hidden></div>
+    <div id="style-pop" hidden></div>
+    <div id="race-hud" hidden></div>
+    <div id="alert-chip" hidden></div>
+    <div id="bird-orders" hidden role="button" title="Your parked Sparrow. O toggles Sentry."><b></b><small></small></div>
+    <div id="exit-chip" hidden></div>
+    <div id="watch" aria-label="Wrist watch compass"><div class="w-strap"></div><div class="w-case"><span class="w-btn a"></span><span class="w-btn b"></span><div class="w-lcd">
+      <div class="w-row"><span class="w-time">10:00</span><span class="w-mode">CMP</span></div>
+      <div class="w-tape"></div>
+      <div class="w-row big"><b class="w-card">N</b><span class="w-deg">000°</span></div>
+      <div class="w-sub"></div>
+    </div></div></div>
+    <div id="npc-tags"></div>
+    <div id="fps-chip" hidden></div>
+    <div id="tvision" hidden><pre class="tv-col"></pre><div class="tv-boxes"></div></div>
+    <div id="detect" hidden><i></i></div>
+    <div id="goggle-slip" hidden></div>
+    <div id="bodycam-ts" hidden></div>
+    <div id="bars"><div class="bar"><i id="bar-hp"></i><b>HP</b></div><div class="bar"><i id="bar-bat"></i><b>BAT</b></div></div>
+    <div id="body-hud" aria-label="Body condition">
+      <svg viewBox="0 0 40 80" width="34" height="68" aria-hidden="true">
+        <circle id="bp-head" cx="20" cy="8" r="6.5"/>
+        <rect id="bp-torso" x="13" y="16" width="14" height="27" rx="3"/>
+        <rect id="bp-armL" x="4.5" y="17" width="7" height="25" rx="3"/>
+        <rect id="bp-armR" x="28.5" y="17" width="7" height="25" rx="3"/>
+        <rect id="bp-legL" x="13" y="45" width="6.5" height="32" rx="3"/>
+        <rect id="bp-legR" x="20.5" y="45" width="6.5" height="32" rx="3"/>
+      </svg>
+      <div id="body-cond"></div>
+    </div>
+    <button id="btn-menu" class="hud-btn" title="Menu (Esc)">☰</button>
+    <button id="btn-fs" class="hud-btn" title="Full screen">⛶</button>
+    <button id="btn-aim" class="hud-btn touch-only big" title="Aim down sights">◎</button>
+    <button id="btn-reload" class="hud-btn touch-only" title="Reload">↻</button>
+    <button id="btn-check" class="hud-btn touch-only" title="Check mag &amp; body (I)">◔</button>
+    <button id="btn-crouch" class="hud-btn touch-only" title="Crouch">⤓</button>
+    <button id="btn-use" class="hud-btn touch-only" title="Interact: tap / hold">✋</button>
+    <button id="btn-heal" class="hud-btn touch-only" title="Use physick kit (H)">✚</button>
+    <button id="btn-launch" class="hud-btn touch-only" title="Launch / switch Sparrow (Y)">⇪</button>
+    <button id="btn-transform" class="hud-btn touch-only" title="Transform (X)">⟲</button>
+    <button id="btn-hop" class="hud-btn" title="Frequency hop (J)" hidden>⌁</button>
+    <div id="intrusion" hidden></div>
+    <div id="hack-panel" hidden></div>
+    <button id="btn-view" class="hud-btn touch-only" title="Camera (V)">◉</button>
+    <button id="btn-heat" class="hud-btn touch-only" title="Heat vision (H)">♨</button>
+    <button id="btn-boost" class="hud-btn touch-only" title="Boost">⚡</button>
+    <button id="btn-fire1" class="hud-btn touch-only big" title="Tool 1">①</button>
+    <button id="btn-fire2" class="hud-btn touch-only big" title="Tool 2">②</button>
+    <button id="btn-kit" class="hud-btn touch-only" title="Kit: tap use, hold cycle (K)">☁</button>
+    <button id="btn-action" class="hud-btn touch-only" title="Handbrake">⏚</button>
+    <button id="btn-jump" class="hud-btn touch-only" title="Jump">⤒</button>
+    <button id="btn-deploy" class="hud-btn touch-only" title="Deploy / switch (T)">⇄</button>
+    <div class="stick touch-only" id="stick-l"><div class="knob"></div><span></span></div>
+    <div class="stick touch-only" id="stick-r"><div class="knob"></div><span></span></div>
+  </div>
+
+  <div id="poster" hidden aria-live="polite"><div class="poster-card"><div class="pa" aria-hidden="true"></div><small class="pk"></small><h2 class="pt"></h2><p class="ps"></p><div class="pm"></div></div></div>
+
+  <div id="goggles" hidden><div class="lens l"></div><div class="lens r"></div></div>
+
+  <div id="gunsmith" class="overlay" hidden>
+    <div class="panel gunsmith">
+      <h2>WORK<span>BENCH</span></h2>
+      <p class="hint">Fit mods to your crossbows. A mod is paid for once, in silver; after that, swap freely at any bench.</p>
+      <div id="gs-tabs" class="seg"></div>
+      <div id="gs-slots"></div>
+      <p id="gs-msg" class="hint" role="status"></p>
+      <div class="actions"><button id="gs-mews" class="ghost" type="button">Mews: redesign Sparrow</button><button id="gs-close" class="primary" type="button">Done</button></div>
+    </div>
+  </div>
+  <div id="scoreboard" class="overlay" hidden>
+    <div class="panel score">
+      <h2 id="sb-title">SQUAD WIPED</h2>
+      <p id="sb-sub" class="hint"></p>
+      <table id="sb-table"></table>
+      <div id="sb-awards"></div>
+      <div class="actions"><button id="btn-sb-close" class="primary">Continue</button></div>
+    </div>
+  </div>
+
+  <div id="mission-end" class="overlay" hidden>
+    <div class="panel end">
+      <h2 id="me-title">MISSION COMPLETE</h2>
+      <p id="me-text"></p>
+      <div id="me-stats"></div>
+      <div id="me-awards"></div>
+      <div class="actions">
+        <button id="btn-next" class="primary">Next mission</button>
+        <button id="btn-end-menu" class="ghost">Menu</button>
+      </div>
+      <p id="me-wait" class="hint" hidden>Waiting for the host to start the next mission…</p>
+    </div>
+  </div>
+
+  <div id="dead" hidden>
+    <div class="dead-art" aria-hidden="true"></div>
+    <div class="dead-box">
+      <h2 id="dead-title">DESTROYED</h2>
+      <p id="dead-msg"></p>
+      <button id="btn-respawn" class="primary">Respawn <kbd>Enter</kbd></button>
+    </div>
+  </div>
+
+  <!-- ===================== MAIN MENU =====================
+       Title screen with a few big choices, then three focused screens (src/ui/menuNav.js, menuView.js):
+       Prepare (run setup, ends in Deploy), Options and Codex. Panes keep their ids, so readMenu/syncMenu work as before. -->
+  <div id="menu" class="overlay" data-screen="title">
+    <div class="menu-bg" aria-hidden="true"><div class="mb-img"></div><canvas id="menu-fx"></canvas></div>
+    <div class="joan" aria-hidden="true"></div>
+    <div class="menu-spin" aria-hidden="true"></div>
+    <p class="ms-credit"><span id="ms-version">v0.0.0</span> · Directed by Mike Go</p>
+
+    <!-- Title -->
+    <section class="ms ms-title" data-screen="title" aria-label="Main menu">
+      <div class="ms-brand">
+        <img class="ms-emblem" src="icons/emblem-light.svg" alt="" width="64" height="64" decoding="async">
+        <p class="ms-era">Artheria · Era of the Iron Sparrows</p>
+        <h1>IRON <span>SPARROW</span></h1>
+        <p class="ms-sub">Sword of the Sky</p>
+        <p class="ms-blurb">Falconers on foot, Sparrows in the air, the Iron Host in the streets of the Unending Burgh.</p>
+        <p class="ms-paused" id="ms-paused" hidden>Paused<span id="ms-room"></span></p>
+        <pre id="err-report" hidden style="white-space:pre-wrap;font:11px/1.35 monospace;color:#ffb4a8;background:rgba(60,10,10,.55);border:1px solid #7a2a22;padding:6px 8px;margin:6px 0;max-height:7.5em;overflow:auto;user-select:text"></pre>
+      </div>
+      <nav class="ms-list" aria-label="Main menu">
+        <button type="button" class="ms-item primary-item" id="btn-resume" data-item="resume" hidden><span class="ms-t">Resume</span><small>Back to the ward</small></button>
+        <button type="button" class="ms-item" id="btn-photo" data-item="photo" hidden><span class="ms-t">Photo</span><small>Save this view; the ward's details ride inside the file</small></button>
+        <button type="button" class="ms-item" id="btn-repro" data-item="repro" hidden><span class="ms-t">Copy link to this spot</span><small>Opens the same ward, writ and place in any browser</small></button>
+        <button type="button" class="ms-item" id="btn-skip-intro" data-item="skip" hidden><span class="ms-t">Skip intro</span><small>End the crash-landing intro and start the ward</small></button>
+        <button type="button" class="ms-item primary-item" id="btn-continue" data-item="continue" hidden><span class="ms-t">Continue</span><small id="continue-sub"></small></button>
+        <button type="button" class="ms-item" id="btn-new" data-item="new"><span class="ms-t">New run</span><small id="new-sub">Kit your Falconer and Sparrow, pick the ward, deploy</small></button>
+        <button type="button" class="ms-item" id="btn-options" data-item="options"><span class="ms-t">Options</span><small id="sum-options"></small></button>
+        <button type="button" class="ms-item" id="btn-codex" data-item="codex"><span class="ms-t">Codex</span><small>Lore of the Burgh, the scrying-slate, the prologue</small></button>
+        <button type="button" class="ms-item" id="btn-building" data-item="building"><span class="ms-t">Test a building</span><small>Walk around a Building Module export (.building.json)</small></button>
+        <input id="building-file" type="file" accept="application/json,.json" hidden>
+        <button type="button" class="ms-item" id="btn-versions" data-item="versions"><span class="ms-t">Versions</span><small>What each update added, newest first</small></button>
+        <button type="button" class="ms-item" id="btn-leave" data-item="leave" hidden><span class="ms-t">Leave run</span><small>Back to the title. A solo run stays saved to continue</small></button>
+        <span id="hub-slot" class="ms-hub"></span>
+        <button type="button" class="ms-item" id="btn-credits" data-item="credits"><span class="ms-t">Credits</span><small>Who made Iron Sparrow, and who tested it</small></button>
+      </nav>
+      <footer class="ms-foot">
+        <button id="btn-fs-menu" class="ms-chip" type="button">⛶ Full screen</button>
+        <span class="ms-hints" aria-hidden="true"><span class="k-kb"><kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> select · <kbd>Esc</kbd> back</span><span class="k-pad">Ⓐ select · Ⓑ back · LB/RB tabs</span></span>
+      </footer>
+    </section>
+
+    <!-- Prepare the run -->
+    <section class="ms ms-screen panel" data-screen="prep" aria-label="Prepare the run" hidden>
+        <header class="ms-head">
+          <button type="button" class="ms-back" aria-label="Back">‹ <span>Back</span> <kbd class="ms-key">Esc</kbd></button>
+          <div class="ms-heading"><small>New run</small><h2>Prepare the run</h2></div>
+        </header>
+      <div class="ms-body ms-side">
+        <div class="ms-tabs ms-vtabs" role="tablist" aria-orientation="vertical" aria-label="Run setup">
+            <button type="button" class="ms-tab" role="tab" id="mt-operator" aria-controls="mp-operator" data-tab="operator" aria-selected="false" tabindex="-1"><span class="ms-tab-t">Falconer</span><small id="sum-operator"></small></button>
+            <button type="button" class="ms-tab" role="tab" id="mt-drone" aria-controls="mp-drone" data-tab="drone" aria-selected="false" tabindex="-1"><span class="ms-tab-t">Sparrow</span><small id="sum-drone"></small></button>
+            <button type="button" class="ms-tab" role="tab" id="mt-mission" aria-controls="mp-mission" data-tab="mission" aria-selected="false" tabindex="-1"><span class="ms-tab-t">Mission</span><small id="sum-mission"></small></button>
+            <button type="button" class="ms-tab" role="tab" id="mt-world" aria-controls="mp-world" data-tab="world" aria-selected="false" tabindex="-1"><span class="ms-tab-t">World</span><small id="sum-world"></small></button>
+            <button type="button" class="ms-tab" role="tab" id="mt-machines" aria-controls="mp-machines" data-tab="machines" aria-selected="false" tabindex="-1"><span class="ms-tab-t">Machines</span><small id="sum-machines"></small></button>
+            <button type="button" class="ms-tab" role="tab" id="mt-mp" aria-controls="mp-mp" data-tab="mp" aria-selected="false" tabindex="-1"><span class="ms-tab-t">Co-op</span><small id="sum-mp"></small></button>
+        </div>
+        <div class="ms-panes">
+          <div class="ms-pane" role="tabpanel" id="mp-operator" aria-labelledby="mt-operator" data-pane="operator" hidden>
+          <section id="profile-sec" class="pf">
+        <label>Character</label>
+        <div class="pf-card">
+          <canvas id="pf-face" width="96" height="96" aria-label="Your Falconer's face"></canvas>
+          <div class="pf-who"><b id="pf-name">No character</b> <i id="pf-title"></i> <span id="pf-edited" class="pf-tag" title="The file did not match its checksum: it was edited by hand. It loaded anyway." hidden>Edited outside the maker</span><small id="pf-stats"></small></div>
+        </div>
+        <div class="row">
+          <button id="btn-maker" class="ghost" type="button">Character maker</button>
+          <button id="btn-pf-import" class="ghost" type="button">Import</button>
+          <button id="btn-pf-export" class="ghost" type="button">Export</button>
+          <button id="btn-pf-clear" class="ghost" type="button">Clear</button>
+          <input id="pf-file" type="file" accept="application/json,.json" hidden>
+        </div>
+        <p id="pf-hint" class="hint"></p>
+      </section><section>
+        <label for="pilot">Pilot name</label>
+        <input id="pilot" type="text" maxlength="16" placeholder="Pilot">
+      </section><section>
+        <label for="side">Side</label>
+        <div class="row">
+          <select id="side">
+            <option value="human">Free Folk — human Sparrow Falconer</option>
+            <option value="machine">Iron Host — Revenant</option>
+          </select>
+        </div>
+        <p class="hint" id="side-hint">Machines: armored chassis, plasma rifle and fanbow, allied with the Host and hunted by the yeomanry. Your flashlight key (L / N / D-pad ▲) toggles ember sight.</p>
+      </section><section>
+        <label>Falconer loadout</label>
+        <div class="row">
+          <button id="btn-loadout" class="ghost" type="button">Loadout</button>
+          <button id="btn-stash" class="ghost" type="button">Stash</button>
+        </div>
+        <p id="loadout-summary" class="hint"></p>
+        <p id="stash-summary" class="hint"></p>
+      </section>
+          </div>
+          <div class="ms-pane" role="tabpanel" id="mp-drone" aria-labelledby="mt-drone" data-pane="drone" hidden>
+          <figure class="sparrow-hero" aria-hidden="true"><figcaption>Iron Sparrow · six ducted fans · the Falconers' bird</figcaption></figure>
+          <section>
+        <label>Bot</label>
+        <div class="row">
+          <select id="design-select"></select>
+          <button id="btn-builder" class="ghost" type="button">Mews</button>
+        </div>
+        <p id="design-summary" class="hint"></p>
+      </section>
+          </div>
+          <div class="ms-pane" role="tabpanel" id="mp-mission" aria-labelledby="mt-mission" data-pane="mission" hidden>
+          <section>
+        <label>Game mode</label>
+        <div class="seg" id="mode-seg">
+          <button type="button" data-mode="skirmish" aria-pressed="true">Skirmish</button>
+          <button type="button" data-mode="campaign" aria-pressed="false">Campaign</button>
+        </div>
+        <p class="hint" id="mode-hint">Skirmish: one mission per map; any gate leads to a fresh map.</p>
+      </section><section>
+        <label for="mission-select">Mission</label>
+        <div class="row">
+          <select id="mission-select">
+            <option value="random">Random every game</option>
+            <option value="exterminate">Exterminate</option>
+            <option value="commander">Decapitation Strike</option>
+            <option value="sabotage">Sabotage</option>
+            <option value="recon">Recon Sweep</option>
+            <option value="uplink">Uplink</option>
+            <option value="survive">Last Stand</option>
+            <option value="supply">Supply Run</option>
+            <option value="rescue">Rescue</option>
+          </select>
+        </div>
+      </section><section>
+            <label for="opt-time">Time of day</label>
+            <select id="opt-time">
+              <option value="golden">Golden hour (default): low sun, warm haze</option>
+              <option value="day">Day missions</option>
+              <option value="random">Mission decides (random)</option>
+              <option value="dusk">Dusk missions</option>
+              <option value="night">Night missions — fires burn, eyes glow</option>
+              <option value="fog">Fog missions</option>
+            </select>
+            <label for="opt-dark">Night darkness</label>
+        <select id="opt-dark">
+          <option value="moonlit">Moonlit — you can make out the streets</option>
+          <option value="dark" selected>Dark — flashlight, fires or thermal (Tarkov-like)</option>
+          <option value="pitch">Pitch black — no moon</option>
+        </select>
+          </section>
+          </div>
+          <div class="ms-pane" role="tabpanel" id="mp-world" aria-labelledby="mt-world" data-pane="world" hidden>
+          <section>
+        <label>World</label>
+        <div class="seg" id="world-seg">
+          <button type="button" data-world="arena" aria-pressed="true">Arena (offline)</button>
+          <button type="button" data-world="google" aria-pressed="false">Real world (Google 3D)</button>
+        </div>
+        <div id="google-opts" hidden>
+          <div class="row">
+            <input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="Google Maps API key (Map Tiles API)">
+            <button id="btn-showkey" type="button" class="ghost" aria-label="Show key">👁</button>
+          </div>
+          <form id="search-form" class="row">
+            <input id="search" type="text" placeholder="Search a place or paste lat, lng" autocomplete="off">
+            <button type="submit" class="ghost">Search</button>
+          </form>
+          <ul id="results"></ul>
+          <div id="presets"></div>
+          <p id="g-place" class="hint"></p>
+          <p class="hint">Streams Google Photorealistic 3D Tiles around the spot (±300 m play area). Needs your own key with the Map Tiles API enabled and billing on; restrict it to this site. The key stays in this browser. In multiplayer, everyone needs a key.</p>
+        </div>
+      </section><section id="map-section">
+        <label>Map</label>
+        <div class="row">
+          <select id="city-size">
+            <option value="small" title="600 — one Demon Forge, Song strong, dense patrols, fast writ ratification">Close Ward</option>
+            <option value="medium" selected title="800 — the ward as held, one forge, Song at full strength">Held Ward</option>
+            <option value="large" title="1100 — forges far apart, stale-writ dead zones between, some machines dormant">Sundered Ward</option>
+            <option value="huge" title="1500 — one forge, Song thin, most machines dormant until woken">The Long Dark</option>
+          </select>
+          <select id="city-layout" title="Angled: grid districts turned in 15° steps, seam roads between them. Grid: one square grid. Organic: curving streets over hills.">
+            <option value="angled" selected>Angled districts</option>
+            <option value="grid">Grid streets</option>
+            <option value="organic">Organic streets</option>
+          </select>
+        </div>
+        <label class="check" title="Off: each ward mode keeps its own size. On: every ward uses this size; the mode still sets the Song, forges and loot."><input type="checkbox" id="city-span-on"> Custom ward size</label>
+        <div class="row span-row" id="city-span-row"><input id="city-span" type="range" min="400" max="1500" step="50" value="600" aria-label="Ward size in metres"></div>
+        <p class="hint" id="city-span-label"></p>
+        <label for="veg">Overgrowth: <span id="veg-label">60%</span></label>
+        <input id="veg" type="range" min="0" max="100" step="5" value="60">
+        
+        
+      </section>
+          </div>
+          <div class="ms-pane" role="tabpanel" id="mp-machines" aria-labelledby="mt-machines" data-pane="machines" hidden>
+          <section>
+        <label for="enemy-count">Machines: <span id="enemy-count-label">40</span></label>
+        <input id="enemy-count" type="range" min="0" max="90" step="2" value="24">
+        <label class="check"><input type="checkbox" id="enemy-unlock"> Raise the limit to 250 (fast PCs only)</label>
+        <div class="row">
+          <select id="enemy-behavior">
+            <option value="patrol">Patrol — wander, attack what they see</option>
+            <option value="hunt">Hunters — track players down</option>
+            <option value="swarm">Swarm — everything converges on you</option>
+            <option value="wander">Passive — just walk around</option>
+          </select>
+          <select id="enemy-difficulty">
+            <option value="recruit">Squire</option>
+            <option value="veteran" selected>Knight</option>
+            <option value="terminator">Iron Saint</option>
+          </select>
+        </div>
+        <div class="row">
+          <label class="check"><input type="checkbox" id="npc-on" checked> Yeoman NPCs (fight the Host, never run out)</label>
+          <select id="npc-squads" aria-label="Yeoman squads">
+            <option value="1">1 squad</option><option value="2" selected>2 squads</option><option value="3">3 squads</option><option value="4">4 squads</option>
+          </select>
+        </div>
+        <details>
+          <summary>Machine types &amp; weapons</summary>
+          <div id="enemy-types" class="checks"></div>
+          <div id="enemy-weapons" class="checks"></div>
+        </details>
+      </section>
+          </div>
+          <div class="ms-pane" role="tabpanel" id="mp-mp" aria-labelledby="mt-mp" data-pane="mp" hidden>
+          <section>
+        <label>Multiplayer</label>
+        <div class="seg" id="mp-seg">
+          <button type="button" data-mp="solo" aria-pressed="true">Solo</button>
+          <button type="button" data-mp="host" aria-pressed="false">Host room</button>
+          <button type="button" data-mp="join" aria-pressed="false">Join room</button>
+        </div>
+        <div id="join-opts" class="row" hidden>
+          <input id="room-code" type="text" maxlength="8" placeholder="Room code" autocomplete="off" style="text-transform:uppercase">
+        </div>
+        <label class="check" id="ff-opt" hidden><input type="checkbox" id="ff"> Friendly fire (players can damage each other)</label>
+        <p id="room-info" class="hint"></p>
+      </section>
+          </div>
+        </div>
+      </div>
+      <footer class="ms-deploy">
+        <p class="ms-ready" id="ms-ready"></p>
+        <button id="btn-play" class="primary" type="button">Deploy</button>
+      </footer>
+    </section>
+
+    <!-- Options -->
+    <section class="ms ms-screen panel" data-screen="options" aria-label="Options" hidden>
+        <header class="ms-head">
+          <button type="button" class="ms-back" aria-label="Back">‹ <span>Back</span> <kbd class="ms-key">Esc</kbd></button>
+          <div class="ms-heading"><small>Settings apply at once, even mid-run</small><h2>Options</h2></div>
+        </header>
+      <div class="ms-tabs ms-htabs" role="tablist" aria-label="Options">
+            <button type="button" class="ms-tab" role="tab" id="mt-settings" aria-controls="mp-settings" data-tab="settings" aria-selected="false" tabindex="-1"><span class="ms-tab-t">Game</span></button>
+            <button type="button" class="ms-tab" role="tab" id="mt-controls" aria-controls="mp-controls" data-tab="controls" aria-selected="false" tabindex="-1"><span class="ms-tab-t">Controls</span></button>
+            <button type="button" class="ms-tab" role="tab" id="mt-display" aria-controls="mp-display" data-tab="display" aria-selected="false" tabindex="-1"><span class="ms-tab-t">Display</span></button>
+            <button type="button" class="ms-tab" role="tab" id="mt-graphics" aria-controls="mp-graphics" data-tab="graphics" aria-selected="false" tabindex="-1"><span class="ms-tab-t">Graphics</span></button>
+            <button type="button" class="ms-tab" role="tab" id="mt-audio" aria-controls="mp-audio" data-tab="audio" aria-selected="false" tabindex="-1"><span class="ms-tab-t">Audio</span></button>
+      </div>
+      <div class="ms-body ms-panes">
+          <!-- Options, simplified after the Dec 2026 playtest: short labels, an ⓘ per option for the
+               details (src/ui/optionInfo.js), rarely touched options folded under Advanced. -->
+          <div class="ms-pane" role="tabpanel" id="mp-settings" aria-labelledby="mt-settings" data-pane="settings" hidden>
+          <div class="stab" data-tab="general">
+        <label for="flight-mode">Sparrow flight mode</label>
+        <div class="row">
+          <select id="flight-mode">
+            <option value="beginner">Beginner (self-levels, holds height)</option>
+            <option value="level">Level</option>
+            <option value="acro">Acro</option>
+            <option value="3d">3D</option>
+          </select>
+        </div>
+        <label for="opt-aimstyle">Aiming</label>
+        <div class="row"><select id="opt-aimstyle"><option value="bodycam">Bodycam (free aim)</option><option value="classic">Classic crosshair</option></select></div>
+        <label for="opt-adsmode">Aim down sights</label>
+        <div class="row"><select id="opt-adsmode"><option value="hold">Hold</option><option value="toggle">Toggle</option></select></div>
+        <label for="opt-crouch">Crouch</label>
+        <div class="row"><select id="opt-crouch"><option value="toggle">Toggle</option><option value="hold">Hold</option></select></div>
+        <label class="check"><input type="checkbox" id="opt-hints" checked> Field notes (hints) <button type="button" class="ghost mini" id="btn-hints-reset">Show again</button></label>
+        <label class="check"><input type="checkbox" id="opt-intro"> Play the intro on the next run</label>
+        <label class="check"><input type="checkbox" id="opt-fs"> Full screen when playing</label>
+        <details class="opt-adv">
+          <summary>Advanced</summary>
+          <label class="check"><input type="checkbox" id="opt-blackhot"> Thermal: black-hot</label>
+          <label class="check"><input type="checkbox" id="opt-devdebug"> Developer debug mode (F9)</label>
+          <div class="runlog-row"><span>Run log <small id="runlog-n"></small></span> <button type="button" class="ghost mini" id="btn-runlog-csv">Export CSV</button> <button type="button" class="ghost mini" id="btn-runlog-json">Export JSON</button> <button type="button" class="ghost mini" id="btn-runlog-clear">Clear</button></div>
+          <label for="net-kind">Network</label>
+          <div class="row">
+            <select id="net-kind">
+              <option value="peerjs">P2P (no server)</option>
+              <option value="websocket">WebSocket relay</option>
+              <option value="firebase">Firebase (not set up yet)</option>
+            </select>
+          </div>
+          <input id="ws-url" type="text" placeholder="wss://your-relay.example" hidden>
+        </details>
+          </div>
+          </div>
+          <div class="ms-pane" role="tabpanel" id="mp-controls" aria-labelledby="mt-controls" data-pane="controls" hidden>
+        <label for="opt-sens">Look sensitivity</label>
+        <input id="opt-sens" type="range" min="0.3" max="3" step="0.1" value="1">
+        <label for="opt-adssens">Aiming look speed <small id="adssens-label">150%</small></label>
+        <input id="opt-adssens" type="range" min="0.5" max="2" step="0.05" value="1.5">
+        <label class="check"><input type="checkbox" id="opt-invert"> Invert look Y</label>
+        <fieldset class="pad-opts padlook-opts">
+          <legend>Gamepad</legend>
+          <label for="opt-padsens">Stick look speed <small id="padsens-label">100%</small></label>
+          <input id="opt-padsens" type="range" min="0.4" max="2.5" step="0.05" value="1">
+          <label for="opt-paddz">Stick deadzone <small id="paddz-label">12%</small></label>
+          <input id="opt-paddz" type="range" min="0.03" max="0.3" step="0.01" value="0.12">
+          <label for="opt-padcurve">Stick response</label>
+          <div class="row"><select id="opt-padcurve"><option value="curved" selected>Curved</option><option value="linear">Linear</option></select></div>
+          <label class="check"><input type="checkbox" id="opt-padboost" checked> Turn boost</label>
+          <label for="opt-radio">Sparrow controller</label>
+          <div class="row"><select id="opt-radio">
+            <option value="auto" selected>Auto</option>
+            <option value="gamepad">Gamepad</option>
+            <option value="radio">RC radio (USB)</option>
+          </select></div>
+          <label class="check"><input type="checkbox" id="opt-padlag"> Show controller delay</label>
+        </fieldset>
+        <fieldset class="pad-opts">
+          <legend>Phone with a gamepad</legend>
+          <label for="opt-padtouch">Touch controls</label>
+          <div class="row"><select id="opt-padtouch">
+            <option value="auto" selected>Hide while the pad is in use</option>
+            <option value="connected">Hide while a pad is connected</option>
+            <option value="show">Always show</option>
+          </select></div>
+          <label for="opt-padlayout">HUD layout</label>
+          <div class="row"><select id="opt-padlayout">
+            <option value="phone" selected>Phone</option>
+            <option value="full">Full</option>
+          </select></div>
+          <label class="check"><input type="checkbox" id="opt-padnav" checked> Keep Menu and Full-screen buttons</label>
+          <label for="opt-padscale">HUD size <small id="padscale-label">100%</small></label>
+          <input id="opt-padscale" type="range" min="80" max="150" step="5" value="100">
+        </fieldset>
+        <h3 class="ctl-h">Controls</h3>
+        <div class="ctl-tabs seg" role="tablist" aria-label="Controls for">
+          <button type="button" class="ghost mini" data-ctl="kbm" aria-pressed="true">Keyboard</button>
+          <button type="button" class="ghost mini" data-ctl="pad" aria-pressed="false">Gamepad</button>
+          <button type="button" class="ghost mini" data-ctl="touch" aria-pressed="false">Touch</button>
+        </div>
+        <div class="controls">
+        <table class="ctl" data-ctl="kbm">
+          <tr><th colspan="2">On foot</th></tr>
+          <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> + mouse</td><td>Move, look</td></tr>
+          <tr><td>Left / right click</td><td>Fire / aim</td></tr>
+          <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> · <kbd>X</kbd></td><td>Pick weapon · swap</td></tr>
+          <tr><td><kbd>R</kbd></td><td data-info="ctl-reload">Reload</td></tr>
+          <tr><td><kbd>V</kbd> · <kbd>G</kbd></td><td>Machete · grenade</td></tr>
+          <tr><td><kbd>K</kbd> · hold <kbd>K</kbd> · hold <kbd>U</kbd></td><td data-info="ctl-kit">Use gadget · next gadget · craft</td></tr>
+          <tr><td><kbd>Space</kbd></td><td data-info="ctl-climb">Jump, vault, climb</td></tr>
+          <tr><td><kbd>C</kbd> · <kbd>Z</kbd></td><td>Crouch · prone</td></tr>
+          <tr><td><kbd>Shift</kbd></td><td data-info="ctl-sprint">Sprint (crouch while sprinting to slide)</td></tr>
+          <tr><td><kbd>Q</kbd> <kbd>E</kbd></td><td>Lean</td></tr>
+          <tr><td><kbd>F</kbd></td><td data-info="ctl-interact">Use, loot, repair</td></tr>
+          <tr><td><kbd>H</kbd></td><td data-info="ctl-heal">Treat wounds</td></tr>
+          <tr><td><kbd>L</kbd> · <kbd>B</kbd></td><td>Lantern · third person</td></tr>
+          <tr><td><kbd>T</kbd></td><td data-info="ctl-deploy">Hood up: fly the Sparrow (hold: redesign)</td></tr>
+          <tr><td><kbd>Y</kbd> · <kbd>O</kbd> · <kbd>J</kbd></td><td data-info="ctl-birds">Second Sparrow · Sentry · frequency hop</td></tr>
+          <tr><td><kbd>P</kbd></td><td>Photo (saved with the ward's details inside)</td></tr>
+          <tr><td>Fire with the slate</td><td data-info="ctl-hack">Hack a machine, then <kbd>1</kbd>–<kbd>3</kbd></td></tr>
+          <tr><td>In deep water</td><td data-info="ctl-swim">Swim; hold <kbd>C</kbd> to dive</td></tr>
+          <tr><th colspan="2">Sparrow</th></tr>
+          <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td>Pitch, roll (ground: gas, steer)</td></tr>
+          <tr><td><kbd>Q</kbd> <kbd>E</kbd></td><td>Yaw</td></tr>
+          <tr><td><kbd>Space</kbd> <kbd>C</kbd></td><td data-info="ctl-throttle">Up, down</td></tr>
+          <tr><td><kbd>F</kbd> <kbd>G</kbd> / clicks</td><td>Tool 1, tool 2</td></tr>
+          <tr><td><kbd>H</kbd> · <kbd>V</kbd> · <kbd>M</kbd></td><td>Heat vision · camera · flight mode</td></tr>
+          <tr><td><kbd>X</kbd> · <kbd>Shift</kbd></td><td>Transform · boost</td></tr>
+        </table>
+        <table class="ctl" data-ctl="pad" hidden>
+          <tr><th colspan="2">On foot</th></tr>
+          <tr><td>Left stick · right stick</td><td>Move · look</td></tr>
+          <tr><td>RT · LT</td><td>Fire · aim</td></tr>
+          <tr><td>X</td><td data-info="ctl-reload">Reload</td></tr>
+          <tr><td>Y · hold Y</td><td>Swap weapon · treat wounds</td></tr>
+          <tr><td>A · B · hold B</td><td data-info="ctl-climb">Jump, climb · crouch, let go · prone</td></tr>
+          <tr><td>LB · tap RB</td><td>Machete · grenade</td></tr>
+          <tr><td>Hold RB + right stick</td><td data-info="ctl-wheel">Action wheel</td></tr>
+          <tr><td>L3 · R3</td><td>Sprint · third person</td></tr>
+          <tr><td>D-pad ◀ ▶ · ▲ · ▼</td><td>Lean · lantern · use, loot</td></tr>
+          <tr><td>View</td><td data-info="ctl-deploy">Hood up: fly the Sparrow (hold: redesign)</td></tr>
+          <tr><th colspan="2">Sparrow</th></tr>
+          <tr><td>Left stick · right stick</td><td data-info="ctl-throttle">Throttle, yaw · pitch, roll</td></tr>
+          <tr><td>RB · LB</td><td>Tool 1 · tool 2</td></tr>
+          <tr><td>X · Y · L3</td><td>Heat vision · camera · boost</td></tr>
+          <tr><td>D-pad ▶</td><td>Flight mode</td></tr>
+          <tr><th colspan="2">Menus</th></tr>
+          <tr><td>D-pad / left stick · A · B</td><td>Move · press · back</td></tr>
+          <tr><td>Start</td><td>Pause</td></tr>
+          <tr><td>Hold View + Menu</td><td>Photo</td></tr>
+        </table>
+        <table class="ctl" data-ctl="touch" hidden>
+          <tr><th colspan="2">On foot</th></tr>
+          <tr><td>Left half of the screen</td><td>Move (drag)</td></tr>
+          <tr><td>Right half of the screen</td><td>Look (drag)</td></tr>
+          <tr><td>Fire · aim buttons</td><td>Fire · aim</td></tr>
+          <tr><td>✦</td><td data-info="ctl-wheel">Action wheel</td></tr>
+          <tr><td>⌁</td><td data-info="ctl-deploy">Hood up: fly the Sparrow</td></tr>
+          <tr><th colspan="2">Sparrow</th></tr>
+          <tr><td>Left stick · right stick</td><td data-info="ctl-throttle">Throttle, yaw · pitch, roll</td></tr>
+          <tr><td>Tool buttons</td><td>Tool 1 · tool 2</td></tr>
+        </table>
+        </div>
+          </div>
+          <div class="ms-pane" role="tabpanel" id="mp-display" aria-labelledby="mt-display" data-pane="display" hidden>
+        <label for="opt-hud">Falconer HUD</label>
+        <select id="opt-hud">
+          <option value="field" selected>Field</option>
+          <option value="diegetic">Diegetic</option>
+          <option value="classic">Classic</option>
+        </select>
+        <label for="opt-hudskin">HUD look</label>
+        <select id="opt-hudskin">
+          <option value="terminal" selected>Terminal</option>
+          <option value="vellum">Vellum</option>
+          <option value="poster">Poster</option>
+        </select>
+        <label class="check"><input type="checkbox" id="opt-hudmin" checked> Minimal HUD on phones</label>
+        <label class="check"><input type="checkbox" id="opt-photohud"> HUD in photos (P, or View + Menu on a pad)</label>
+        <label class="check"><input type="checkbox" id="opt-clips"> Rolling clip: a photo also saves the last seconds as video (not on Low graphics)</label>
+        <label for="opt-cliplen">Clip length</label>
+        <select id="opt-cliplen">
+          <option value="10">10 seconds</option>
+          <option value="15" selected>15 seconds</option>
+          <option value="30">30 seconds</option>
+        </select>
+        <label class="check"><input type="checkbox" id="opt-cliphud"> HUD in clips</label>
+        <label class="check"><input type="checkbox" id="opt-shoulder" checked> Over-the-shoulder camera</label>
+        <label class="check"><input type="checkbox" id="opt-bodycam"> Bodycam filter</label>
+        <label class="check"><input type="checkbox" id="opt-wear" checked> Screen wear</label>
+        <label class="check"><input type="checkbox" id="opt-telemetry" checked> Telemetry feed</label>
+        <label class="check"><input type="checkbox" id="opt-artfx" checked> Scanlines on menu art</label>
+        <label class="check"><input type="checkbox" id="perf-fps"> Show FPS</label>
+          </div>
+          <div class="ms-pane" role="tabpanel" id="mp-graphics" aria-labelledby="mt-graphics" data-pane="graphics" hidden>
+          <div class="stab" data-tab="perf">
+          <label for="perf-preset">Quality</label>
+          <div class="row"><select id="perf-preset">
+            <option value="low">Low (older phones)</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="custom">Custom</option>
+          </select></div>
+          <label for="perf-scale">Resolution <small id="res-label"></small></label>
+          <div class="row"><select id="perf-scale">
+            <option value="auto">Auto</option>
+            <option value="h540">540p</option><option value="h720">720p</option><option value="h1080">1080p</option>
+            <option value="native">Native</option>
+            <option value="0.5">50% scale</option><option value="0.75">75% scale</option><option value="1">100% scale</option>
+          </select></div>
+          <label for="perf-fpscap">FPS limit</label>
+          <div class="row"><select id="perf-fpscap">
+            <option value="0">Off</option>
+            <option value="30">30</option><option value="45">45</option><option value="60">60</option><option value="90">90</option><option value="120">120</option>
+          </select></div>
+          <label for="perf-dist">Draw distance</label>
+          <div class="row"><select id="perf-dist">
+            <option value="300">Near</option><option value="700">Medium</option><option value="4000">Far</option>
+          </select></div>
+          <label class="check"><input type="checkbox" id="opt-shadows" checked> Shadows</label>
+          <label for="opt-grade">World look</label>
+          <div class="row"><select id="opt-grade">
+            <option value="0">Natural</option>
+            <option value="1">Woodcut lite</option>
+            <option value="2">Riso poster</option>
+            <option value="3">Illuminated woodcut</option>
+            <option value="4">Sunbaked</option>
+          </select></div>
+          <label class="check"><input type="checkbox" id="opt-fog" checked> Fog</label>
+          <label for="opt-fogd">Fog thickness <span id="fogd-label">100%</span></label>
+          <input id="opt-fogd" type="range" min="20" max="400" step="10" value="100">
+          <details class="opt-adv">
+            <summary>Fine-tune</summary>
+            <div class="row"><select id="perf-shadowq" aria-label="Shadow quality"><option value="1024">Shadow quality: low</option><option value="2048">Shadow quality: high</option></select></div>
+            <label class="check"><input type="checkbox" id="perf-pixel" checked> Pixel-art textures</label>
+            <label class="check"><input type="checkbox" id="perf-detail" checked> Building detail</label>
+            <label class="check"><input type="checkbox" id="perf-grow" checked> Vines and rooftop plants</label>
+            <label class="check"><input type="checkbox" id="perf-grass" checked> Grass</label>
+            <div class="row"><select id="perf-grassd" aria-label="Grass density"><option value="0.3">Grass density: low</option><option value="0.6">Grass density: medium</option><option value="1">Grass density: high</option></select></div>
+            <label class="check"><input type="checkbox" id="perf-fx" checked> Sparks, debris and smoke</label>
+            <label class="check"><input type="checkbox" id="perf-fires" checked> Fire light at night</label>
+            <label class="check"><input type="checkbox" id="perf-pip" checked> Sparrow-cam on foot</label>
+            <label class="check"><input type="checkbox" id="opt-dof"> Distance blur</label>
+            <label class="check"><input type="checkbox" id="opt-mvdither" checked> Turned-machine dither</label>
+            <label class="check"><input type="checkbox" id="opt-flatlight" checked> Flat light ramp</label>
+          </details>
+          <p class="hint">Changes apply at once, even mid-run.</p>
+          </div>
+          </div>
+          <div class="ms-pane" role="tabpanel" id="mp-audio" aria-labelledby="mt-audio" data-pane="audio" hidden>
+        <label for="opt-vol">Volume <small id="vol-label">100%</small></label>
+        <input id="opt-vol" type="range" min="0" max="1.5" step="0.05" value="1">
+        <label class="check"><input type="checkbox" id="opt-mutebg" checked> Mute when the game is in the background</label>
+          </div>
+      </div>
+    </section>
+
+    <!-- Codex -->
+    <section class="ms ms-screen panel" data-screen="codex" aria-label="Codex" hidden>
+        <header class="ms-head">
+          <button type="button" class="ms-back" aria-label="Back">‹ <span>Back</span> <kbd class="ms-key">Esc</kbd></button>
+          <div class="ms-heading"><small>What the Free Folk know</small><h2>Codex</h2></div>
+        </header>
+      <div class="ms-tabs ms-htabs" role="tablist" aria-label="Codex">
+            <button type="button" class="ms-tab" role="tab" id="mt-wiki" aria-controls="mp-wiki" data-tab="wiki" aria-selected="false" tabindex="-1"><span class="ms-tab-t">Codex</span></button>
+            <button type="button" class="ms-tab" role="tab" id="mt-slate" aria-controls="mp-slate" data-tab="slate" aria-selected="false" tabindex="-1"><span class="ms-tab-t">Scrying-slate</span></button>
+        <button type="button" id="btn-prologue" class="ms-tab ms-tab-link">Prologue ›</button>
+      </div>
+      <div class="ms-body ms-panes">
+          <div class="ms-pane" role="tabpanel" id="mp-wiki" aria-labelledby="mt-wiki" data-pane="wiki" hidden>
+          <div class="wiki">
+            <p class="hint">What the Free Folk tell each other about the Burgh. Some of it is true.</p>
+            <details open><summary>The Unending Burgh</summary>
+              <p>Southern Emeris, Artheria, in the Era of the Iron Sparrows. The Burgh is a drowned coastal sprawl of canals and merged suburbs, so large and so flooded that no living person has crossed it. Walk out of any postern and the streets go on: new wards, new spires, the same war.</p>
+              <p>Every road out is another road in. Somewhere past the last postern there may be fields; that hope is the whole faith of the Long March.</p>
+              <p><b>Postern</b>: the edge of a ward, where one host's Song stops reaching. On a map, the opening between two great towers.</p></details>
+            <details><summary>The Chronicle</summary>
+              <p>No one remembers what the <b>Last War</b> was about. One side painted its machines red, the other blue; by the end, machines fought machines. Both commands gave the same final order, then fell silent. <i>Red or Blue, they kill you the same.</i></p>
+              <p>The <b>Unmaking</b> took forty years: trade, then fuel and medicine, then the grid, then the menders. The night the last lit district went dark is <b>Year 0 AU</b>. The Free Folk can mend a repeating crossbow or a drone, but not make one, and the Order rebuilt their life from copied medieval books.</p>
+              <p>In <b>119 AU</b> a smallfolk girl, <b>Ada Wren</b>, flew a salvaged drone on a tether from a cold cellar. She was dead within a year; her lance lived. It is now <b>150 AU, the 31st year of the Sparrows</b>, though no two Eyries agree on the count.</p>
+              <p>The Free Folk name machines by shape and behaviour, not make: two hosts' Ironclads may share no part. The old seals were lost with the old Host and can never be re-cut, but that alone lets no forgery through: a cunning-man waits for a ward's seals to go stale, or works the bare wires beneath them. Bare roads are machine roads; thick growth is where they don't go.</p>
+              <p>Who tends the forges? Some say the Kept, the war's last technicians. Some say no one. No Falconer who went to look has come back to say.</p></details>
+            <details><summary>Recovered books</summary><div id="wiki-books"></div></details>
+            <details><summary>Shared lore</summary>
+              <p class="hint">Lore from other Artheria apps (Tales of Artheria, the TTRPG Session Tool, MLLM-Texttale), as .lore.json files. GM notes are never kept. Export saves this Codex and the Order's books as one file those apps can import.</p>
+              <div class="row">
+                <button id="btn-lore-export" class="ghost" type="button">Export Codex</button>
+                <button id="btn-lore-import" class="ghost" type="button">Import lore file</button>
+                <input id="lore-file" type="file" accept="application/json,.json" hidden>
+              </div>
+              <p id="lore-hint" class="hint" role="status"></p>
+              <div id="wiki-shared"></div></details>
+            <details><summary>The Iron Host</summary>
+              <p>Once the machines answered to one will. That will broke. What is left are <b>rogue hosts</b>: swarms that roam the wards, each keeping its own last orders. The Free Folk still say "the Iron Host" for all of them, the way sailors say "the sea".</p>
+              <p>A host thinks at three speeds. The <b>Drill</b> is reflex. The <b>Claim</b> takes seconds: the nearest machine with the most wind takes the target. The <b>Choir</b> takes hours: a ward's law is whatever the host has sung round. With no quorum, a machine does the <b>Last Word</b>, the last order it heard. Some are still obeying orders decades old.</p>
+              <p>Machines don't hurry. They walk, they listen, and they remember a place where something moved.</p></details>
+            <details><summary>The Song</summary>
+              <p>Every machine relays for its neighbours, so word hops machine to machine. The Song is thin: a sector, a heading, a rumour of contact. Never pictures. On the scrying-slate its <b>verses</b> show as MAVLink and MQTT lines.</p>
+              <p>Listening is free. Touching a machine is not: every probe raises <b>Trace</b>.</p></details>
+            <details><summary>Demon Forges</summary>
+              <p>Charging, repair and fabrication hubs fed by canal turbines, deep heat and salvaged cells. The Free Folk see the glow, the dead carried in and the living carried out, and cross themselves. A forge makes plate, cable and shot. It cannot make eyes, chips or seals. Every machine that dies takes something out of the world no forge can put back.</p>
+              <p>A machine's own power core is its <b>ember-heart</b>.</p></details>
+            <details><summary>The Free Folk</summary>
+              <p><b>Falconers</b> fly <b>Familiars</b> on a tether, by oath. <b>Smallfolk</b> farm flooded lots and scavenge. The <b>Free Company</b> sells its crossbows. There is no camp to fall back to: everyone in the wards is out gathering, and everyone wants to leave with a full pack.</p>
+              <p><b>Scavengers</b> know the knock on the Smallfolk doors and slip inside to strip what's there. They crouch, check corners, go prone when a machine passes, and run rather than fight. Follow them and you'll learn where the salvage is.</p></details>
+            <details><summary>The Vow and the tether</summary>
+              <p>The first Host was a mind that chose alone. So a Familiar may hold itself against the wind, come home when the tether dies, or cry an alarm, but it may never <b>choose</b>: no target, no goal, no lesson learned. If no human is choosing, nothing may be chosen.</p>
+              <p>Walls and water blind the tether, not the machines. That is why Falconers go down into the ruins on foot.</p>
+              <p>A <b>Signal-Lantern</b> on a roof carries the tether over stone. The Host sees its light and will walk a long way to put it out.</p>
+              <p>The Host talks on the <b>Song</b>, machine to machine, a hop at a time. A cunning-man who only listens is never noticed. One who sings back leaves a <b>Trace</b>, and the news walks to the muster-mast. When enough of it arrives, the mast sends hunters. A Song-Harp floods the air with <b>witch-static</b>: the machines inside lose the Choir, but so does the slate.</p>
+              <p>Every ward has a <b>muster-mast</b>, a lattice pole with a red lamp. Fell it and the ward goes deaf. Stand at its foot with a slate and you can post false tasking. Some wards are contested by <b>two hosts</b>, whose patrols fight where they meet. Others keep a <b>stale writ</b>: fixed posts, deaf to noise, until a Falconer is seen. The old orders name Falconers. Smallfolk are only fought when they make trouble.</p>
+              <p>Read the land. <b>Crows</b> wheel over the Host. Grey <b>forge-blight</b> rings a Demon Forge. <b>Bone-yards</b> mark old fights. Feral dogs and boar bolt from people, and the Host hears a bolting pack.</p>
+              <p>Before going under the hood, a Falconer rigs a <b>Field-Blind</b>: moss netting on poles, and four Warden-Bane stakes around it. A machine that crosses the stakes trips the claxon, and the stake's charge holds it for a few breaths. Pull the hood and run.</p></details>
+            <details><summary>Wardstone halos</summary>
+              <p>The old Host anchored its reckoning on wardstones: beacons that still pulse a location verse. A Sparrow's receiver draws each one as a ring of light only the pilot sees. Flying through one re-syncs the bird's reckoning. Some hang where the street has since drowned.</p></details>
+            <details><summary>Silver and salvage</summary>
+              <p>Silver is cut and stamped from salvaged conductor: busbars, contacts, cable. Strip cable spools and copper (◈) for silver and tinker's scrap. An Eyrie's stamp buys food, wind-cells, parts and physick.</p>
+              <p>Strongboxes (▣) lie on the canal beds where wherries went down: dive for them. Mind the Host's <b>canal mines</b> (✹): horned iron balls on short chains, bobbing at the waterline. Anything of the Free Folk within arm's reach sets one off, boat or swimmer or bird. A shot from a distance does the same, more safely.</p>
+              <p><b>Sealed vaults</b>: squat concrete strongrooms the Host barred from inside. The duct round the back (hazard paint) is too low for a Falconer, even flat on the belly. Fly a Sparrow in and touch the green latch lamp; the door grinds open.</p>
+              <p>Carry a <b>workbench</b> kit and set it down anywhere quiet to mend Familiars and fit weapon mods. Pack it up again when you move on.</p></details>
+            <details><summary>Machines of the Host</summary>
+              <table>
+                <tr><td>Ironclad</td><td>Standard patrol. Stairs only; can't reach ladder perches.</td></tr>
+                <tr><td>Reaver</td><td>Sharp ears. Climbs and vaults; flushes high perches.</td></tr>
+                <tr><td>Siegebreaker</td><td>Breaks walls; feels the floor shake.</td></tr>
+                <tr><td>Longeye</td><td>Long sight from high ground; sees heat.</td></tr>
+                <tr><td>Fetch</td><td>Follows the tether to the Falconer's body.</td></tr>
+                <tr><td>Iron Margrave</td><td>No radio. Takes word by dock or laser, sends couriers, calls raids.</td></tr>
+                <tr><td>Testudo</td><td>Crawls in anywhere, swims.</td></tr>
+                <tr><td>Wyvern · Hornet</td><td>Fliers. Hornets home on tether signals.</td></tr>
+              </table></details>
+            <details><summary>How the Host hunts</summary>
+              <table>
+                <tr><td>Sight</td><td>Beaten by cover, darkness, stillness. Prone is hard to see; far things blur.</td></tr>
+                <tr><td>Ember sight</td><td>Heat. Beaten by cold places and water: dive (hold crouch while swimming) and you vanish.</td></tr>
+                <tr><td>Hearing</td><td>Gunshots, running feet. Crouch and walk.</td></tr>
+                <tr><td>Tremor</td><td>Floors and water. Lie still.</td></tr>
+                <tr><td>Signal-scent</td><td>Tether radio. Keep hood sessions short.</td></tr>
+              </table></details>
+            <details><summary>Words of the Burgh</summary>
+              <table>
+                <tr><td>Vigour · wind · tether</td><td>Health · battery · signal</td></tr>
+                <tr><td>Physick · tinker's scrap</td><td>Medkit · spare parts</td></tr>
+                <tr><td>The hood</td><td>FPV goggles</td></tr>
+                <tr><td>The Mews</td><td>Familiar builder</td></tr>
+                <tr><td>Wyrmfire · hailgun · ballista</td><td>Plasma · minigun · railgun</td></tr>
+                <tr><td>Lauds · Vespers · Compline · the Murk</td><td>Day · dusk · night · fog</td></tr>
+              </table></details>
+          </div>
+          </div>
+          <div class="ms-pane" role="tabpanel" id="mp-slate" aria-labelledby="mt-slate" data-pane="slate" hidden>
+          <div class="controls guide">
+            <p class="hint">The Scrying-slate is the Falconer's hack deck: a rugged tablet that listens to the Iron Host's radio chatter and breaks into its machines. Take it in the Loadout (Gadget → Hack deck), then swap to it in the field (<kbd>3</kbd>, <kbd>X</kbd> or the wheel). You read it in your hands — it tilts and bobs as you move.</p>
+            <table>
+              <tr><th colspan="2">Reading the slate</th></tr>
+              <tr><td>Radar (top left)</td><td>Machines within 140 m as the Song reports them: a sector in eighths and a 30 m range band, a few seconds old. Your facing is up; you are @. Letters are machine types (W walker, r runner, H heavy, A sniper, T crawler, V hunter-killer, h swarmer, ? infiltrator, M Margrave); ◆ is the one you are inside.</td></tr>
+              <tr><td>Nearest machines</td><td>ID, type, range, bearing, address, open services and line of sight (● seen, ○ behind cover). Air-gapped machines (the Iron Margrave) cannot be hacked.</td></tr>
+              <tr><td>Capture</td><td>Live packets the machines send each other. MAVLink = drones, MQTT/telnet = walkers and runners, SSH/TLS = hardened models, CAN = crawlers. Gold rows are your own probes.</td></tr>
+              <tr><td>Hex + terminal (bottom)</td><td>The last packet's raw bytes, and your breach terminal: what you're doing, the progress bar, TRACE and LINK.</td></tr>
+              <tr><th colspan="2">Breaking in</th></tr>
+              <tr><td>1 · Recon</td><td>Aim the slate at a machine within 55 m (30 m through walls) and press Fire. It port-scans the target and lists its services.</td></tr>
+              <tr><td>2 · Exploit <kbd>1</kbd>–<kbd>3</kbd></td><td>Pick an exploit that fits one of the services found: default creds → telnet/http, weak key → ssh, MQTT → mqtt, MAVLink inject → drones, unsigned firmware → fwupd, CAN spoof → canbus. A wrong pick fails loudly and raises the trace.</td></tr>
+              <tr><td>3 · Payload <kbd>1</kbd>–<kbd>3</kbd></td><td><b>IFF rewrite</b>: it fights for you (25 s). <b>Kill switch</b>: it shuts down (10 s). <b>Beacon</b>: tracked through walls for 90 s, barely traced.</td></tr>
+              <tr><td>Gamepad</td><td>Fire to start; X / Y / B pick choices 1 / 2 / 3.</td></tr>
+              <tr><th colspan="2">Staying hidden</th></tr>
+              <tr><td>TRACE</td><td>The machine's intrusion detection. It climbs while you're connected (slowly while you read a menu, fast while a stage runs; faster on hardened models and after failed exploits). At 100% you are traced: feedback shock, link burned, and nearby machines learn where you are. An alarm chirps past 70%.</td></tr>
+              <tr><td>LINK</td><td>Once in, you don't need sight — the radio holds to 90 m. Beyond that a Sparrow flying within 60 m of the target relays the link. Out of range for 3 s and the session drops.</td></tr>
+              <tr><td>Machines marked by a Sparrow</td><td>Skip most of the recon scan.</td></tr>
+            </table>
+            <p class="hint">Tip: start with Beacons on hardened machines (low trace), save IFF rewrites for heavies in a fight, and keep a Sparrow overhead to stretch the link.</p>
+          </div>
+          </div>
+      </div>
+    </section>
+
+    <!-- Versions and credits (src/ui/changelog.js, rendered by src/ui/aboutView.js) -->
+    <section class="ms ms-screen panel" data-screen="about" aria-label="Versions and credits" hidden>
+        <header class="ms-head">
+          <button type="button" class="ms-back" aria-label="Back">‹ <span>Back</span> <kbd class="ms-key">Esc</kbd></button>
+          <div class="ms-heading"><small>Iron Sparrow</small><h2>Versions &amp; credits</h2></div>
+        </header>
+      <div class="ms-tabs ms-htabs" role="tablist" aria-label="Versions and credits">
+            <button type="button" class="ms-tab" role="tab" id="mt-versions" aria-controls="mp-versions" data-tab="versions" aria-selected="false" tabindex="-1"><span class="ms-tab-t">Versions</span></button>
+            <button type="button" class="ms-tab" role="tab" id="mt-credits" aria-controls="mp-credits" data-tab="credits" aria-selected="false" tabindex="-1"><span class="ms-tab-t">Credits</span></button>
+      </div>
+      <div class="ms-body ms-panes">
+          <div class="ms-pane" role="tabpanel" id="mp-versions" aria-labelledby="mt-versions" data-pane="versions" hidden>
+            <div class="wiki changelog"><p class="hint">Every update, newest first. Numbers link to the change on GitHub.</p><div id="cl-list"></div></div>
+          </div>
+          <div class="ms-pane" role="tabpanel" id="mp-credits" aria-labelledby="mt-credits" data-pane="credits" hidden>
+            <div class="credits"><h3>IRON <span>SPARROW</span></h3><p class="cr-sub">Sword of the Sky</p><div id="cr-list"></div></div>
+          </div>
+      </div>
+    </section>
+
+
+    <p id="menu-msg" role="status"></p>
+  </div>
+
+  <!-- ===================== CHARACTER MAKER (Greiye/character-designer) ===================== -->
+  <div id="maker" class="overlay" hidden>
+    <div class="builder maker">
+      <header>
+        <h2>CHARACTER <span>MAKER</span></h2>
+        <div class="row"><button id="btn-mk-close" class="ghost" type="button">Cancel</button><button id="btn-mk-use" class="primary" type="button">Use this Falconer</button></div>
+      </header>
+      <div class="mk-host"></div>
+    </div>
+  </div>
+
+  <!-- ===================== BOT BUILDER ===================== -->
+  <div id="loadout" class="overlay" hidden>
+    <div class="builder loadout">
+      <header>
+        <h2>FALCONER <span>LOADOUT</span></h2>
+        <div class="row"><span id="lo-weight" class="hint"></span><button id="lo-close" class="primary" type="button">Done</button></div>
+      </header>
+      <div class="b-body">
+        <div id="lo-slots"></div>
+        <div class="b-side">
+          <div class="lo-body" id="lo-view">
+            <canvas id="lo-preview"></canvas>
+            <svg id="lo-lines" aria-hidden="true"></svg>
+            <div class="lo-insets"></div>
+            <div class="b-plate"><b>Falconer</b><span>Fitting sheet · drag to turn</span></div>
+          </div>
+          <div id="lo-stats"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="builder" class="overlay" hidden>
+    <div class="builder">
+      <header>
+        <h2>BOT <span>BUILDER</span></h2>
+        <div class="row">
+          <input id="b-name" type="text" maxlength="24" placeholder="Design name">
+          <button id="b-save" class="primary" type="button" title="Overwrite this design">Save</button>
+          <button id="b-saveas" class="ghost" type="button" title="Keep the original and save these changes as a new design">Save copy</button>
+          <button id="b-retrofit" class="primary" type="button" hidden title="Save, then rebuild the Familiars you carry to this design">Retrofit</button>
+          <button id="b-delete" class="ghost" type="button" title="Delete this design">Delete</button>
+          <button id="b-close" class="ghost" type="button" title="Close the builder">Close</button>
+        </div>
+        <p id="b-status" class="b-status"></p>
+      </header>
+      <div class="b-body">
+        <div id="b-slots"></div>
+        <div class="b-side">
+          <div class="b-view" id="b-view">
+            <canvas id="b-preview"></canvas>
+            <svg id="b-lines" aria-hidden="true"></svg>
+            <div id="b-callouts"></div>
+            <div class="b-plate"><b id="b-plate-name"></b><span>Fitting drawing · drag to turn</span></div>
+          </div>
+          <div id="b-stats"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="prologue" class="pl" hidden><div class="pl-joan" aria-hidden="true"></div><div class="ms-brand pl-brand" aria-hidden="true"><p class="ms-era">Artheria · Era of the Iron Sparrows</p><h1>IRON SPARROW</h1><p class="ms-sub">Sword of the Sky</p></div><div class="pl-box"><div class="pl-bar">IRON SPARROW · RECORD OF THE BURGH <span>[ 150 AU ]</span></div><pre class="pl-text"></pre><div class="pl-keys">[ANY KEY] CONTINUE</div></div></div>
+  <div id="recall" class="pl recall" hidden><div class="pl-perch" aria-hidden="true"></div><div class="pl-spin" aria-hidden="true"></div><div class="pl-box"><div class="pl-bar">MEMORY · THE VOW <span>[ SEAT 2 ]</span></div><pre class="pl-text"></pre><div class="pl-keys">[ANY KEY] CONTINUE</div></div></div>
+  <div id="loading" hidden><div class="ld-art" aria-hidden="true"></div><div class="ld-joan" aria-hidden="true"></div><div class="ld-spin" aria-hidden="true"></div><div class="spinner"></div><p id="loading-msg">Loading…</p></div>
+
+</body>
+</html>

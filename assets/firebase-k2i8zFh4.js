@@ -1,0 +1,1 @@
+import{t as e}from"./index-DkCf6gEI.js";var t=class extends e{constructor(e){super(),this.config=e}async host(){throw Error(`Firebase transport is not set up yet. Use P2P or WebSocket.`)}async join(){throw Error(`Firebase transport is not set up yet. Use P2P or WebSocket.`)}broadcast(){}sendTo(){}};export{t as FirebaseTransport};
