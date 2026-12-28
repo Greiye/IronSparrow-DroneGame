@@ -5,6 +5,15 @@
 
 export const CHANGELOG = [
   {
+    version: '0.8.4', date: '2026-12-28', title: 'Smoother flight',
+    items: [
+      { text: 'The Sparrow, vehicles and boats glide between physics steps: no more stutter at 50, 75, 120 or 144 Hz' },
+      { text: 'Fewer hitches while moving: shadows are redrawn less often, and each redraw costs less' },
+      { text: 'Lighter crowds: machines and scavengers take a fraction of the draw calls, and small street props far away are no longer drawn' },
+      { text: 'Phones keep the game at full speed down to 20 FPS instead of slowing down below 30' },
+    ],
+  },
+  {
     version: '0.8.3', date: '2026-12-25', title: 'Hands on the wall',
     items: [
       { text: 'Climb street lamps, traffic lights and utility poles that still stand' },

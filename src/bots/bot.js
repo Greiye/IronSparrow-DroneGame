@@ -7,6 +7,7 @@ import { animateLoco } from './locomeshes.js';
 import { animateSparrow } from './sparrowAnim.js';
 import { buildBotMesh } from './meshes.js';
 import { createTool } from './tools.js';
+import { StepPose } from '../core/stepPose.js';
 import { sfx } from '../core/audio.js';
 import { tetherPath } from './tether.js';
 import { jamSignal } from '../game/forgeworks.js';
@@ -349,6 +350,7 @@ export class Bot {
     if (this.loco2Id) this.parts.joint = 100; // the transform mechanism: one more thing to break
     this.pos = spawn.pos.clone();
     this.q = new THREE.Quaternion().setFromAxisAngle(UP, spawn.yaw);
+    this.view = new StepPose();
     this.flash = 0;
 
     this.mesh = buildBotMesh(design);
@@ -400,6 +402,7 @@ export class Bot {
     this.preVel.copy(v3(b.linvel()));
     this.pos.copy(v3(b.translation()));
     this.q.copy(quat(b.rotation()));
+    this.view.before(this.pos, this.q);
 
     // Radio range is measured from the operator (the human who deployed this drone).
     const home = game.operatorPos(), C = this.P.controller;
@@ -622,10 +625,11 @@ export class Bot {
     if (this.loco.yaw !== undefined) this.loco.yaw = yaw;
   }
 
-  syncMesh(dt = 0) {
-    const t = this.body.translation(), r = this.body.rotation();
-    this.mesh.group.position.set(t.x, t.y, t.z);
-    this.mesh.group.quaternion.set(r.x, r.y, r.z, r.w);
+  // k: how far this frame is into the next physics step (stepPose.js); view is the pose as drawn.
+  syncMesh(dt = 0, k = 1) {
+    const view = this.view.at(this.body.translation(), this.body.rotation(), k);
+    this.mesh.group.position.copy(view.p);
+    this.mesh.group.quaternion.copy(view.q);
     const lvl = this.alive && this.powered ? (this.loco.level ?? 0.5) : 0;
     const spin = (this.alive && this.powered ? 25 + 60 * lvl : 0) * dt;
     for (const p of this.mesh.props) p.rotation[this.mesh.spinAxis] += spin;
@@ -641,7 +645,7 @@ export class Bot {
 
   // The thread sags from the operator's spool to the drone and lies on the ground in between.
   drawFibre() {
-    const a = this.game.operatorPos().clone(), b = this.pos, pos = this.fibre.geometry.attributes.position, n = pos.count;
+    const a = this.game.operatorPos().clone(), b = this.view.p, pos = this.fibre.geometry.attributes.position, n = pos.count;
     a.y += 1;
     const w = this.game.world;
     for (let i = 0; i < n; i++) {

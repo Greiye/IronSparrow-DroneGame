@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { R, phys, GROUP, groups, own, disown, v3, quat } from '../core/physics.js';
+import { StepPose } from '../core/stepPose.js';
 import { rng } from '../world/arena.js';
 import { modelGeometry, modelInfo, modelMaterial } from '../world/cc0.js';
 import { sfx } from '../core/audio.js';
@@ -102,7 +103,7 @@ class Vehicle {
       veh.setWheelMaxSuspensionTravel(w, 0.25); veh.setWheelMaxSuspensionForce(w, this.K.mass * 60); veh.setWheelFrictionSlip(w, 2.6);
     }
     this.veh = veh;
-    this.pos = v3(this.body.translation()); this.q = quat(this.body.rotation());
+    this.pos = v3(this.body.translation()); this.q = quat(this.body.rotation()); this.view = new StepPose();
     this.speed = 0; this.steer = 0; this.smoke = 0;
   }
 
@@ -148,7 +149,7 @@ class Vehicle {
   }
 
   sync(dt) {
-    if (this.mine) { this.pos.copy(v3(this.body.translation())); this.q.copy(quat(this.body.rotation())); }
+    if (this.mine) { const v = this.view.at(this.body.translation(), this.body.rotation(), this.mgr.game.stepK ?? 1); this.pos.copy(v.p); this.q.copy(v.q); }
     else {
       // Interpolate the owner's stream; keep a kinematic body so it still blocks things.
       const renderT = performance.now() - 120, buf = this.buffer;
@@ -221,7 +222,7 @@ class Boat {
     this.body = phys.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(pos.x, pos.y, pos.z).setRotation(q).setGravityScale(0).enabledRotations(false, true, false).setLinearDamping(0.5).setAngularDamping(2).setCanSleep(true));
     const [hx, hy, hz] = this.K.half;
     this.collider = own(phys.world.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setMass(400).setFriction(0.2).setCollisionGroups(VEH_GROUPS), this.body), 'vehicle', this);
-    this.pos = v3(this.body.translation()); this.q = quat(this.body.rotation());
+    this.pos = v3(this.body.translation()); this.q = quat(this.body.rotation()); this.view = new StepPose();
     this.speed = 0; this.steer = 0; this.smoke = 0; this.t = Math.random() * 10;
   }
   get owner() { return this.seats[0] || 'host'; }
@@ -359,6 +360,7 @@ export class Vehicles {
     for (const v of this.list) {
       v.setOwner();
       if (v.mine) {
+        v.view.before(v.body.translation(), v.body.rotation());
         const driving = me?.v === v && me.s === 0;
         v.drive(driving ? inp : { throttle: 0, steer: 0, handbrake: !v.seats[0] }, dt);
       }

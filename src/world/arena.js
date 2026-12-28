@@ -15,6 +15,7 @@ import { BUILDING_POOL } from './buildings/index.js';
 import { MAT_COL } from './gridward.js';
 import { bakeGrid, withPacks, wardSig, COLLIDER_TYPES } from './bake/bake.js';
 import { createModels, modelGeometry, modelMaterial, modelSize } from './cc0.js';
+import { NearInstances } from './nearInstances.js';
 import { furnish, floorLevels } from './furnish.js';
 import { buildOvergrowth } from './overgrowth.js';
 import { prefabVines } from './grid/vines.js';
@@ -1798,6 +1799,7 @@ export function createArena(ctx, opts = {}) {
   lampMesh.count = lampSpots.length;
   lampMesh.castShadow = true;
   root.add(lampMesh);
+  const nearSets = [new NearInstances(lampMesh, 300)]; // drawn only near the action, picked in update()
 
   // Exits on every side: just an opening at the map edge between two large towers.
   const gates = [];
@@ -2516,14 +2518,17 @@ export function createArena(ctx, opts = {}) {
   }
   const propMeshes = {};
   const propM = new THREE.Matrix4(), propQ = new THREE.Quaternion(), propP = new THREE.Vector3(), PROP_S = new THREE.Vector3(1, 1, 1);
-  function propMatrix(p) { const t = p.body.translation(), q = p.body.rotation(); propM.compose(propP.set(t.x, t.y, t.z), propQ.set(q.x, q.y, q.z, q.w), PROP_S); p.im.setMatrixAt(p.i, propM); p.im.instanceMatrix.needsUpdate = true; }
+  function propMatrix(p) { const t = p.body.translation(), q = p.body.rotation(); propM.compose(propP.set(t.x, t.y, t.z), propQ.set(q.x, q.y, q.z, q.w), PROP_S); p.set.set(p.i, propM); }
+  const PROP_FAR = { crate: 140, barrel: 140, bin: 220, cone: 110 }; // metres; under about 5 px tall past that
   function buildPropMeshes() {
     const by = {};
     for (const p of props) (by[p.kind] ||= []).push(p);
     for (const [kind, list] of Object.entries(by)) {
       const n = PROP_KIND[kind], im = new THREE.InstancedMesh(modelGeometry(n).clone().translate(0, -modelSize(n)[1] / 2, 0), cc0Mat, list.length);
-      im.castShadow = im.receiveShadow = true; im.frustumCulled = false; // props wander; one draw call either way
-      list.forEach((p, i) => { p.im = im; p.i = i; propMatrix(p); });
+      const set = new NearInstances(im, PROP_FAR[kind]);
+      im.castShadow = im.receiveShadow = true;
+      list.forEach((p, i) => { p.set = set; p.i = i; propMatrix(p); });
+      nearSets.push(set);
       root.add(im); propMeshes[kind] = im;
     }
   }
@@ -2788,6 +2793,7 @@ export function createArena(ctx, opts = {}) {
         }
         modelBatch.setInside(riseT.value >= riseEnd);
         modelBatch.update([camPos, focus], viewR);
+        for (const s of nearSets) s.update([camPos, focus], viewR);
         // Fire sprites: one draw call each, hundreds at huge; only near ones burn on screen.
         if (firesOn) { const cp2 = camPos || focus; for (const f of fires) f.sprite.visible = Math.hypot(f.pos.x - cp2.x, f.pos.z - cp2.z) < 260; }
       }
@@ -2813,7 +2819,7 @@ export function createArena(ctx, opts = {}) {
       // action sync matrices every frame; far sleepers are re-checked at 2 Hz staggered.
       propTick++;
       for (const p of props) {
-        if (!p.im) continue;
+        if (!p.set) continue;
         if (p.awake) { if (p.body.isSleeping()) { p.awake = false; propMatrix(p); } else propMatrix(p); }
         else if ((propTick + p.i) % 30 === 0 && !p.body.isSleeping()) { p.awake = true; propMatrix(p); }
       }

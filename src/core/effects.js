@@ -460,29 +460,32 @@ export class Feed {
 const heatMats = new Map();
 function heatMaterial(heat) {
   const key = Math.round(heat * 20);
-  if (!heatMats.has(key)) {
-    heatMats.set(key, new THREE.ShaderMaterial({
-      uniforms: { heat: { value: key / 20 } },
-      vertexShader: `#include <skinning_pars_vertex>
-        varying vec3 vN;
-        void main() {
-          vec3 transformed = position, objectNormal = normal;
-          #include <skinbase_vertex>
-          #include <skinnormal_vertex>
-          #include <skinning_vertex>
-          vec4 p = vec4(transformed, 1.0); vec3 n = objectNormal;
-          #ifdef USE_INSTANCING
-            p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
-          #endif
-          vN = normalize(normalMatrix * n);
-          gl_Position = projectionMatrix * modelViewMatrix * p;
-        }`,
-      fragmentShader: 'uniform float heat; varying vec3 vN; void main(){ float l = 0.7 + 0.3 * max(dot(normalize(vN), normalize(vec3(0.3, 0.8, 0.5))), 0.0); gl_FragColor = vec4(vec3(heat * l), 0.0); }',
-      blending: THREE.NoBlending, side: THREE.DoubleSide, // open cloth (KORI's coat) shows its inside
-    }));
-  }
+  if (!heatMats.has(key)) heatMats.set(key, newHeatMaterial(key / 20));
   return heatMats.get(key);
 }
+export function newHeatMaterial(heat) {
+  return new THREE.ShaderMaterial({
+    uniforms: { heat: { value: heat } },
+    vertexShader: `#include <skinning_pars_vertex>
+      varying vec3 vN;
+      void main() {
+        vec3 transformed = position, objectNormal = normal;
+        #include <skinbase_vertex>
+        #include <skinnormal_vertex>
+        #include <skinning_vertex>
+        vec4 p = vec4(transformed, 1.0); vec3 n = objectNormal;
+        #ifdef USE_INSTANCING
+          p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
+        #endif
+        vN = normalize(normalMatrix * n);
+        gl_Position = projectionMatrix * modelViewMatrix * p;
+      }`,
+    fragmentShader: 'uniform float heat; varying vec3 vN; void main(){ float l = 0.7 + 0.3 * max(dot(normalize(vN), normalize(vec3(0.3, 0.8, 0.5))), 0.0); gl_FragColor = vec4(vec3(heat * l), 0.0); }',
+    blending: THREE.NoBlending, side: THREE.DoubleSide, // open cloth (KORI's coat) shows its inside
+  });
+}
+// A mesh with its own way of placing vertices (enemies/partMesh.js) brings its own: userData.heatMat.
+const heatMatOf = (m) => m.userData.heatMat || heatMaterial(m.userData.heat);
 
 export class Thermal {
   constructor() { this.on = false; this.items = new Set(); }
@@ -493,7 +496,7 @@ export class Thermal {
       m.userData.heat = m.userData.heat ?? heat;
       m.userData.baseMat = m.material;
       this.items.add(m);
-      if (this.on) m.material = heatMaterial(m.userData.heat);
+      if (this.on) m.material = heatMatOf(m);
     });
   }
   remove(root) {
@@ -505,10 +508,10 @@ export class Thermal {
   }
   setHeat(mesh, heat) {
     mesh.userData.heat = heat;
-    if (this.on && this.items.has(mesh)) mesh.material = heatMaterial(heat);
+    if (this.on && this.items.has(mesh)) mesh.material = heatMatOf(mesh);
   }
   set(on) {
     this.on = on;
-    for (const m of this.items) m.material = on ? heatMaterial(m.userData.heat) : m.userData.baseMat;
+    for (const m of this.items) m.material = on ? heatMatOf(m) : m.userData.baseMat;
   }
 }

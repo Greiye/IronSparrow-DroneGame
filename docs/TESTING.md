@@ -78,7 +78,7 @@ Measured Dec 23, 2026, mean ms per step with every machine hunting the player (p
 | | Phone | Desktop |
 |---|---|---|
 | Loose wreckage pieces kept at once | 80 | 160 |
-| Most 60 Hz steps in one frame | 2 | 4 |
+| Most 60 Hz steps in one frame | 3 | 4 |
 
 - `createWorld()` skips Rapier 0.21's soft-body bookkeeping, which walked every collider in the ward after every step. If you upgrade Rapier, `tests/unit/physicsbudget.test.mjs` fails if that walk comes back. If the game ever uses soft bodies, the bookkeeping turns itself back on.
 - The ward's loose crates and barrels land behind the loading screen (`SETTLE_STEPS`), not in the first seconds of play.
