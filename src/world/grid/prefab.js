@@ -18,6 +18,8 @@
    markers (spawns, loot). Coordinates are local: footprint centred on x = z = 0, ground at y = 0, door
    side toward -z (the same frame as a ward building's yaw, so the generator rotates it like any other). */
 import { TILE } from './constants.js';
+import { floorLevels } from '../furnish.js';
+import { openMarks, doorLamp } from './marks.js';
 
 export const BUILDING_FORMAT = 'iron-sparrow-building';
 const BM_CELL = 0.5;
@@ -195,6 +197,8 @@ export function parseBuildingFile(json, { id = null } = {}) {
   const height = Y1 - Y0;
   const holds = holdLines(boxes);
   const fittings = wrapped && file.fittings ? parseFittings(file.fittings, (x, z) => rot(x - ox, z - oz), Y0, -fy) : null;
+  // Loot marks go to open floor. A file with its own furniture keeps them where its designer put them (on a chest, a table).
+  const marks = fittings ? markers : openMarks(markers, boxes.filter((b) => !b.cable), floorLevels(boxes));
   const power = wrapped && file.power ? parsePower(file.power, (x, z) => rot(x - ox, z - oz), Y0, -fy) : null;
   return {
     id: id ?? (wrapped && file.name) ?? 'building',
@@ -205,7 +209,7 @@ export function parseBuildingFile(json, { id = null } = {}) {
     w: sw, d: sd, h: height,
     tw: Math.max(1, Math.ceil((sw + 0.85) / TILE)), td: Math.max(1, Math.ceil((sd + 0.85) / TILE)), // tiles, keeping most of the 0.5 m inset each side
     floors: Math.max(1, Math.round((height - 1) / 3)), // 3 m storeys, less a parapet
-    boxes: boxes.filter((b) => !b.cable), holds, markers, ...(fittings ? { fittings } : {}), ...(power ? { power } : {}),
+    boxes: boxes.filter((b) => !b.cable), holds, markers: marks, lamp: doorLamp({ boxes, markers: marks }), ...(fittings ? { fittings } : {}), ...(power ? { power } : {}),
     counts: { cells: world.cells?.length || 0, walls: world.walls?.length || 0, pieces: world.pieces?.length || 0, decor: world.decor?.length || 0 },
   };
 }

@@ -1161,6 +1161,7 @@ export function createArena(ctx, opts = {}) {
       h: P.h, hp: Math.min(P.h, 9), y0: sit, front: ft.T, style: 'prefab', prefab: P.id, power: P.power || null, live: P.power && P.fittings?.live.length ? { rows: P.fittings.live, geos: liveGeos.slice(r0.live) } : null, frame: fk, rise, hollow: false,
       i: buildings.length, tint, parts, wrecked: false, canCollapse: true, integrity: 200 + w * d * 2.5,
       markers: P.markers.map((m) => ({ ...m, pos: new THREE.Vector3(cx + m.x * fk.c + m.z * fk.s, sit + m.y, cz - m.x * fk.s + m.z * fk.c) })),
+      lamp: P.lamp && new THREE.Vector3(cx + P.lamp.x * fk.c + P.lamp.z * fk.s, sit + P.lamp.y, cz - P.lamp.x * fk.s + P.lamp.z * fk.c), // where a prize lamp hangs (loot.js)
       toWorld: (lx, lz, y = 0) => new THREE.Vector3(cx + lx * fk.c + lz * fk.s, y + sit, cz - lx * fk.s + lz * fk.c),
     });
   }
