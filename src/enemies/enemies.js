@@ -14,6 +14,8 @@ import { sel, seq, cond, act, SUCCESS, FAILURE, RUNNING } from '../ai/bt.js';
 import { Blackboard } from '../ai/blackboard.js';
 import { navSteer } from '../ai/nav.js';
 import { outlineMat, hullGeo } from '../game/outline.js';
+import { PartMatrices, mergeByPart, usePartTexture } from './partMesh.js';
+import { newHeatMaterial } from '../core/effects.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rand } from '../ai/rng.js';
 import { rate, inputsOf } from '../ai/utility.js';
@@ -208,12 +210,38 @@ function sigilFor(seed) {
 
 // ---------- GPU-instanced humanoid renderer ----------
 const GEAR = {}; // shared shield / rocket-rack geometry and materials
+/* Materials for the merged bodies (partMesh.js), one set per machine kind and body material: each reads
+   its kind's matrix texture. Kept for the page's life, so a new ward compiles nothing. */
+const BODY_MATS = new Map();
+function bodyMats(type, mat, src, heat) {
+  const key = `${type}|${mat}`;
+  if (!BODY_MATS.has(key)) {
+    const tex = { value: null };
+    BODY_MATS.set(key, { tex, draw: usePartTexture(src.clone(), tex), depth: usePartTexture(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), tex), heat: usePartTexture(newHeatMaterial(heat), tex) });
+  }
+  return BODY_MATS.get(key);
+}
+const HULL_MATS = new Map(); // the hackable outline, the same way
+function hullMat(type) {
+  if (!HULL_MATS.has(type)) { const tex = { value: null }, m = outlineMat.clone(); m.onBeforeCompile = outlineMat.onBeforeCompile; m.userData.noHeat = true; HULL_MATS.set(type, { tex, mat: usePartTexture(m, tex) }); }
+  return HULL_MATS.get(type);
+}
 class Instanced {
-  constructor(game, style, tint, max) {
+  constructor(game, type, style, tint, max) {
     this.tpl = buildHumanoid(style);
     this.max = max;
     this.weapons = {};
-    this.meshes = this.tpl.parts.map((p) => this.make(p.mesh.geometry, p.mesh.material, HEAT[p.mat], p.mat === 'chrome' || p.mat === 'gold' ? tint : null));
+    // The body: one mesh per material, every part's matrix in a texture (partMesh.js).
+    this.bodies = new PartMatrices(this.tpl.parts.length, max);
+    const byMat = new Map();
+    this.tpl.parts.forEach((p, part) => { (byMat.get(p.mat) || byMat.set(p.mat, []).get(p.mat)).push({ geo: p.mesh.geometry, part, src: p.mesh.material }); });
+    this.meshes = [...byMat].map(([mat, list]) => {
+      const M = bodyMats(type, mat, list[0].src, HEAT[mat]);
+      M.tex.value = this.bodies.texture;
+      const im = this.make(mergeByPart(list), M.draw, HEAT[mat], mat === 'chrome' || mat === 'gold' ? tint : null, M.heat);
+      im.customDepthMaterial = M.depth;
+      return im;
+    });
     // Which body region each part hangs off, so a sheared head or arm can be left out per instance.
     const t = this.tpl;
     const regionOf = (piv) => { for (let o = piv; o; o = o.parent) { if (o === t.head) return 'head'; if (o === t.arms[0].sh) return 'armR'; if (o === t.arms[1].sh) return 'armL'; if (o === t.legs[0].hip || o === t.legs[1].hip) return 'legs'; } return 'body'; };
@@ -230,11 +258,11 @@ class Instanced {
     this.shieldLocal = new THREE.Matrix4().compose(new THREE.Vector3(0.12, mid - 0.32, front - 0.3), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -0.25), new THREE.Vector3(1, 1, 1));
     this.podLocal = new THREE.Matrix4().compose(new THREE.Vector3(0, mid + 0.12, back + 0.14), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1));
     // Blue hull drawn around machines the hack deck can reach (outline.js); not in the thermal view.
-    this.outlines = this.tpl.parts.map((p) => {
-      const im = new THREE.InstancedMesh(hullGeo(p.mesh.geometry), outlineMat, this.max);
-      im.count = 0; im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      this.gameScene().add(im); return im;
-    });
+    this.hulls = new PartMatrices(this.tpl.parts.length, max);
+    const H = hullMat(type);
+    H.tex.value = this.hulls.texture;
+    this.outlines = [new THREE.InstancedMesh(mergeByPart(this.tpl.parts.map((p, part) => ({ geo: hullGeo(p.mesh.geometry), part }))), H.mat, this.max)];
+    for (const im of this.outlines) { im.count = 0; im.frustumCulled = false; this.gameScene().add(im); }
     this.game = game;
     this.idle = true; // every count starts at 0
   }
@@ -250,12 +278,12 @@ class Instanced {
     }
     return this.gearIm[k];
   }
-  make(geo, mat, heat, tint) {
+  make(geo, mat, heat, tint, heatMat) {
     const im = new THREE.InstancedMesh(geo, mat, this.max);
     im.count = 0; im.castShadow = true; im.frustumCulled = false;
     im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     if (tint) { const c = new THREE.Color(tint); for (let i = 0; i < this.max; i++) im.setColorAt(i, c); im.userData.tint = tint; }
-    im.userData.heat = heat;
+    im.userData.heat = heat; if (heatMat) im.userData.heatMat = heatMat;
     this.gameScene().add(im);
     this.gameThermal().add(im, heat);
     return im;
@@ -266,9 +294,10 @@ class Instanced {
     if (!this.weapons[kind]) {
       const w = buildWeapon(kind);
       w.updateMatrixWorld(true);
-      // Flatten the weapon group into instanced parts with their local matrices.
-      this.weapons[kind] = [];
-      w.traverse((o) => { if (o.isMesh) this.weapons[kind].push({ im: this.make(o.geometry, o.material, 0.5), local: o.matrixWorld.clone() }); });
+      // A gun is rigid: its pieces merge into one instanced mesh per material, already in the hand's frame.
+      const byMat = new Map();
+      w.traverse((o) => { if (o.isMesh) (byMat.get(o.material) || byMat.set(o.material, []).get(o.material)).push(o.geometry.toNonIndexed().applyMatrix4(o.matrixWorld)); });
+      this.weapons[kind] = [...byMat].map(([mat, geos]) => ({ im: this.make(mergeGeometries(geos), mat, 0.5) }));
     }
     return this.weapons[kind];
   }
@@ -309,10 +338,10 @@ class Instanced {
       if (d2 > 700 * 700) continue;
       this.pose(e, dt, d2);
       const br = e.broken || 0;
-      this.tpl.parts.forEach((p, j) => this.meshes[j].setMatrixAt(n, br && (br & PART_BIT[this.regions[j]]) && this.regions[j] !== 'legs' ? ZERO_M : p.mesh.matrixWorld));
+      this.tpl.parts.forEach((p, j) => this.bodies.set(n, j, br && (br & PART_BIT[this.regions[j]]) && this.regions[j] !== 'legs' ? ZERO_M : p.mesh.matrixWorld));
       const paint = e.paint ||= paintOf(e, this.game);
       for (const im of this.meshes) if (im.userData.tint) im.setColorAt(n, paint);
-      if (e.hackOutline) { this.tpl.parts.forEach((p, j) => this.outlines[j].setMatrixAt(no, p.mesh.matrixWorld)); no++; }
+      if (e.hackOutline) { this.tpl.parts.forEach((p, j) => this.hulls.set(no, j, p.mesh.matrixWorld)); no++; }
       { const k = e.host === 1 ? 1 : 0; sg[k] = sg[k] || 0; this.sigils[k].setMatrixAt(sg[k]++, _sm.multiplyMatrices(this.tpl.chest.matrixWorld, this.sigilLocal)); }
       const off = e.plates?.off || 0;
       if (hasShield(e.type, e.id) && !(off & PLATE_BIT.shield) && !(br & PART_BIT.armL)) this.gear('shield').setMatrixAt(ns++, _sm.multiplyMatrices(this.tpl.chest.matrixWorld, this.shieldLocal));
@@ -321,13 +350,15 @@ class Instanced {
         const parts = this.weaponMesh(e.weaponModel);
         const k = wCounts[e.weaponModel] || 0;
         const hand = this.tpl.hand.matrixWorld;
-        for (const wp of parts) wp.im.setMatrixAt(k, _wm.multiplyMatrices(hand, wp.local));
+        for (const wp of parts) wp.im.setMatrixAt(k, hand);
         wCounts[e.weaponModel] = k + 1;
       }
       n++;
     }
-    for (const im of this.meshes) { im.count = n; im.instanceMatrix.needsUpdate = true; if (im.userData.tint && im.instanceColor) im.instanceColor.needsUpdate = true; }
-    for (const im of this.outlines) { im.count = no; if (no) im.instanceMatrix.needsUpdate = true; }
+    this.bodies.upload();
+    for (const im of this.meshes) { im.count = n; if (im.userData.tint && im.instanceColor) im.instanceColor.needsUpdate = true; }
+    for (const im of this.outlines) im.count = no;
+    if (no) this.hulls.upload();
     this.sigils.forEach((im, k) => { im.count = sg[k]; im.instanceMatrix.needsUpdate = true; });
     for (const [k, c] of [['shield', ns], ['pod', np]]) { const im = this.gearIm?.[k]; if (im) { im.count = c; im.instanceMatrix.needsUpdate = true; } }
     for (const [kind, parts] of Object.entries(this.weapons)) for (const wp of parts) { wp.im.count = wCounts[kind] || 0; wp.im.instanceMatrix.needsUpdate = true; }
@@ -344,8 +375,9 @@ class Instanced {
     });
   }
   dispose() {
-    for (const im of [...this.meshes, ...Object.values(this.weapons).flat().map((w) => w.im)]) { this.gameThermal().remove(im); this.gameScene().remove(im); }
-    for (const im of this.outlines) { this.gameScene().remove(im); im.dispose(); }
+    for (const im of [...this.meshes, ...Object.values(this.weapons).flat().map((w) => w.im)]) { this.gameThermal().remove(im); this.gameScene().remove(im); im.dispose(); im.geometry.dispose(); }
+    for (const im of this.outlines) { this.gameScene().remove(im); im.dispose(); im.geometry.dispose(); }
+    this.bodies.dispose(); this.hulls.dispose();
     for (const im of this.sigils) { this.gameScene().remove(im); im.dispose(); }
     for (const im of Object.values(this.gearIm || {})) { this.gameThermal().remove(im); this.gameScene().remove(im); im.dispose(); }
   }
@@ -362,7 +394,6 @@ let nextId = 1;
 export { PART_BIT };
 export const PART_SHARE = { head: 0.22, armR: 0.3, armL: 0.3, legs: 0.38 };
 const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
-const _wm = new THREE.Matrix4(); // scratch: setMatrixAt copies it
 /* Hit reactions. HEFT is how hard a machine is to move: a Reaver is shoved by a rifle round, a
    Siegebreaker barely rocks, the Margrave shrugs. Knockback slides the body through the character
    controller (walls still stop it), the torso flinches away from the shot and springs back, and a
@@ -1397,7 +1428,7 @@ export class Enemies {
 
   renderer(type) {
     const T = ENEMY_TYPES[type];
-    if (!this.renderers[type]) this.renderers[type] = new Instanced(this.game, T.style, T.tint, Math.max(64, (this.cfg.maxCount || 100) + 40));
+    if (!this.renderers[type]) this.renderers[type] = new Instanced(this.game, type, T.style, T.tint, Math.max(64, (this.cfg.maxCount || 100) + 40));
     return this.renderers[type];
   }
 

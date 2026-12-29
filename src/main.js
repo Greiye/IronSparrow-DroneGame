@@ -1340,10 +1340,12 @@ function frame(now) {
     }
     game.telAt = telNow;
     hideEmptyInstances(game.scene);
-    // Shadow map on demand: when the focus has moved 2 m (sun follows it) or twice a second
-    // for moving machines, instead of a 2048px pass every frame.
-    const focus = game.getFocus?.();
-    if (renderer.shadowMap.enabled && (!game._shadowAt || now - game._shadowAt > 500 || (focus && game._shadowPos?.distanceToSquared(focus) > 4))) {
+    // Shadow map on demand: when the focus has moved (the sun's box follows it) or twice a second for
+    // moving machines, instead of a 2048px pass every frame. A refresh draws the area a second time, so
+    // at speed it is the heaviest frame there is: on foot every 3 m keeps your own shadow at your feet;
+    // flying, 10 m is plenty for a box that reaches 90 m each way.
+    const focus = game.getFocus?.(), shadowMove = game.controlMode === 'drone' ? 10 : 3;
+    if (renderer.shadowMap.enabled && (!game._shadowAt || now - game._shadowAt > 500 || (focus && game._shadowPos?.distanceToSquared(focus) > shadowMove ** 2))) {
       renderer.shadowMap.needsUpdate = true;
       game._shadowAt = now;
       game._shadowPos = focus?.clone();
@@ -1548,6 +1550,7 @@ function simStep(dt) {
       acc -= FIXED; steps++;
     }
     if (steps === maxSteps) acc = 0;
+    game.stepK = acc / FIXED; // how far this frame is into the next step: bodies are drawn that far along (stepPose.js)
     // Enemy AI ticks at 30 Hz, separate from the 60 Hz physics step.
     game.aiAcc = (game.aiAcc || 0) + dt;
     let aiSteps = 0;
@@ -1591,7 +1594,7 @@ function simStep(dt) {
     game.net?.update(dt);
     if (!h?.alive && game.deadAt && performance.now() - game.deadAt > 8000) spawnHuman();
   }
-  for (const s of game.strays || []) s.syncMesh(dt);
+  for (const s of game.strays || []) s.syncMesh(dt, game.stepK);
   game.vehicles?.post(dt);
   game.mines?.update(dt);
   game.lampreys?.update(dt);
@@ -1612,7 +1615,7 @@ function simStep(dt) {
   game.voids?.update(dt);
   game.power?.update(dt);
   if (game.bot) {
-    game.bot.syncMesh(dt);
+    game.bot.syncMesh(dt, game.stepK);
     if (hud.frame % 4 === 0) {
       const hit = raycast(game.bot.pos, new THREE.Vector3(0, -1, 0), 500, { excludeBody: game.bot.body });
       game.agl = hit ? hit.distance + game.bot.mesh.bottom : null;
@@ -2690,16 +2693,16 @@ function updateCamera(dt) {
     const s = bot.P.frame.scale;
     if (game.camMode === 'fpv') {
       bot.mesh.camMount.getWorldPosition(camera.position);
-      camera.quaternion.copy(bot.q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), game.gimbal));
+      camera.quaternion.copy(bot.view.q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), game.gimbal));
       bot.mesh.group.visible = false;
       return;
     }
     const [dist, height] = chaseCfg[bot.type] || [bot.mesh.halfOffsetZ ? 4 : 3, 1.2];
-    const fwd = bot.forward; fwd.y = 0;
+    const at = bot.view.p, fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(bot.view.q); fwd.y = 0;
     if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1);
     fwd.normalize();
-    const target = bot.pos.clone().addScaledVector(UP, 0.35 * s);
-    let desired = bot.pos.clone().addScaledVector(fwd, -dist * s).addScaledVector(UP, height * s);
+    const target = at.clone().addScaledVector(UP, 0.35 * s);
+    let desired = at.clone().addScaledVector(fwd, -dist * s).addScaledVector(UP, height * s);
     const toCam = desired.clone().sub(target);
     const len = toCam.length();
     const hit = raycast(target, toCam.normalize(), len, { excludeBody: bot.body, filter: camFilter });
@@ -2892,7 +2895,7 @@ function renderDroneCam(dt) {
     droneCam.t = 1 / 15;
     const c = droneCam.cam;
     bot.mesh.camMount.getWorldPosition(c.position);
-    c.quaternion.copy(bot.q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), game.gimbal || 0));
+    c.quaternion.copy(bot.view.q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), game.gimbal || 0));
     c.fov = bot.P.camera.fov; c.aspect = r.width / r.height; c.updateProjectionMatrix();
     const vis = bot.mesh.group.visible, vm = h.vmGroup.visible;
     bot.mesh.group.visible = false; h.vmGroup.visible = false;

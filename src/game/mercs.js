@@ -4,6 +4,9 @@
    them. Killing one pays a bounty. Host-simulated. */
 import * as THREE from 'three';
 import { R, phys, GROUPS, GROUP, groups, own, removeBody, raycast } from '../core/physics.js';
+import { usePartTexture, PartMatrices, mergeByPart } from '../enemies/partMesh.js';
+import { newHeatMaterial } from '../core/effects.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildHumanoid, buildWeapon, poseHumanoid, HMATS } from './humanoid.js';
 import { FEEL, freshFeel, feelTick, feelPose, feelRoll } from './bodyFeel.js';
 import { sfx } from '../core/audio.js';
@@ -338,48 +341,75 @@ class Merc {
   }
 }
 
-/* One InstancedMesh per kit and body part (and per weapon part), filled each frame from each
-   scavenger's posed off-scene skeleton: ~20 draw calls for the whole Yeomanry instead of ~15 each. */
+/* The whole Yeomanry in a few draw calls: one InstancedMesh per kit and material, each part's matrix
+   in a texture (enemies/partMesh.js), and one per weapon model and material. Filled each frame from
+   each scavenger's posed off-scene skeleton. */
 const MAX_MERCS = 48;
+const KIT_MATS = new Map(); // `kit|material` -> materials reading that kit's texture, kept so a new ward compiles nothing
+function kitMats(kitKey, src) {
+  const key = `${kitKey}|${src.uuid}`;
+  if (!KIT_MATS.has(key)) {
+    const tex = { value: null }, draw = src.clone();
+    draw.onBeforeCompile = src.onBeforeCompile; draw.customProgramCacheKey = src.customProgramCacheKey; // clone() leaves these out
+    KIT_MATS.set(key, { tex, draw: usePartTexture(draw, tex), depth: usePartTexture(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), tex), heat: usePartTexture(newHeatMaterial(MERC_HEAT), tex) });
+  }
+  return KIT_MATS.get(key);
+}
+const MERC_HEAT = 0.92;
+const byMaterial = (list, matOf) => { const by = new Map(); for (const x of list) { const m = matOf(x); (by.get(m) || by.set(m, []).get(m)).push(x); } return [...by]; };
 class MercRenderer {
   constructor(game) { this.game = game; this.kits = {}; this.weapons = {}; this.extras = new THREE.Group(); game.scene.add(this.extras); }
-  inst(geo, mat) {
+  inst(geo, mat, M) {
     const im = new THREE.InstancedMesh(geo, mat, MAX_MERCS);
     im.count = 0; im.visible = false; im.castShadow = true; im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.game.scene.add(im); this.game.thermal.add(im, 0.92);
+    if (M) { im.customDepthMaterial = M.depth; im.userData.heatMat = M.heat; }
+    this.game.scene.add(im); this.game.thermal.add(im, MERC_HEAT);
     return im;
   }
   kit(m) {
-    return this.kits[m.kitKey] ||= m.model.parts.map((p) => ({ im: this.inst(p.mesh.geometry, p.mesh.material), n: 0 }));
+    if (!this.kits[m.kitKey]) {
+      const parts = m.model.parts, bodies = new PartMatrices(parts.length, MAX_MERCS);
+      const ims = byMaterial(parts.map((p, part) => ({ geo: p.mesh.geometry, mat: p.mesh.material, part })), (x) => x.mat).map(([mat, list]) => {
+        const M = kitMats(m.kitKey, mat);
+        M.tex.value = bodies.texture;
+        return this.inst(mergeByPart(list), M.draw, M);
+      });
+      this.kits[m.kitKey] = { bodies, ims, n: 0 };
+    }
+    return this.kits[m.kitKey];
   }
   weapon(m) {
     const k = m.kit.model; if (!k) return null;
     if (!this.weapons[k]) {
-      const w = m.model.hand.children.at(-1); this.weapons[k] = [];
-      if (!w) return null;
+      const w = m.model.hand.children.at(-1), pieces = [];
       const inv = new THREE.Matrix4().copy(m.model.hand.matrixWorld).invert();
-      w.traverse((o) => { if (o.isMesh) this.weapons[k].push({ im: this.inst(o.geometry, o.material), local: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), n: 0 }); });
+      // Rigid, so its pieces merge, already in the hand's frame.
+      w?.traverse((o) => { if (o.isMesh) pieces.push({ mat: o.material, geo: (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)) }); });
+      this.weapons[k] = { ims: byMaterial(pieces, (x) => x.mat).map(([mat, list]) => this.inst(mergeGeometries(list.map((x) => x.geo)), mat)), n: 0 };
     }
     return this.weapons[k];
   }
+  sets() { return [...Object.values(this.kits), ...Object.values(this.weapons)]; }
   render(list) {
-    const all = [...Object.values(this.kits).flat(), ...Object.values(this.weapons).flat()];
-    for (const s of all) s.n = 0;
-    const tmp = new THREE.Matrix4();
+    for (const s of this.sets()) s.n = 0;
     for (const m of list) {
       const show = m.alive && !m.inside;
       if (m.extra) { if (m.extra.parent !== this.extras) { m.extra.removeFromParent(); m.extra.matrixAutoUpdate = false; this.extras.add(m.extra); } m.extra.visible = show; }
       if (!show) continue;
       m.model.root.updateMatrixWorld(true);
-      const parts = this.kit(m);
-      m.model.parts.forEach((p, j) => { const s = parts[j]; if (s.n < MAX_MERCS) s.im.setMatrixAt(s.n++, p.mesh.matrixWorld); });
-      if (m.extra) m.extra.matrix.multiplyMatrices(m.model.chest.matrixWorld, m.extraLocal);
-      else for (const s of this.weapon(m) || []) if (s.n < MAX_MERCS) s.im.setMatrixAt(s.n++, tmp.multiplyMatrices(m.model.hand.matrixWorld, s.local));
+      const K = this.kit(m);
+      if (K.n < MAX_MERCS) { m.model.parts.forEach((p, j) => K.bodies.set(K.n, j, p.mesh.matrixWorld)); K.n++; }
+      if (m.extra) { m.extra.matrix.multiplyMatrices(m.model.chest.matrixWorld, m.extraLocal); continue; }
+      const W = this.weapon(m);
+      if (W && W.n < MAX_MERCS) { for (const im of W.ims) im.setMatrixAt(W.n, m.model.hand.matrixWorld); W.n++; }
     }
-    for (const s of all) { s.im.count = s.n; s.im.visible = s.n > 0; if (s.n) s.im.instanceMatrix.needsUpdate = true; }
+    for (const s of this.sets()) {
+      for (const im of s.ims) { im.count = s.n; im.visible = s.n > 0; if (s.n && !s.bodies) im.instanceMatrix.needsUpdate = true; }
+      if (s.n) s.bodies?.upload();
+    }
   }
   dispose() {
-    for (const s of [...Object.values(this.kits).flat(), ...Object.values(this.weapons).flat()]) { this.game.thermal.remove(s.im); this.game.scene.remove(s.im); s.im.dispose(); }
+    for (const s of this.sets()) { s.bodies?.dispose(); for (const im of s.ims) { this.game.thermal.remove(im); this.game.scene.remove(im); im.dispose(); im.geometry.dispose(); } }
     this.game.scene.remove(this.extras);
   }
 }
