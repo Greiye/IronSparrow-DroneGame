@@ -5,6 +5,14 @@
 
 export const CHANGELOG = [
   {
+    version: '0.8.4', date: '2026-12-29', title: 'Something behind the door',
+    items: [
+      { text: 'Houses, outposts, Host nests and watch houses hold supplies, upstairs too' },
+      { text: 'An amber lamp by the door marks a building with a strongbox: silver, scrap and sometimes field kit. It goes out once the box is open' },
+      { text: 'The stairs in the watch house can be climbed to the top' },
+    ],
+  },
+  {
     version: '0.8.3', date: '2026-12-25', title: 'Hands on the wall',
     items: [
       { text: 'Climb street lamps, traffic lights and utility poles that still stand' },
