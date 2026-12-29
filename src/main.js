@@ -1407,7 +1407,7 @@ function cullProps(dt) {
   if ((cullT -= dt) > 0) return;
   cullT = 0.25;
   const c = camera.position, near = (o, r) => o.position.distanceToSquared(c) < r * r;
-  for (const it of game.loot?.items?.values() || []) { const v = near(it.g, it.kind === 'body' ? 55 : 75); if (it.g.visible !== v) it.g.visible = v; }
+  for (const it of game.loot?.items?.values() || []) { const v = near(it.g, it.indoors ? 40 : it.kind === 'body' ? 55 : 75); if (it.g.visible !== v) it.g.visible = v; }
   for (const j of game.loom?.junctions || []) j.group.visible = near(j.group, 110);
   for (const k of game.cables?.list || []) k.group.visible = near(k.group, 70);
   // Tagged prop groups (animals, yards, mines, lampreys): moved to an unrendered layer when far, so a

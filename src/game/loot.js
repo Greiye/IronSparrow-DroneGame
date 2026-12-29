@@ -12,6 +12,9 @@ import { SOLDIER_MODELS } from './models.js';
 import { HUMAN_WEAPONS } from './human.js';
 import { MEDS, MEDKIT_MAX } from './wounds.js';
 import { GRENADE_MAX } from './stash.js';
+import { KIT, KIT_MAX } from './kit.js';
+import { fillPlan } from '../world/grid/marks.js';
+import { TEST_ID } from './testBuilding.js';
 import { freeTree } from '../core/dispose.js';
 
 export { MEDKIT_MAX };
@@ -21,6 +24,9 @@ const MATS = {
   scrap: mat('#8c939c', { metalness: 0.8, roughness: 0.4 }), dark: mat('#2a2d33', { metalness: 0.7, roughness: 0.45 }),
   eye: mat('#ff1a1a', { emissive: '#ff0000', emissiveIntensity: 2 }),
 };
+
+// The lamp by the door of a building with a strongbox: amber while it is shut, dead once it is open.
+const LAMP = { geo: new THREE.BoxGeometry(0.22, 0.34, 0.2), lit: mat('#c8862a', { emissive: '#ff9a2e', emissiveIntensity: 1 }), dead: mat('#3a332a') };
 
 function meshOf(kind) {
   const g = new THREE.Group();
@@ -41,6 +47,11 @@ function meshOf(kind) {
     add(new THREE.BoxGeometry(0.62, 0.36, 0.42), MATS.box, 0, 0.18, 0, 0.3);
     for (const x of [-0.2, 0.2]) add(new THREE.BoxGeometry(0.05, 0.38, 0.44), MATS.dark, x, 0.18, 0, 0.3);
     add(new THREE.BoxGeometry(0.1, 0.4, 0.1), mat('#3e5a2a', { roughness: 1 }), 0.32, 0.3, 0.1, 0.9);
+  } else if (kind === 'prize') {
+    // A strongbox: iron-banded, a brass lock on the front.
+    add(new THREE.BoxGeometry(0.7, 0.42, 0.46), MATS.box, 0, 0.21, 0);
+    for (const x of [-0.24, 0.24]) add(new THREE.BoxGeometry(0.06, 0.44, 0.48), MATS.dark, x, 0.21, 0);
+    add(new THREE.BoxGeometry(0.12, 0.14, 0.04), mat('#d8a63a', { metalness: 0.8, roughness: 0.35, emissive: '#6b4a10' }), 0, 0.26, -0.24);
   } else if (kind === 'book') {
     // An Order book: leather boards, brass clasps, a ribbon.
     add(new THREE.BoxGeometry(0.3, 0.07, 0.22), mat('#5a2e1c', { roughness: 0.8 }), 0, 0.035, 0, 0.35);
@@ -113,6 +124,31 @@ export class Loot {
       const roll = r();
       this.add(`i${i}`, roll < 0.25 ? 'body' : roll < 0.5 ? 'gear' : roll < 0.8 ? 'salvage' : 'medkit', p.clone(), r);
     }
+    this.fillBuildings();
+  }
+
+  /* Buildings designed in the BuildingModule: a strongbox in a few of them (its lamp hangs by the door),
+     supplies in some of the others, on the loot and objective marks of their files (world/grid/marks.js).
+     Its own random stream, so the rest of the ward's loot stays where it was. A building on test shows
+     every mark it has. */
+  fillBuildings() {
+    const w = this.world, r = rng(((w.seed ?? 1) | 0) * 19 + 11), home = w.home;
+    this.lamps = new Map(); // building -> its lamp
+    const sites = (w.buildings || []).filter((b) => b.style === 'prefab' && b.markers?.length);
+    const test = sites.find((b) => b.prefab === TEST_ID);
+    const dry = (b) => !((w.waterDepthAt?.(b.cx, b.cz) ?? 0) > 0.3);
+    const plan = test
+      ? { prizes: test.markers.filter((m) => m.kind === 'objective').slice(0, 1).map((mark) => ({ b: test, mark })), loot: test.markers.filter((m) => m.kind === 'loot').map((mark) => ({ b: test, mark })) }
+      : fillPlan(sites, { bounds: w.bounds, r, ok: (b, prize) => dry(b) && !(prize && home && Math.hypot(b.cx - home.x, b.cz - home.z) < 50) });
+    plan.prizes.forEach(({ b, mark }, i) => {
+      const it = this.add(`z${i}`, 'prize', mark.pos, r); it.indoors = true; it.site = b;
+      if (!b.lamp) return;
+      const lamp = new THREE.Mesh(LAMP.geo, LAMP.lit); lamp.position.copy(b.lamp); this.root.add(lamp); this.lamps.set(b, lamp);
+    });
+    plan.loot.forEach(({ mark }, i) => {
+      const roll = r();
+      this.add(`b${i}`, roll < 0.1 ? 'body' : roll < 0.45 ? 'gear' : roll < 0.85 ? 'salvage' : 'medkit', mark.pos, r).indoors = true;
+    });
   }
 
   add(id, kind, pos, r = Math.random, drop = false) {
@@ -181,6 +217,7 @@ export class Loot {
 
   // A building came down: what was inside lands on the rubble.
   settle(b) {
+    const lamp = this.lamps?.get(b); if (lamp) lamp.visible = false;
     for (const it of this.items.values()) {
       const dx = it.pos.x - b.cx, dz = it.pos.z - b.cz, lx = b.c * dx - b.s * dz, lz = b.s * dx + b.c * dz;
       if (Math.abs(lx) > b.hx + 0.5 || Math.abs(lz) > b.hz + 0.5) continue;
@@ -194,7 +231,7 @@ export class Loot {
     return best;
   }
 
-  label(it) { return { body: 'Search body', gear: 'Search gear', medkit: 'Take physick kit', scrap: 'Salvage machine parts', dronescrap: 'Salvage Sparrow parts', salvage: 'Strip salvage (copper, cable)', sunken: 'Prise open the strongbox', sense: 'Take the sense-table', book: 'Take the book', limb: 'Strip the actuator' }[it.kind] || (it.kind.startsWith('hostgun') ? `Take the ${HUMAN_WEAPONS[it.kind.split(':')[1]]?.name || 'Host weapon'}` : 'Search'); }
+  label(it) { return { body: 'Search body', gear: 'Search gear', medkit: 'Take physick kit', scrap: 'Salvage machine parts', dronescrap: 'Salvage Sparrow parts', salvage: 'Strip salvage (copper, cable)', sunken: 'Prise open the strongbox', prize: 'Open the strongbox', sense: 'Take the sense-table', book: 'Take the book', limb: 'Strip the actuator' }[it.kind] || (it.kind.startsWith('hostgun') ? `Take the ${HUMAN_WEAPONS[it.kind.split(':')[1]]?.name || 'Host weapon'}` : 'Search'); }
 
   // A scavenger NPC took it (host): gone for everyone.
   npcTake(it) { this.remove(it.id); this.game.net?.send({ t: 'loot', id: it.id }); }
@@ -234,6 +271,11 @@ export class Loot {
     if (it.kind === 'scrap') { const n = 1 + Math.floor(rr() * 2); h.spareParts += n; got.push(`${n} scrap`); }
     if (it.kind === 'salvage') { const m = 15 + Math.floor(rr() * 30); this.game.money += m; got.push(`${m} silver of copper`); if (rr() < 0.5) { h.spareParts++; got.push('1 scrap'); } }
     if (it.kind === 'sunken') { const m = 40 + Math.floor(rr() * 55); this.game.money += m; got.push(`${m} silver`); const n = 1 + Math.floor(rr() * 2); h.spareParts += n; got.push(`${n} scrap`); if (rr() < 0.35) ammo('pistol', 12); }
+    if (it.kind === 'prize') {
+      const m = 35 + Math.floor(rr() * 35), n = 1 + Math.floor(rr() * 2); this.game.money += m; h.spareParts += n; got.push(`${m} silver`, `${n} scrap`);
+      const room = h.kit ? Object.keys(KIT).filter((k) => (h.kit[k] || 0) < KIT_MAX) : [];
+      if (rr() < 0.5 && room.length) { const k = room[Math.floor(rr() * room.length)]; h.kit[k] = (h.kit[k] || 0) + 1; got.push(KIT[k].name.toLowerCase()); }
+    }
     if (it.kind === 'dronescrap') {
       const n = 2 + Math.floor(rr() * 3); h.spareParts += n; got.push(`${n} Sparrow parts`);
       this.game.hangar?.chargeAll(0.35); got.push('battery cells');
@@ -248,6 +290,7 @@ export class Loot {
   remove(id) {
     const it = this.items.get(id);
     if (!it) return;
+    const lamp = it.site && this.lamps.get(it.site); if (lamp) lamp.material = LAMP.dead;
     this.game.thermal.remove(it.g);
     this.root.remove(it.g);
     freeTree(it.g);
@@ -258,7 +301,7 @@ export class Loot {
     const out = [];
     for (const it of this.items.values()) {
       const d = it.pos.distanceTo(pos);
-      if (d < (this.game.diegetic ? 6 : 18)) out.push({ pos: it.pos.clone().setY(it.pos.y + 0.9), label: it.kind === 'book' ? '▤' : it.kind === 'medkit' ? '✚' : it.kind.startsWith('hostgun') ? '⚔' : it.kind === 'sense' ? '◉' : it.kind.includes('scrap') || it.kind === 'limb' ? '⚙' : it.kind === 'salvage' ? '◈' : it.kind === 'sunken' ? '▣' : '⌂', color: it.kind === 'book' ? '#e6b450' : it.kind === 'medkit' ? '#ff6b6b' : it.kind.startsWith('hostgun') ? '#ff9a3d' : '#c9d1d9' });
+      if (d < (this.game.diegetic ? 6 : 18)) out.push({ pos: it.pos.clone().setY(it.pos.y + 0.9), label: it.kind === 'book' ? '▤' : it.kind === 'medkit' ? '✚' : it.kind.startsWith('hostgun') ? '⚔' : it.kind === 'sense' ? '◉' : it.kind.includes('scrap') || it.kind === 'limb' ? '⚙' : it.kind === 'salvage' ? '◈' : it.kind === 'sunken' || it.kind === 'prize' ? '▣' : '⌂', color: it.kind === 'book' || it.kind === 'prize' ? '#e6b450' : it.kind === 'medkit' ? '#ff6b6b' : it.kind.startsWith('hostgun') ? '#ff9a3d' : '#c9d1d9' });
     }
     return out;
   }
