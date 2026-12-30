@@ -10,3 +10,9 @@
 - Run only tests covering the change
 - Stop after 2 failed fixes; report findings
 - No subagents unless asked
+
+## Before and after
+- Every change you can see gets the same view (or the same moves, as a clip) before and after, in the pull request
+- `.github/workflows/play-shots.yml` posts the pictures on each pull request that touches the game (`tools/play-shots.cjs`). Add a stop to its tour when it misses your change
+- Keep the `play-shots` and `pr27-shots` branches: they are the record of how the game grew
+- Only real captures: never edit, redo or restage an old one. If nothing can be captured, say so in the pull request
