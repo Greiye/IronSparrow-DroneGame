@@ -93,3 +93,14 @@ test('parkour pieces load: round parts, the lines to hold, and cables that are n
   const [zip] = of('zip');
   assert.equal(of('zip').length, 1); assert.ok(zip.a[1] - zip.b[1] > 3.99, 'runs from the high end to the low one');
 });
+
+test('a piece stretched in Artheria: Architect keeps its own size', () => {
+  const file = (extras, id = 'beam') => parseBuildingFile({ ...save, cells: [], walls: [], pieces: [[1, id, 0, 0, 1, 0, 0, 0, 0, extras]] });
+  const beam = file({ tags: ['beam'], size: [5.5, 0.2, 0.2] });
+  assert.equal(beam.boxes[0].w, 5.5);
+  assert.equal(beam.w, 5.5);
+  const [bar] = beam.holds;
+  assert.ok(Math.abs(Math.hypot(...bar.b.map((v, i) => v - bar.a[i])) - 5.5) < 1e-6, 'and can be held all along');
+  assert.equal(file({ size: [3.5, 0.2, 2.8284] }, 'stairs').boxes[0].w, 3.5);
+  for (const bad of [undefined, { tags: [] }, { size: [4] }, { size: ['a', 1, 1] }, { size: [-1, 1, 1] }, { size: [1e9, 1, 1] }]) assert.equal(file(bad).boxes[0].w, 2);
+});

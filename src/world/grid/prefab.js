@@ -170,11 +170,14 @@ export function parseBuildingFile(json, { id = null } = {}) {
     }
   }
   // Pieces: oriented boxes (centre = piece position).
-  for (const [, defId, i, x, y, z, yaw] of world.pieces || []) {
-    const sz = PIECE_SIZE[defId]; if (!sz) continue;
+  for (const [, defId, i, x, y, z, yaw, , , extras] of world.pieces || []) {
+    const usual = PIECE_SIZE[defId]; if (!usual) continue;
+    // A piece stretched in Artheria: Architect says its own size.
+    const own = extras?.size, stretched = !usual.cable && Array.isArray(own) && own.length === 3 && own.every((v) => v > 0 && v <= 50);
+    const sz = stretched && Array.isArray(usual) ? own : usual;
     if (Array.isArray(sz)) boxes.push({ x, y, z, w: sz[0], h: sz[1], d: sz[2], yaw: yaw || 0, pitch: 0, mat: matOf(i), src: defId, ...(ROUND[defId] ? { round: ROUND[defId] } : {}) });
     else if (sz.cable) boxes.push({ x, y, z, w: 0.04, h: 0.04, d: Math.hypot(sz.run, sz.rise), yaw: yaw || 0, pitch: -Math.atan2(sz.rise, sz.run), mat: 'metal', src: defId, cable: true });
-    else boxes.push({ x, y, z, w: 2, h: 0.2, d: Math.hypot(sz.run, sz.rise), yaw: yaw || 0, pitch: -Math.atan2(sz.rise, sz.run), mat: matOf(i), src: defId, stairs: defId === 'stairs' });
+    else boxes.push({ x, y, z, w: stretched ? own[0] : 2, h: 0.2, d: Math.hypot(sz.run, sz.rise), yaw: yaw || 0, pitch: -Math.atan2(sz.rise, sz.run), mat: matOf(i), src: defId, stairs: defId === 'stairs' });
   }
   if (!boxes.length) throw new Error('the building file has no cells, walls or pieces');
 
